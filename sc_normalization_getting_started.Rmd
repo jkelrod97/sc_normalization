@@ -1,0 +1,201 @@
+---
+title: "Getting started with single cell normalization"
+output:
+  pdf_document: default
+  html_notebook: default
+---
+
+We start by loading in Cassie's data. We will use publicly available data for our manuscript, but for now I want to skip that step and just get a sense for how these methods do on data I already have. 
+
+```{r}
+# Load libraries
+library(Seurat)
+library(SeuratDisk)
+library(dplyr)
+library(DropletUtils)
+library(tidyr)
+library(tibble)
+library(ggplot2)
+library(purrr)
+library(Matrix)
+
+# Project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
+# Increase memory max
+mem.maxVSize(2000000)
+
+# # Load in scler_pbmc
+# path_to_cassie_data <- "/Users/juliaelrod/Desktop/cmu/research/scleroderma/jSSc_ASCT_monocytes_manuscript/code_for_manuscript/data/h5seurat"
+# # We load in the data after it was filtered but before it was normalized
+# scler_pbmc <- LoadH5Seurat(paste0(path_to_cassie_data, "/scler_pbmc_5.h5seurat"))
+# 
+# # Now, let's just consider RNA expression in cells from patient 515 at 6 months, since this is a large sample, and we can more or less treat all these cells as independent observations 
+# rna_515_6 <- scler_pbmc %>% subset(sample_id == "six_515") %>% GetAssayData("RNA")
+# 
+# # Since filtering was applied to the whole dataset, we filter out genes that are not expressed in this sample
+# # We went from 18,766 genes to 18,705 genes.
+# non_zero_genes <- rna_515_6 %>% rowSums() %>% {names(.)[. != 0]}
+# rna_515_6 <- rna_515_6[non_zero_genes, ]
+# 
+# # Save as RDS
+# saveRDS(rna_515_6, paste0(project_path, "/data/rna_515_6.RDS"))
+```
+
+Now, we sub-sample the UMIs from each cell, essentially reducing their sequencing depth. 
+
+We can try different reductions (e.g., 0.01, 0.05, 0.1, 0.25, 0.5)
+
+```{r}
+# Load in counts matrix
+rna_515_6 <- readRDS(paste0(project_path, "/data/rna_515_6.RDS"))
+
+# Scale factor (Seurat default)
+scale_factor <- 10000
+
+# Calculate "ground truth" proportion for each cell
+ground_proportions <- sweep(rna_515_6, 2, colSums(rna_515_6), "/") * scale_factor
+
+# Centered proportions (used to calculate correlation)
+ground_centered <- sweep(ground_proportions, 2, colMeans(ground_proportions))
+
+# We try different proportions of UMIs to keep
+prop_umis_to_keep <- c(0.01, 0.05, 0.1, 0.25, 0.5)
+
+# Set seed for reproducibility
+set.seed(42)
+
+# Downsample
+downsampled_mats <- lapply(prop_umis_to_keep, function(p){downsampleMatrix(rna_515_6,
+                                                                              p,
+                                                                           bycol = TRUE)})
+
+# We can see how the depth differs for the different proportions
+downsampled_mats %>% lapply(function(x){x %>% colSums() %>% quantile()})
+
+# Define our estimators
+estimators <- list(
+  mle = function(x) sweep(x, 2, colSums(x), "/") * scale_factor,
+  laplace = function(x) {y <- x + 1; sweep(y, 2, colSums(y), "/") * scale_factor}
+)
+
+# Helper: cell-wise Pearson correlation between an estimate matrix and the ground truth
+cellwise_cor <- function(estimate){
+  est_centered <- sweep(estimate, 2, colMeans(estimate))
+  colSums(est_centered * ground_centered) / sqrt(colSums(est_centered^2) * colSums(ground_centered^2))
+}
+
+# Apply each estimator to each downsampled matrix, compute correlations, and collect into one data frame
+cor_df <- expand_grid(estimator = names(estimators),
+                      prop_idx  = seq_along(prop_umis_to_keep)) %>%
+  mutate(prop_umis_kept = prop_umis_to_keep[prop_idx],
+         correlation    = map2(estimator, prop_idx,
+                               ~ cellwise_cor(estimators[[.x]](downsampled_mats[[.y]])))) %>%
+  select(-prop_idx) %>%
+  unnest(correlation) %>%
+  mutate(prop_umis_kept = factor(prop_umis_kept, levels = prop_umis_to_keep))
+
+# Box plot, faceted by downsampling proportion with MLE vs Laplace side by side
+ggplot(cor_df, aes(x = estimator, y = correlation, fill = estimator)) +
+  geom_boxplot() +
+  facet_wrap(~ prop_umis_kept, nrow = 1)
+```
+
+Let's try log-transforming both the MLE and Laplace estimator. We add a TINY epsilon to each estimator (much smaller than the pseudocount) so that we can essentially take the log of 0.
+
+```{r}
+epsilon <- 1e-8
+# Recompute ground truth centering on the log scale
+ground_log <- log(ground_proportions + epsilon)
+ground_log_centered <- sweep(ground_log, 2, colMeans(ground_log))
+
+# Update the helper to log-transform the estimate before centering
+cellwise_cor_log <- function(estimate){
+  est_log <- log(estimate + epsilon)
+  est_centered <- sweep(est_log, 2, colMeans(est_log))
+  colSums(est_centered * ground_log_centered) / sqrt(colSums(est_centered^2) * colSums(ground_log_centered^2))
+}
+
+# Generate the same dataframe as above, but on the log scale
+cor_df_log <- expand_grid(estimator = names(estimators),
+                      prop_idx  = seq_along(prop_umis_to_keep)) %>%
+  mutate(prop_umis_kept = prop_umis_to_keep[prop_idx],
+         correlation    = map2(estimator, prop_idx,
+                               ~ cellwise_cor_log(estimators[[.x]](downsampled_mats[[.y]])))) %>%
+  select(-prop_idx) %>%
+  unnest(correlation) %>%
+  mutate(prop_umis_kept = factor(prop_umis_kept, levels = prop_umis_to_keep))
+
+# Box plot, faceted by downsampling proportion with MLE vs Laplace side by side. Log scale.
+ggplot(cor_df_log, aes(x = estimator, y = correlation, fill = estimator)) +
+  geom_boxplot() +
+  facet_wrap(~ prop_umis_kept, nrow = 1)
+```
+
+Let's look at these metrics separately for 
+(a) genes that are zero in both the original sample and down-sample
+(b) genes that are non-zero in the original and zero in the down-sample, and
+(c) genes that are non-zero in both the original and the down-sample.
+
+```{r}
+# Logical matrx indicating which genes are 0 in ground truth matrix
+true_zero_genes <- ground_proportions == 0
+# List of logical matrices indicating which genes are observed as zero in each
+# downsampled matrix
+down_sample_zero_genes <- downsampled_mats %>% lapply(function(x){x == 0})
+
+# Compute masks
+class_masks <- lapply(down_sample_zero_genes, function(down_mat) {
+  list(
+    true_zero =  true_zero_genes &  down_mat,   # zero in both
+    observed_zero = !true_zero_genes &  down_mat,   # nonzero in original, zero in downsample
+    observed_nonzero = !true_zero_genes & !down_mat    # nonzero in both
+  )
+})
+
+# Calculate RMSE for each cell using only genes from a given group (choose mask corresponding to group)
+cellwise_rmse_log_stratified <- function(est_log, mask){
+  sapply(seq_len(ncol(est_log)), function(j){
+    keep <- mask[, j]
+    if (sum(keep) < 1) return(NA_real_)
+    sqrt(mean((est_log[keep, j] - ground_log[keep, j])^2))
+  })
+}
+
+# Precompute log-transformed estimates once per (estimator, proportion)
+est_log_matrices <- expand_grid(estimator = names(estimators),
+                                prop_idx  = seq_along(prop_umis_to_keep)) %>%
+  mutate(est_log = map2(estimator, prop_idx,
+                        ~ as.matrix(log(estimators[[.x]](downsampled_mats[[.y]]) + epsilon))))
+
+
+# Now cross with classes and reuse the precomputed matrices
+mse_df_log_stratified <- est_log_matrices %>%
+  crossing(class = c("true_zero", "observed_zero", "observed_nonzero")) %>%
+  mutate(prop_umis_kept = prop_umis_to_keep[prop_idx],
+         rmse    = pmap(list(est_log, prop_idx, class),
+                               ~ cellwise_rmse_log_stratified(
+                                   ..1, class_masks[[..2]][[..3]]))) %>%
+  select(-prop_idx, -est_log) %>%
+  unnest(rmse) %>%
+  mutate(prop_umis_kept = factor(prop_umis_kept, levels = prop_umis_to_keep))
+
+# Box plot, faceted by gene class and downsampling proportion
+ggplot(mse_df_log_stratified, aes(x = estimator, y = rmse, fill = estimator)) +
+  geom_boxplot() +
+  facet_grid(class ~ prop_umis_kept)
+```
+
+Let's take a look at the proportion of genes from each group.
+
+As we'd expect, the proportion of false zeros is much higher when we only sample 1% of the original data than when we sample, say 25% or 50%.
+
+```{r}
+prop_gene_groups <- 
+class_masks %>% lapply(function(masks) {
+  masks %>% lapply(function(x) colMeans(x) %>% range())
+}) %>% setNames(prop_umis_to_keep)
+
+prop_genes_group
+```
+

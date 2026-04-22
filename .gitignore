@@ -1,0 +1,6 @@
+# .gitignore
+.Rhistory
+.RData
+.Rproj.user/
+*.RDS
+data/
