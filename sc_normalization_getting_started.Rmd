@@ -1,8 +1,8 @@
 ---
 title: "Getting started with single cell normalization"
 output:
-  pdf_document: default
   html_notebook: default
+  pdf_document: default
 ---
 
 We start by loading in Cassie's data. We will use publicly available data for our manuscript, but for now I want to skip that step and just get a sense for how these methods do on data I already have. 
@@ -171,6 +171,6 @@ class_masks %>% lapply(function(masks) {
   masks %>% lapply(function(x) colMeans(x) %>% range())
 }) %>% setNames(prop_umis_to_keep)
 
-prop_genes_group
+prop_gene_group
 ```
 
