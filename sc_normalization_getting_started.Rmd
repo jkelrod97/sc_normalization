@@ -18,6 +18,7 @@ library(tibble)
 library(ggplot2)
 library(purrr)
 library(Matrix)
+library(GTestimate)
 
 # Project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -44,7 +45,7 @@ mem.maxVSize(2000000)
 
 Now, we sub-sample the UMIs from each cell, essentially reducing their sequencing depth. 
 
-We can try different reductions (e.g., 0.01, 0.05, 0.1, 0.25, 0.5)
+We can try different reductions (e.g., 0.1, 0.25, 0.5)
 
 ```{r}
 # Load in counts matrix
@@ -59,8 +60,8 @@ ground_proportions <- sweep(rna_515_6, 2, colSums(rna_515_6), "/") * scale_facto
 # Centered proportions (used to calculate correlation)
 ground_centered <- sweep(ground_proportions, 2, colMeans(ground_proportions))
 
-# We try different proportions of UMIs to keep
-prop_umis_to_keep <- c(0.01, 0.05, 0.1, 0.25, 0.5)
+# We try different proportions of UMIs to keep (GTEstimate requires at least two unique count values other than 0. Really small proportions break this rule).
+prop_umis_to_keep <- c(0.1, 0.25, 0.5)
 
 # Set seed for reproducibility
 set.seed(42)
@@ -76,7 +77,8 @@ downsampled_mats %>% lapply(function(x){x %>% colSums() %>% quantile()})
 # Define our estimators
 estimators <- list(
   mle = function(x) sweep(x, 2, colSums(x), "/") * scale_factor,
-  laplace = function(x) {y <- x + 1; sweep(y, 2, colSums(y), "/") * scale_factor}
+  laplace = function(x) {y <- x + 1; sweep(y, 2, colSums(y), "/") * scale_factor},
+  good_turing = function(x) {GTestimate(x, log1p.transform = F)}
 )
 
 # Helper: cell-wise Pearson correlation between an estimate matrix and the ground truth
