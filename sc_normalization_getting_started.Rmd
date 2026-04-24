@@ -19,6 +19,7 @@ library(ggplot2)
 library(purrr)
 library(Matrix)
 library(GTestimate)
+library(philentropy)
 
 # Project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -107,6 +108,29 @@ ggplot(rmse_df, aes(x = estimator, y = rmse, fill = estimator)) +
 
 ```
 
+We can also try comparing KL divergence (as they did in Yandi's paper). 
+
+```{r}
+# Helper: KL for each estimate
+cellwise_KL <- function(est, truth){
+  sapply(seq_len(ncol(est)), function(j){
+    Q <- est[, j]
+    P <- truth[, j]
+    x <- rbind(P, Q)
+    KL(x)
+  })
+}
+
+# This code is slow and issues a zillion warning messages. Revisit. 
+# kl_df <- rmse_df %>% mutate(
+#   kl = map2(estimator, prop_umis_kept, ~ cellwise_KL(est = estimators[[.x]](downsampled_mats[[.y]]),
+#             truth = ground_proportions))
+# )
+```
+
+
+
+
 Let's look at these metrics separately for 
 (a) genes that are zero in both the original sample and down-sample
 (b) genes that are non-zero in the original and zero in the down-sample, and
@@ -171,6 +195,15 @@ class_masks %>% lapply(function(masks) {
   masks %>% lapply(function(x) colMeans(x) %>% range())
 }) %>% setNames(prop_umis_to_keep)
 
-prop_gene_group
+prop_gene_groups
+```
+
+Let's look at the observed non-zero genes alone, as this is the group that Good-Turing should be able to estimtae better than the MLE or pseudocount.
+
+```{r}
+# Box plot, faceted by downsampling proportion
+ggplot(filter(mse_df_log_stratified, class == "observed_nonzero"), aes(x = estimator, y = rmse, fill = estimator)) +
+  geom_boxplot() +
+  facet_wrap("prop_umis_kept")
 ```
 
