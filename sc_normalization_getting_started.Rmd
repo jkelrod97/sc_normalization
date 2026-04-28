@@ -84,51 +84,33 @@ estimators <- list(
   good_turing = function(x) {GTestimate(x, log1p.transform = F, size.factor = scale_factor)}
 )
 
-# Helper: RMSE for each estimate
-cellwise_rmse <- function(est, truth){
-  sapply(seq_len(ncol(est)), function(j){
-    sqrt(mean((est[, j] - truth[, j])^2))
-  })
+cellwise_KL <- function(est, truth) {
+  contrib <- truth * (log(truth) - log(est))
+  colSums(contrib)
 }
 
 # Generate data frame with RMSE on log scale for each estimator/prop combo
-rmse_df <- expand_grid(estimator = names(estimators),
-                      prop_idx  = seq_along(prop_umis_to_keep)) %>%
-  mutate(prop_umis_kept = prop_umis_to_keep[prop_idx],
-         rmse    = map2(estimator, prop_idx,
-                               ~ cellwise_rmse(log(estimators[[.x]](downsampled_mats[[.y]]) + epsilon), ground_log))) %>%
-  select(-prop_idx) %>%
-  unnest(rmse) %>%
-  mutate(prop_umis_kept = factor(prop_umis_kept, levels = prop_umis_to_keep))
+kl_df <- expand_grid(estimator = names(estimators),
+                       prop_idx  = seq_along(prop_umis_to_keep)) %>%
+  mutate(
+    prop_umis_kept = prop_umis_to_keep[prop_idx],
+    estimate = map2(estimator, prop_idx,
+                    ~ estimators[[.x]](downsampled_mats[[.y]])),
+    kl = map(estimate,
+               ~ cellwise_KL((.x + epsilon), (ground_proportions + epsilon)))
+  ) %>%
+  select(-prop_idx)
 
-# RMSE box plot, faceted by downsampling proportion with estimators side by side. Log scale.
-ggplot(rmse_df, aes(x = estimator, y = rmse, fill = estimator)) +
-  geom_boxplot() +
-  facet_wrap(~ prop_umis_kept, nrow = 1)
 
+# KL box plot, faceted by downsampling proportion with estimators side by side. 
+kl_df %>%
+  select(estimator, prop_umis_kept, kl) %>%
+  unnest(kl) %>%
+  mutate(prop_umis_kept = factor(prop_umis_kept, levels = prop_umis_to_keep)) %>%
+  ggplot(aes(x = estimator, y = kl, fill = estimator)) +
+    geom_boxplot() +
+    facet_wrap(~ prop_umis_kept, nrow = 1)
 ```
-
-We can also try comparing KL divergence (as they did in Yandi's paper). 
-
-```{r}
-# Helper: KL for each estimate
-cellwise_KL <- function(est, truth){
-  sapply(seq_len(ncol(est)), function(j){
-    Q <- est[, j]
-    P <- truth[, j]
-    x <- rbind(P, Q)
-    KL(x)
-  })
-}
-
-# This code is slow and issues a zillion warning messages. Revisit. 
-# kl_df <- rmse_df %>% mutate(
-#   kl = map2(estimator, prop_umis_kept, ~ cellwise_KL(est = estimators[[.x]](downsampled_mats[[.y]]),
-#             truth = ground_proportions))
-# )
-```
-
-
 
 
 Let's look at these metrics separately for 
