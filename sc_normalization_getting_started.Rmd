@@ -19,7 +19,6 @@ library(ggplot2)
 library(purrr)
 library(Matrix)
 library(GTestimate)
-library(philentropy)
 
 # Project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -52,16 +51,8 @@ We can try different reductions (e.g., 0.1, 0.25, 0.5)
 # Load in counts matrix
 rna_515_6 <- readRDS(paste0(project_path, "/data/rna_515_6.RDS"))
 
-# Scale factor (Seurat default)
-scale_factor <- 10000
-
-# Tiny epsilon to deal with zeros
-epsilon <- 1e-8
-
 # Calculate "ground truth" proportion for each cell
-ground_proportions <- sweep(rna_515_6, 2, colSums(rna_515_6), "/") * scale_factor
-# Recompute ground truth on the log scale
-ground_log <- log(ground_proportions + epsilon)
+ground_proportions <- sweep(rna_515_6, 2, colSums(rna_515_6), "/")
 
 # We try different proportions of UMIs to keep (GTEstimate requires at least two unique count values other than 0. Really small proportions break this rule).
 prop_umis_to_keep <- c(0.1, 0.25, 0.5)
@@ -79,113 +70,85 @@ downsampled_mats %>% lapply(function(x){x %>% colSums() %>% quantile()})
 
 # Define our estimators
 estimators <- list(
-  mle = function(x) sweep(x, 2, colSums(x), "/") * scale_factor,
-  laplace = function(x) {y <- x + 1; sweep(y, 2, colSums(y), "/") * scale_factor},
-  good_turing = function(x) {GTestimate(x, log1p.transform = F, size.factor = scale_factor)}
+  mle = function(x) sweep(x, 2, colSums(x), "/") ,
+  laplace = function(x) {y <- x + 1; sweep(y, 2, colSums(y), "/") },
+  good_turing = function(x) {GTestimate(x, size.factor = 1, log1p.transform = FALSE)}
 )
 
-cellwise_KL <- function(est, truth) {
-  contrib <- truth * (log(truth) - log(est))
-  colSums(contrib)
+cellwise_TV <- function(est, truth) {
+  1/2 * colSums(abs(est - truth))
 }
 
-# Generate data frame with RMSE on log scale for each estimator/prop combo
-kl_df <- expand_grid(estimator = names(estimators),
+# Generate data frame with total variation distance each estimator/prop combo
+TV_df <- expand_grid(estimator = names(estimators),
                        prop_idx  = seq_along(prop_umis_to_keep)) %>%
   mutate(
     prop_umis_kept = prop_umis_to_keep[prop_idx],
     estimate = map2(estimator, prop_idx,
                     ~ estimators[[.x]](downsampled_mats[[.y]])),
-    kl = map(estimate,
-               ~ cellwise_KL((.x + epsilon), (ground_proportions + epsilon)))
+    TV = map(estimate,
+               ~ cellwise_TV(.x, ground_proportions))
+  ) %>%
+  select(-prop_idx)
+
+
+# TV box plot, faceted by downsampling proportion with estimators side by side. 
+TV_df %>%
+  select(estimator, prop_umis_kept, TV) %>%
+  unnest(TV) %>%
+  mutate(prop_umis_kept = factor(prop_umis_kept, levels = prop_umis_to_keep)) %>%
+  ggplot(aes(x = estimator, y = TV, fill = estimator)) +
+    geom_boxplot() +
+    facet_wrap(~ prop_umis_kept, nrow = 1)
+```
+
+Let's try KL divergence where we only consider non-zero observations (this is what Yandi did).
+
+```{r}
+KL_div <- function(P, Q) {
+  # This scenario shouldn't happen. In our set-up, P[i] = 0 -> Q[i] = 0
+  if (any((Q == 0 ) & (P != 0))) {
+    return (Inf)
+  } else {
+    # We only consider cells that are observed as non-zero
+    mask <- (P > 0) & (Q > 0)
+    # Return KL divergence
+    return (P[mask] %*%  log2(P[mask] / Q[mask]))
+  }
+}
+
+cellwise_KL <- function(mat1, mat2) {
+  sapply(seq_len(ncol(mat1)), function(i) {
+    as.numeric(KL_div(mat1[, i], mat2[, i]))
+  })
+}
+
+cellwise_KL_fast <- function(mat1, mat2) {
+  contrib <- suppressWarnings(mat1 * log2(mat1 / mat2))
+  contrib[is.nan(contrib) | is.infinite(contrib)] <- 0
+  colSums(contrib)
+}
+
+# Generate data frame with KL divergence each estimator/prop combo
+KL_df <- expand_grid(estimator = names(estimators),
+                       prop_idx  = seq_along(prop_umis_to_keep)) %>%
+  mutate(
+    prop_umis_kept = prop_umis_to_keep[prop_idx],
+    estimate = map2(estimator, prop_idx,
+                    ~ estimators[[.x]](downsampled_mats[[.y]])),
+    KL = map(estimate,
+               ~ cellwise_KL_fast(ground_proportions, .x))
   ) %>%
   select(-prop_idx)
 
 
 # KL box plot, faceted by downsampling proportion with estimators side by side. 
-kl_df %>%
-  select(estimator, prop_umis_kept, kl) %>%
-  unnest(kl) %>%
+KL_df %>%
+  select(estimator, prop_umis_kept, KL) %>%
+  unnest(KL) %>%
   mutate(prop_umis_kept = factor(prop_umis_kept, levels = prop_umis_to_keep)) %>%
-  ggplot(aes(x = estimator, y = kl, fill = estimator)) +
+  ggplot(aes(x = estimator, y = KL, fill = estimator)) +
     geom_boxplot() +
     facet_wrap(~ prop_umis_kept, nrow = 1)
-```
-
-
-Let's look at these metrics separately for 
-(a) genes that are zero in both the original sample and down-sample
-(b) genes that are non-zero in the original and zero in the down-sample, and
-(c) genes that are non-zero in both the original and the down-sample.
-
-```{r}
-# Logical matrx indicating which genes are 0 in ground truth matrix
-true_zero_genes <- ground_proportions == 0
-# List of logical matrices indicating which genes are observed as zero in each
-# downsampled matrix
-down_sample_zero_genes <- downsampled_mats %>% lapply(function(x){x == 0})
-
-# Compute masks
-class_masks <- lapply(down_sample_zero_genes, function(down_mat) {
-  list(
-    true_zero =  true_zero_genes &  down_mat,   # zero in both
-    observed_zero = !true_zero_genes &  down_mat,   # nonzero in original, zero in downsample
-    observed_nonzero = !true_zero_genes & !down_mat    # nonzero in both
-  )
-})
-
-# Calculate RMSE for each cell using only genes from a given group (choose mask corresponding to group)
-cellwise_rmse_log_stratified <- function(est_log, mask){
-  sapply(seq_len(ncol(est_log)), function(j){
-    keep <- mask[, j]
-    if (sum(keep) < 1) return(NA_real_)
-    sqrt(mean((est_log[keep, j] - ground_log[keep, j])^2))
-  })
-}
-
-# Precompute log-transformed estimates once per (estimator, proportion)
-est_log_matrices <- expand_grid(estimator = names(estimators),
-                                prop_idx  = seq_along(prop_umis_to_keep)) %>%
-  mutate(est_log = map2(estimator, prop_idx,
-                        ~ as.matrix(log(estimators[[.x]](downsampled_mats[[.y]]) + epsilon))))
-
-
-# Now cross with classes and reuse the precomputed matrices
-mse_df_log_stratified <- est_log_matrices %>%
-  crossing(class = c("true_zero", "observed_zero", "observed_nonzero")) %>%
-  mutate(prop_umis_kept = prop_umis_to_keep[prop_idx],
-         rmse    = pmap(list(est_log, prop_idx, class),
-                               ~ cellwise_rmse_log_stratified(
-                                   ..1, class_masks[[..2]][[..3]]))) %>%
-  select(-prop_idx, -est_log) %>%
-  unnest(rmse) %>%
-  mutate(prop_umis_kept = factor(prop_umis_kept, levels = prop_umis_to_keep))
-
-# Box plot, faceted by gene class and downsampling proportion
-ggplot(mse_df_log_stratified, aes(x = estimator, y = rmse, fill = estimator)) +
-  geom_boxplot() +
-  facet_grid(class ~ prop_umis_kept)
-```
-
-Let's take a look at the proportion of genes from each group.
-
-As we'd expect, the proportion of false zeros is much higher when we only sample 1% of the original data than when we sample, say 25% or 50%.
-
-```{r}
-prop_gene_groups <- 
-class_masks %>% lapply(function(masks) {
-  masks %>% lapply(function(x) colMeans(x) %>% range())
-}) %>% setNames(prop_umis_to_keep)
-
-prop_gene_groups
-```
-
-Let's look at the observed non-zero genes alone, as this is the group that Good-Turing should be able to estimtae better than the MLE or pseudocount.
-
-```{r}
-# Box plot, faceted by downsampling proportion
-ggplot(filter(mse_df_log_stratified, class == "observed_nonzero"), aes(x = estimator, y = rmse, fill = estimator)) +
-  geom_boxplot() +
-  facet_wrap("prop_umis_kept")
 ```
 

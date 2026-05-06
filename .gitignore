@@ -3,4 +3,8 @@
 .RData
 .Rproj.user/
 *.RDS
+*.zip
+*.csv
+PNAS_code_data/
 data/
+*.DS_Store

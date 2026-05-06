@@ -1,0 +1,273 @@
+# Adapted from python code by Han et al. 2025 https://arxiv.org/abs/2509.07355
+
+# KL divergence
+KL_div <- function(P, Q) {
+  # This scenario shouldn't happen. In our set-up, P[i] = 0 -> Q[i] = 0
+  if (any((Q == 0 ) & (P != 0))) {
+    return (Inf)
+  } else {
+    # We only consider cells that are observed as non-zero
+    mask <- (P > 0) & (Q > 0)
+    # Return KL divergence
+    return (P[mask] %*%  log2(P[mask] / Q[mask]))
+  }
+}
+
+# Return the frequency of each count
+emp_count <- function(obs) {
+  table(obs)
+}
+
+# Add c estimator
+estimate_addc <- function(N_obs, c) {
+  N_obs_smoothed <- N_obs + c
+  return (N_obs_smoothed / sum(N_obs_smoothed))
+}
+
+# # Oracle estimate
+# estimate_oracle <- function(N_obs, n, P_true) {
+#   lambda_true <- P_true * n
+#   k <- length(N_obs)
+#   mu_true <- rep(1, length(lambas)) / k
+#   regfun_oracle1 <- bayes_rule(lambdas_true, mu_true, n_obs)
+#   return (regfunc_oracle1 / sum(regfunc_oracle1))
+# }
+
+# NPMLE
+estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
+  res <- npmle_poisson_fw(N_obs, weight_tol = 1e-6, atom_tol = 1e-5, progress_tol = 1e-10, iter_max = 20, verbose = verbose)
+  lambdas_npmle1 <- res$atoms_best; mu0_npmle1 <- res$weights_best
+  regfunc_npmle1 <- bayes_rule(lambdas_npmle1, mu0_npmle1, N_obs)
+  regfunc_npmle1[N_obs == 0] <- regfunc_npmle1[N_obs == 0] + smoothing_zero # smoothing the estimated probability for unseens
+  return (regfunc_npmle1 / sum(regfunc_npmle1))
+}
+
+bayes_rule <- function(prior_atoms, prior_weights, obs) {
+  unique_obs <- sort(unique(N_obs))
+  inverse_indices <- match(N_obs, unique_obs)
+  bayes_estimate <- rep(0, length(unique_obs))
+  prior_atoms_pos <- prior_atoms[prior_atoms > 0]
+  prior_weights_pos <- prior_weights[prior_atoms > 0]
+  for (i in 1:length(unique_obs)) {
+    y <- unique_obs[i]
+    if (y == 0) {
+      bayes_estimate[i] <- sum(prior_weights * exp(-prior_atoms) * prior_atoms) / sum(prior_weights * exp(-prior_atoms))
+    } else {
+      num_log <- -prior_atoms_pos + (y + 1) * log(prior_atoms_pos)
+      denom_log <- -prior_atoms_pos + y * log(prior_atoms_pos)
+      num_log_max <- max(num_log)
+      bayes_estimate[i] <- sum(prior_weights_pos * exp(num_log - num_log_max)) / sum(prior_weights_pos * exp(denom_log - num_log_max))
+    }
+  }
+  return(bayes_estimate[inverse_indices])
+}
+
+
+npmle_poisson_fw <- function(N_obs, weight_tol = 1e-6, atom_tol = 1e-6, progress_tol = 1e-6, iter_max = 20, verbose = TRUE) {
+  unique_elements <- N_obs %>% emp_count() %>% names() %>% as.numeric()
+  counts <- N_obs %>% emp_count() %>% c() %>% setNames(NULL)
+  sample_size <- sum(counts)
+  
+  # Initialize with empirical distibution
+  atoms <- unique_elements
+  weights <- counts / sample_size
+  
+  atoms_best <- atoms
+  weights_best <- weights
+  
+  obj <- avg_loglikelihood(atoms, weights, unique_elements, counts)
+  
+  iter <- 0
+  if (verbose) {
+    print(paste0("Initial average LL = ", obj))
+  }
+  
+  while (iter < iter_max) {
+    # Update atoms by discovering a new one
+    atoms <- update_atoms_new(atoms, weights, N_obs, verbose)
+    weights <- get_mu_npmle_new(atoms, weights, unique_elements, counts/sum(counts))
+    
+    # SWITCH TO EM if FW failed
+    
+    # merge atoms that are too close to each other
+    maw <- merge_atoms_weights(atoms,weights,atom_tol)
+    atoms <- maw$merged_atoms; weights <- maw$merged_weights
+    
+    # Drop atoms with tiny weights
+    mask <- weights >= weight_tol
+    atoms <- atoms[mask]
+    weights <- weights[mask]
+    
+    obj_new <- avg_loglikelihood(atoms, weights, unique_elements, counts)
+    
+    if (obj_new > obj) {
+      atoms_best <- atoms
+      weights_best <- weights
+      obj <- obj_new
+    }
+    
+    # check stopping criterion
+    iter <- iter + 1
+    if (verbose) {
+      print(paste0("iteration ", iter, ", average LL = ", obj_new))
+    }
+    
+  }
+  
+  return(list(atoms_best = atoms_best,
+              weights_best = weights_best))
+}
+
+merge_atoms_weights <- function(atoms, weights, atom_tol = 1e-3) {
+  merged_atoms <- atoms[1]
+  merged_weights <- weights[1]
+  
+  for (i in 2:length(atoms)) {
+    if (atoms[i] - tail(merged_atoms, 1) < atom_tol) {
+      # Combine the weights and update the position to the larger atom
+      merged_weights[length(merged_weights)] <- merged_weights[length(merged_weights)] + weights[i]
+      merged_atoms[length(merged_atoms)] <- atoms[i]
+    } else {
+      # Otherwise, keep the current atom and weight
+      merged_atoms <- c(merged_atoms, atoms[i])
+      merged_weights <- c(merged_weights, weights[i])
+    }
+  }
+  return(list(merged_atoms = merged_atoms,
+              merged_weights = merged_weights))
+}
+
+get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
+  m <- length(lambdas)
+  
+  if (length(mu0) != m) {
+    # Number of lambdas has changed, reinit mu0
+    mu0 <- rep(1, m) / m
+  }
+  
+  loglam <- rep(0, m)
+  loglam[lambdas > 0] <- log(lambdas[lambdas > 0])
+  loglam[lambdas == 0] <- -1e100
+  
+  # define target
+  target <- function(mu) {
+    ret <- log((mu + 1e-10) %*% t(outer(Xs, lambdas, dpois)) + 1e-20) %*% matrix(Phat)
+    return (-(ret - log(sum(mu + 1e-10))))
+  }
+  
+  # define jac
+  jac <- function(mu) {
+    ret <- (Phat / ((mu + 1e-10) %*% t(outer(Xs, lambdas, dpois)) + 1e-20)) %*% outer(Xs, lambdas, dpois) - (1 / sum(mu + 1e-10))
+    return ( -ret)
+  }
+  
+  
+  result <- optim(fn = target,
+                  par = mu0,
+                  method = "L-BFGS-B",
+                  gr = jac,
+                  lower = rep(0, m),
+                  upper = rep(Inf, m),
+                  control = list(pgtol = 1e-6))
+  
+  if (result$convergence != 0) {
+    warning("Optimization failed: ", result$message)
+  } else {
+    message("Optimization succeeded: ", result$message)
+  }
+  
+  return(result$par / sum(result$par))
+  }
+
+
+
+update_atoms_new <- function(atoms, weights, N_obs, verbose = FALSE) {
+  x <- seq(from = 0, to = max(N_obs), length.out = (10 * max(N_obs)))
+  y <- FOC_function(x, atoms, weights, N_obs)
+  new_atom <- x[which.max(y)]
+  
+  if (verbose) {
+    print(paste0("max FOC: ", max(y)))
+  }
+  
+  if (!(new_atom %in% atoms)) {
+    new_atoms <- c(atoms, new_atom)
+  } else {
+    new_atoms = atoms
+  }
+  return (sort(new_atoms))
+}
+
+FOC_function <- function(theta, atoms, weights, N_obs) {
+  unique_elements <- N_obs %>% emp_count() %>% names() %>% as.numeric()
+  counts <- N_obs %>% emp_count() %>% c() %>% setNames(NULL)
+  fitted_mixture <- mixture_density(atoms, weights, unique_elements)
+  poisson_pmfs <- outer(unique_elements, theta, dpois)
+  results <- (counts / (fitted_mixture + 1e-50)) %*% poisson_pmfs / sum(counts)
+  return (results)
+} 
+
+mixture_density <- function(prior_atoms, prior_weights, obs) {
+  mixture_values <- prior_weights %*% (outer(prior_atoms, obs, dpois))
+  return (mixture_values)
+}
+
+avg_loglikelihood <- function(atoms, weights, unique_elements, counts) {
+  sample_size <- sum(counts)
+  A <- likelihood_matrix(atoms, unique_elements)
+  if (any(is.nan(A))) {
+    stop("A contains NaN values")
+  }
+  obj <- matrix(counts, nrow = 1) %*% log(1e-99 + A %*% as.matrix(weights)) / sample_size
+  return (obj)
+}
+
+likelihood_matrix <- function(atoms, unique_elements) {
+  outer(unique_elements, atoms, dpois)
+}
+
+
+# Smooth GT
+# Avoids zero probability issue, but p(t + 1) is allowed to be greater than p(t)
+estimate_GT_smoothed <- function(N_obs) {
+  N_total <- sum(N_obs)
+  PX <- emp_count(N_obs)
+  regfunc_robbins <- lapply(N_obs,
+                            function(t) {
+                              if (is.na(PX[as.character(t + 1)])) {PX[as.character(t + 1)] <- 0}
+                             return ((((PX[as.character(t + 1)]) + 1) / (PX[as.character(t)]) * (t + 1) / N_total) %>% setNames(NULL))
+                            }) %>%
+    unlist()
+  return (regfunc_robbins / sum(regfunc_robbins))
+}
+
+
+# Modified GT
+# Avoids zero probability issue, but p(t + 1) is allowed to be greater than p(t)
+estimate_GT_modified <- function(N_obs) {
+  PX <- emp_count(N_obs)
+  regfunc_robbins <- lapply(N_obs,
+                            function(t) {
+                              if (is.na(PX[as.character(t + 1)]) | (t > PX[as.character(t + 1)])) {
+                                return (t)
+                              } else {
+                                return ((((PX[as.character(t + 1)]) + 1) / (PX[as.character(t)]) * (t + 1)) %>% setNames(NULL))
+                              }
+                            }) %>% unlist()
+  return(regfunc_robbins / sum(regfunc_robbins))
+}
+
+# Original GT
+estimate_GT <- function(N_obs) {
+  PX <- emp_count(N_obs)
+  regfunc_robbins <- lapply(N_obs,
+                            function(t) {
+                              ((PX[as.character(t + 1)]) / (PX[as.character(t)]) * (t + 1)) %>% setNames(NULL)
+                            }) %>% unlist()
+  if (is.na(sum(regfunc_robbins))) {
+    stop("Error: GT is not defined")
+  } else {
+    return (regfunc_robbins / sum(regfunc_robbins))
+  }
+}
+
