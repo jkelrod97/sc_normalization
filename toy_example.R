@@ -29,20 +29,21 @@ P_true <- read.csv("/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalizat
   setNames(NULL)
 
 # Compare estimates
-estimate_df <- data.frame(
+est_df <- data.frame(
   GT_smooth = estimate_GT_smoothed(N_obs),
   GT_modified = estimate_GT_modified(N_obs),
-  laplace = estimate_addc(N_obs, 1)
+  laplace = estimate_addc(N_obs, 1),
+  NPMLE = estimate_NPMLE(N_obs)
 )
 
 # Calculate KL for each estimator
-KL_df <- apply(estimate_df, 2, function(col) KL_div(P_true, col))
+KL_df <- apply(est_df, 2, function(col) KL_div(P_true, col))
 
 # Unique counts in order
 unique_n <- sort(unique(N_obs))
 
 # DF for plotting
-plot_df <- estimate_df[match(unique_n, N_obs), ] %>% 
+plot_df <- est_df[match(unique_n, N_obs), ] %>% 
   set_rownames(NULL) %>%
   mutate(count = unique_n)
 plot_df$n_occurances <- lapply(plot_df$count,
@@ -51,17 +52,18 @@ plot_df$n_occurances <- lapply(plot_df$count,
 # Reshape
 plot_df_long <- pivot_longer(
   plot_df,
-  cols = c(GT_smooth, GT_modified, laplace),
+  cols = c(GT_modified, GT_smooth, laplace, NPMLE),
   names_to = "estimator",
   values_to = "probability"
 )
 
-# Plot it
-ggplot(aes(x = n_occurances, y = probability, color = estimator), data = plot_df_long) +
-  geom_line() +
-  geom_line(linewidth = 0.8, alpha = 0.8) +
-  geom_point(size = 1.5) +
-  theme_bw()
+# This is not quite right--see plots in Yandi's paper
+# # Plot it
+# ggplot(aes(x = n_occurances, y = probability, color = estimator), data = plot_df_long) +
+#   geom_line() +
+#   geom_line(linewidth = 0.8, alpha = 0.8) +
+#   geom_point(size = 1.5) +
+#   theme_bw()
 
 # Now, we try some real single cell data
 
@@ -75,7 +77,7 @@ rna_515_6 <- rna_515_6[, 1:200]
 ground_proportions <- sweep(rna_515_6, 2, colSums(rna_515_6), "/")
 
 # We try different proportions of UMIs to keep (GTEstimate requires at least two unique count values other than 0. Really small proportions break this rule).
-prop_umis_to_keep <- 0.25
+prop_umis_to_keep <- c(0.1, 0.25, 0.5)
 
 # Set seed for reproducibility
 set.seed(42)
@@ -124,4 +126,5 @@ KL_df_long <- pivot_longer(
 # Plot it
 ggplot(KL_df_long, aes(x = estimator, y = KL, color = estimator)) +
   geom_boxplot() +
-  theme_bw()
+  theme_bw() +
+  facet_wrap(~ prop_umis, nrow = 1)
