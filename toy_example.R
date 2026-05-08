@@ -87,6 +87,8 @@ downsampled_mats <- lapply(prop_umis_to_keep, function(p){downsampleMatrix(rna_5
 
 # We can see how the depth differs for the different proportions
 downsampled_mats %>% lapply(function(x){x %>% colSums() %>% quantile()})
+# Let's save this matrix so we can use it in Python
+saveRDS(downsampled_mats[[1]], paste0(project_path, "/data/downsampled_mat_0.25.RDS"))
 
 # Ok, now we will get estimates for GT modified, GT smooth, and Laplace for each cell. We do this separately
 # for each of the three down-samplings.

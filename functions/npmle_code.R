@@ -15,7 +15,8 @@ KL_div <- function(P, Q) {
 
 # Return the frequency of each count
 emp_count <- function(obs) {
-  table(obs)
+  tab <- table(obs)
+  tab[order(as.numeric(names(tab)))]
 }
 
 # Add c estimator
@@ -43,8 +44,8 @@ estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
 }
 
 bayes_rule <- function(prior_atoms, prior_weights, obs) {
-  unique_obs <- sort(unique(N_obs))
-  inverse_indices <- match(N_obs, unique_obs)
+  unique_obs <- sort(unique(obs))
+  inverse_indices <- match(obs, unique_obs)
   bayes_estimate <- rep(0, length(unique_obs))
   prior_atoms_pos <- prior_atoms[prior_atoms > 0]
   prior_weights_pos <- prior_weights[prior_atoms > 0]
@@ -85,14 +86,18 @@ npmle_poisson_fw <- function(N_obs, weight_tol = 1e-6, atom_tol = 1e-6, progress
   while (iter < iter_max) {
     # Update atoms by discovering a new one
     atoms <- update_atoms_new(atoms, weights, N_obs, verbose)
-    weights <- get_mu_npmle_new(atoms, weights, unique_elements, counts/sum(counts))
-    
-    # SWITCH TO EM if FW failed
-    
+    res_w <- get_mu_npmle_new(atoms, weights, unique_elements, counts/sum(counts))
+    if (!res_w$success) {
+      # SWITCH TO EM if FW failed
+      weights <- get_mu_npmle_EM(atoms, weights, unique_elements, counts/sum(counts), EM_iter = 20000)
+    } else {
+      weights <- res_w$weights
+    }
+
     # merge atoms that are too close to each other
     maw <- merge_atoms_weights(atoms,weights,atom_tol)
     atoms <- maw$merged_atoms; weights <- maw$merged_weights
-    
+
     # Drop atoms with tiny weights
     mask <- weights >= weight_tol
     atoms <- atoms[mask]
@@ -122,15 +127,17 @@ merge_atoms_weights <- function(atoms, weights, atom_tol = 1e-3) {
   merged_atoms <- atoms[1]
   merged_weights <- weights[1]
   
-  for (i in 2:length(atoms)) {
-    if (atoms[i] - tail(merged_atoms, 1) < atom_tol) {
-      # Combine the weights and update the position to the larger atom
-      merged_weights[length(merged_weights)] <- merged_weights[length(merged_weights)] + weights[i]
-      merged_atoms[length(merged_atoms)] <- atoms[i]
-    } else {
-      # Otherwise, keep the current atom and weight
-      merged_atoms <- c(merged_atoms, atoms[i])
-      merged_weights <- c(merged_weights, weights[i])
+  if (length(atoms) > 1) {
+    for (i in 2:length(atoms)) {
+      if (atoms[i] - tail(merged_atoms, 1) < atom_tol) {
+        # Combine the weights and update the position to the larger atom
+        merged_weights[length(merged_weights)] <- merged_weights[length(merged_weights)] + weights[i]
+        merged_atoms[length(merged_atoms)] <- atoms[i]
+      } else {
+        # Otherwise, keep the current atom and weight
+        merged_atoms <- c(merged_atoms, atoms[i])
+        merged_weights <- c(merged_weights, weights[i])
+      }
     }
   }
   return(list(merged_atoms = merged_atoms,
@@ -168,7 +175,17 @@ get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
                   gr = jac,
                   lower = rep(0, m),
                   upper = rep(Inf, m),
-                  control = list(pgtol = 1e-6))
+                  control = list(
+                    pgtol = 1e-6,      # matches scipy gtol (from tol=1e-6)
+                    factr = 1e7,       # matches scipy default ftol ≈ 2.22e-9
+                    lmm   = 10,        # matches scipy maxcor=10
+                    maxit = 15000      # matches scipy default maxiter
+                  ))
+  
+  # Always check convergence
+  if (result$convergence != 0) {
+    warning("optim did not converge: ", result$message)
+  }
   
   if (result$convergence != 0) {
     warning("Optimization failed: ", result$message)
@@ -176,10 +193,22 @@ get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
     message("Optimization succeeded: ", result$message)
   }
   
-  return(result$par / sum(result$par))
+  return(list(success = (result$convergence == 0),
+              weights = result$par / sum(result$par)))
   }
 
-
+get_mu_npmle_EM <- function(lambdas, mu0, Xs, Phat, EM_iter = 20000) {
+  m <- length(lambdas)
+  if (length(mu0) != m) mu0 <- rep(1, m) / m
+  A <- likelihood_matrix(lambdas, Xs)        # (n_unique, m)
+  Phat <- Phat / sum(Phat)
+  mu <- mu0
+  for (i in 1:EM_iter) {
+    Amu <- as.vector(A %*% mu)
+    mu  <- as.vector(t(A) %*% (Phat / Amu)) * mu
+  }
+  mu / sum(mu)
+}
 
 update_atoms_new <- function(atoms, weights, N_obs, verbose = FALSE) {
   x <- seq(from = 0, to = max(N_obs), length.out = (10 * max(N_obs)))
@@ -208,7 +237,7 @@ FOC_function <- function(theta, atoms, weights, N_obs) {
 } 
 
 mixture_density <- function(prior_atoms, prior_weights, obs) {
-  mixture_values <- prior_weights %*% (outer(prior_atoms, obs, dpois))
+  mixture_values <- prior_weights %*% t(outer(obs, prior_atoms, dpois))
   return (mixture_values)
 }
 
