@@ -128,3 +128,9 @@ ggplot(KL_df_long, aes(x = estimator, y = KL, color = estimator)) +
   geom_boxplot() +
   theme_bw() +
   facet_wrap(~ prop_umis, nrow = 1)
+
+# Let's compare the median and mean KL divergence for each estimator/prop_umis combo
+KL_df %>% split(KL_df$prop_umis) %>% lapply(function (x) {x %>% select(laplace, gt_smooth, gt_modified, NPMLE) %>% apply(2, mean)})
+KL_df %>% split(KL_df$prop_umis) %>% lapply(function (x) {x %>% select(laplace, gt_smooth, gt_modified, NPMLE) %>% apply(2, quantile)})
+
+
