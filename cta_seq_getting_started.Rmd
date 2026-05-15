@@ -1,0 +1,33 @@
+---
+title: "Getting started with cta-seq data"
+output: html_notebook
+---
+
+```{r}
+# Load packages
+library(dplyr)
+
+# Increase max vector memory
+mem.maxVSize(200000)
+
+path_to_data <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/data/cta_seq_data/GSE268930_RAW/"
+
+# Load in ultra-deep sequenced cells (18)
+cta_seq_deep <- readRDS(paste0(path_to_data, "GSM8302824_umi_tools_corrected_deep_counts.RDS")) %>%
+  tibble::column_to_rownames(var = names(.)[1]) %>%
+  as.matrix()
+
+# Load in typically sequenced cells (20,215)
+cta_seq_typical <- data.table::fread(
+  paste0(path_to_data, "GSM8302823_cta-seq_typical.csv.gz"),
+  sep = ";",
+  data.table = FALSE  # return a regular data.frame
+) %>%
+  tibble::column_to_rownames(var = names(.)[1]) %>%
+  as.matrix() %>%
+  `colnames<-`(gsub("\\.", "-", colnames(.)))
+cta_seq_typical_small <- cta_seq_typical %>%
+  .[rownames(cta_seq_deep), colnames(cta_seq_deep)]
+```
+
+
