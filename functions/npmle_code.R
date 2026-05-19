@@ -273,8 +273,23 @@ estimate_GT_smoothed <- function(N_obs) {
 
 # Modified GT
 # Avoids zero probability issue, but p(t + 1) is allowed to be greater than p(t)
+# When there is no t + 1, return empirical frequency. 
+# Or if t > freq(t + 1)
 estimate_GT_modified <- function(N_obs) {
   PX <- emp_count(N_obs)
+  # Print out which estimates are GT and which are emp freq
+  lapply(as.numeric(names(PX)),
+                      function(t) {
+                        if (is.na(PX[as.character(t + 1)]) | (t > PX[as.character(t + 1)])) {
+                          print(paste0("t = ", t, ": empirical freq"))
+                          return ()
+                        } else {
+                          print(paste0("t = ", t, ": GT est"))
+                          return ()
+                        }
+                      }
+  )
+  # Get estimates
   regfunc_robbins <- lapply(N_obs,
                             function(t) {
                               if (is.na(PX[as.character(t + 1)]) | (t > PX[as.character(t + 1)])) {

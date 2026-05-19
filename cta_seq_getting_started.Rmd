@@ -6,11 +6,16 @@ output: html_notebook
 ```{r}
 # Load packages
 library(dplyr)
+library(ggplot2)
 
 # Increase max vector memory
 mem.maxVSize(200000)
 
 path_to_data <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/data/cta_seq_data/GSE268930_RAW/"
+path_to_functions <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/functions/"
+
+# Source NPMLE functions
+source(paste0(path_to_functions, "npmle_code.R"))
 
 # Load in ultra-deep sequenced cells (18)
 cta_seq_deep <- readRDS(paste0(path_to_data, "GSM8302824_umi_tools_corrected_deep_counts.RDS")) %>%
@@ -30,4 +35,102 @@ cta_seq_typical_small <- cta_seq_typical %>%
   .[rownames(cta_seq_deep), colnames(cta_seq_deep)]
 ```
 
+```{r}
+# Path to Sanity bin
+sanity_bin <- "/Users/juliaelrod/Sanity/bin/Sanity_macOS"   # or Sanity_macOS
+
+# Path to counts file
+counts_file <- paste0(path_to_data, "sanity/cta_seq_typical_small.txt")
+
+# Save counts as txt
+write.table(
+  data.frame(GeneID = rownames(cta_seq_typical_small), cta_seq_typical_small, check.names = FALSE),
+  file = counts_file,
+  sep = "\t",
+  quote = FALSE,
+  row.names = FALSE
+)
+
+# Directory to save output
+out_dir <- paste0(path_to_data, "sanity/output")
+
+# Run sanity
+system2(sanity_bin,
+        args = c("-f", counts_file,
+                 "-d", out_dir,
+                 "-n", 4,
+                 "-e", 1))   # -e 1 for extended output if you want δ, μ, etc.
+
+# Read results back
+ltq <- read.table(file.path(out_dir, "log_transcription_quotients.txt"),
+                  header = TRUE, row.names = 1, sep = "\t", check.names = FALSE)
+err <- read.table(file.path(out_dir, "ltq_error_bars.txt"),
+                  header = TRUE, row.names = 1, sep = "\t", check.names = FALSE)
+```
+
+
+
+```{r}
+# Get estimates
+estimate_list <- list(
+  laplace = apply(cta_seq_typical_small, 2, estimate_addc, c = 1),
+  gt_smoothed = apply(cta_seq_typical_small, 2, estimate_GT_smoothed),
+  gt_modified = apply(cta_seq_typical_small, 2, estimate_GT_modified),
+  npmle = apply(cta_seq_typical_small, 2, estimate_NPMLE),
+  sanity = exp(ltq)
+)
+# Get KL divergence for each cell and estimator
+kl_list <- lapply(estimate_list, function(estimate_mat){sapply(seq_len(ncol(cta_seq_deep)), function(i) KL_div(cta_seq_deep[, i], estimate_mat[, i]))})
+
+# Data frame for plotting
+kl_df <- tibble::enframe(kl_list, name = "estimator", value = "KL_divergence") %>%
+  tidyr::unnest(KL_divergence) %>%
+  dplyr::group_by(estimator) %>%
+  dplyr::ungroup() %>%
+  dplyr::select(estimator, KL_divergence)
+
+# Plot it
+box_plot <- ggplot(aes(x = estimator, y = KL_divergence, fill = estimator), data = kl_df) +
+  geom_boxplot() +
+  theme_bw()
+
+box_plot
+
+# Let's look at mean and quantile for each estimator's KL divergence
+kl_df %>%
+  group_by(estimator) %>%
+  summarise(
+    mean = mean(KL_divergence),
+    q0   = quantile(KL_divergence, 0),
+    q25  = quantile(KL_divergence, 0.25),
+    q50  = quantile(KL_divergence, 0.50),
+    q75  = quantile(KL_divergence, 0.75),
+    q100 = quantile(KL_divergence, 1)
+  )
+
+# Now we normalize by the laplace estimate so we can compare
+
+kl_df_norm <- kl_df %>%
+  mutate(KL_divergence = KL_divergence / KL_divergence[estimator == "laplace"])
+
+# Plot it
+box_plot_norm <- kl_df_norm %>%
+  mutate(estimator = forcats::fct_reorder(estimator, KL_divergence, .fun = median)) %>%
+  ggplot(aes(x = estimator, y = KL_divergence, fill = estimator)) +
+  geom_boxplot() +
+  theme_bw()
+
+box_plot_norm
+
+kl_df_norm %>%
+  group_by(estimator) %>%
+  summarise(
+    mean = mean(KL_divergence),
+    q0   = quantile(KL_divergence, 0),
+    q25  = quantile(KL_divergence, 0.25),
+    q50  = quantile(KL_divergence, 0.50),
+    q75  = quantile(KL_divergence, 0.75),
+    q100 = quantile(KL_divergence, 1)
+  )
+```
 
