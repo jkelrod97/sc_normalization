@@ -13,6 +13,14 @@ KL_div <- function(P, Q) {
   }
 }
 
+# TV distance
+TV_dist <- function(P, Q) {
+  if (length(P) != length(Q)) {
+    stop ("P and Q must be the same length.")
+  }
+  (1/2) * sum(abs(P - Q))
+}
+
 # Return the frequency of each count
 emp_count <- function(obs) {
   tab <- table(obs)
