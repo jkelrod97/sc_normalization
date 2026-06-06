@@ -285,18 +285,18 @@ estimate_GT_smoothed <- function(N_obs) {
 # Or if t > freq(t + 1)
 estimate_GT_modified <- function(N_obs) {
   PX <- emp_count(N_obs)
-  # Print out which estimates are GT and which are emp freq
-  lapply(as.numeric(names(PX)),
-                      function(t) {
-                        if (is.na(PX[as.character(t + 1)]) | (t > PX[as.character(t + 1)])) {
-                          print(paste0("t = ", t, ": empirical freq"))
-                          return ()
-                        } else {
-                          print(paste0("t = ", t, ": GT est"))
-                          return ()
-                        }
-                      }
-  )
+  # # Print out which estimates are GT and which are emp freq
+  # lapply(as.numeric(names(PX)),
+  #                     function(t) {
+  #                       if (is.na(PX[as.character(t + 1)]) | (t > PX[as.character(t + 1)])) {
+  #                         print(paste0("t = ", t, ": empirical freq"))
+  #                         return ()
+  #                       } else {
+  #                         print(paste0("t = ", t, ": GT est"))
+  #                         return ()
+  #                       }
+  #                     }
+  # )
   # Get estimates
   regfunc_robbins <- lapply(N_obs,
                             function(t) {
@@ -307,6 +307,25 @@ estimate_GT_modified <- function(N_obs) {
                               }
                             }) %>% unlist()
   return(regfunc_robbins / sum(regfunc_robbins))
+}
+
+# Faster version (by Claude)
+estimate_GT_modified_fast <- function(N_obs) {
+  PX <- emp_count(N_obs)
+  counts <- as.numeric(names(PX))          # unique counts only
+  
+  # Vectorized GT over the UNIQUE counts
+  next_ct  <- PX[as.character(counts + 1)]  # P(t+1), NA if absent
+  this_ct  <- PX[as.character(counts)]      # P(t)
+  use_emp  <- is.na(next_ct) | (counts > next_ct)
+  
+  gt_val   <- ((next_ct + 1) / this_ct) * (counts + 1)
+  est_by_count <- ifelse(use_emp, counts, gt_val)
+  names(est_by_count) <- as.character(counts)
+  
+  # Map each observation back to its count's estimate
+  regfunc_robbins <- est_by_count[as.character(N_obs)] %>% setNames(NULL)
+  regfunc_robbins / sum(regfunc_robbins)
 }
 
 # Original GT
