@@ -311,20 +311,29 @@ estimate_GT_modified <- function(N_obs) {
 
 # Faster version (by Claude)
 estimate_GT_modified_fast <- function(N_obs) {
+  # Frequencies of each unique count
   PX <- emp_count(N_obs)
-  counts <- as.numeric(names(PX))          # unique counts only
+  # Unique counts only
+  counts <- as.numeric(names(PX))          
   
-  # Vectorized GT over the UNIQUE counts
+  # Vectorized GT over the UNIQUE counts (rather than N_obs)
+  # For each observed unique count t, get the frequency of that t + 1 
+  # If there are no observed t + 1, NA
   next_ct  <- PX[as.character(counts + 1)]  # P(t+1), NA if absent
+  # Frequency of each observed unique count t
   this_ct  <- PX[as.character(counts)]      # P(t)
+  # Logical indicating whether to use observed frequency (if next count is NA, or if t > p(t + 1))
   use_emp  <- is.na(next_ct) | (counts > next_ct)
   
+  # Get GT value for all unique counts
   gt_val   <- ((next_ct + 1) / this_ct) * (counts + 1)
+  # Replace with empirical count if specified
   est_by_count <- ifelse(use_emp, counts, gt_val)
   names(est_by_count) <- as.character(counts)
   
   # Map each observation back to its count's estimate
   regfunc_robbins <- est_by_count[as.character(N_obs)] %>% setNames(NULL)
+  # Turn into proportion
   regfunc_robbins / sum(regfunc_robbins)
 }
 
