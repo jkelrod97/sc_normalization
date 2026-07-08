@@ -22,6 +22,7 @@ library(pbapply)
 library(Seurat)
 library(SeuratDisk)
 library(DropletUtils)
+library(tictoc)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -86,47 +87,28 @@ estimates <- list()
 ```
 
 
-This next section is to be run on the ghidorah
-
-```{r}
-# Set project path
-project_path <- "/home/jelrod/sc_normalization"
-
-# Load NPMLE code
-source(paste0(project_path, "/R_functions/npmle_code.R"))
-
-# Load packages
-library(dplyr)
-library(pbapply)
-library(tictoc)
-library(parallel)
-library(Matrix)
-
-# Number of cores to use
-n_cores <- 4L
-
-# Load in downsampled matrices
-downsampled_mats <- readRDS(paste0(project_path, "/data/downsampled_mats.RDS"))
-
-# Create a list to store the estimates
-estimates <- list()
-```
-
-
 Estimator 1: Laplace (log1p)
 
 ```{r}
 tic()
 estimates$laplace <- (downsampled_mats %>% lapply(pbapply, 2, estimate_addc, 1))
-toc() # 11.999 sec elapsed
+toc() # 25 sec elapsed
 ```
 
 Estimator 2: Modified Good-Turing (uses empirical frequency for larger frequencies & GT for smaller frequencies)
 
 ```{r}
 tic()
-estimates$gt_modified <- (downsampled_mats %>% lapply(pbapply, 2, estimate_GT_modified))
-toc() 
+estimates$gt_modified <- (downsampled_mats %>% lapply(pbapply, 2, estimate_GT_modified_fast))
+toc() # 171 sec elapsed
 ```
 
+Estimator 3: NPMLE 
+
+```{r}
+# Way too slow. Need to write a faster version.
+tic()
+estimates$npmle <- (downsampled_mats %>% lapply(pbapply, 2, estimate_NPMLE, verbose = FALSE))
+toc() # 390.456 sec elapsed
+```
 

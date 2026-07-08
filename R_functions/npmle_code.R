@@ -44,7 +44,11 @@ estimate_addc <- function(N_obs, c) {
 
 # NPMLE
 estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
-  res <- npmle_poisson_fw(N_obs, weight_tol = 1e-6, atom_tol = 1e-5, progress_tol = 1e-10, iter_max = 20, verbose = verbose)
+  # Get unique elements
+  unique_elements <- N_obs %>% emp_count() %>% names() %>% as.numeric()
+  # Get counts for each unique element
+  counts <- N_obs %>% emp_count() %>% c() %>% setNames(NULL)
+  res <- npmle_poisson_fw(counts, unique_elements, weight_tol = 1e-6, atom_tol = 1e-5, progress_tol = 1e-10, iter_max = 20, verbose = verbose)
   lambdas_npmle1 <- res$atoms_best; mu0_npmle1 <- res$weights_best
   regfunc_npmle1 <- bayes_rule(lambdas_npmle1, mu0_npmle1, N_obs)
   regfunc_npmle1[N_obs == 0] <- regfunc_npmle1[N_obs == 0] + smoothing_zero # smoothing the estimated probability for unseens
@@ -72,9 +76,7 @@ bayes_rule <- function(prior_atoms, prior_weights, obs) {
 }
 
 
-npmle_poisson_fw <- function(N_obs, weight_tol = 1e-6, atom_tol = 1e-6, progress_tol = 1e-6, iter_max = 20, verbose = TRUE) {
-  unique_elements <- N_obs %>% emp_count() %>% names() %>% as.numeric()
-  counts <- N_obs %>% emp_count() %>% c() %>% setNames(NULL)
+npmle_poisson_fw <- function(counts, unique_elements, weight_tol = 1e-6, atom_tol = 1e-6, progress_tol = 1e-6, iter_max = 20, verbose = TRUE) {
   sample_size <- sum(counts)
   
   # Initialize with empirical distibution
@@ -93,7 +95,7 @@ npmle_poisson_fw <- function(N_obs, weight_tol = 1e-6, atom_tol = 1e-6, progress
   
   while (iter < iter_max) {
     # Update atoms by discovering a new one
-    atoms <- update_atoms_new(atoms, weights, N_obs, verbose)
+    atoms <- update_atoms_new(atoms, weights, counts, unique_elements)
     res_w <- get_mu_npmle_new(atoms, weights, unique_elements, counts/sum(counts))
     if (!res_w$success) {
       # SWITCH TO EM if FW failed
@@ -190,16 +192,16 @@ get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
                     maxit = 15000      # matches scipy default maxiter
                   ))
   
-  # Always check convergence
-  if (result$convergence != 0) {
-    warning("optim did not converge: ", result$message)
-  }
-  
-  if (result$convergence != 0) {
-    warning("Optimization failed: ", result$message)
-  } else {
-    message("Optimization succeeded: ", result$message)
-  }
+  # # Always check convergence
+  # if (result$convergence != 0) {
+  #   warning("optim did not converge: ", result$message)
+  # }
+  # 
+  # if (result$convergence != 0) {
+  #   warning("Optimization failed: ", result$message)
+  # } else {
+  #   message("Optimization succeeded: ", result$message)
+  # }
   
   return(list(success = (result$convergence == 0),
               weights = result$par / sum(result$par)))
@@ -218,9 +220,9 @@ get_mu_npmle_EM <- function(lambdas, mu0, Xs, Phat, EM_iter = 20000) {
   mu / sum(mu)
 }
 
-update_atoms_new <- function(atoms, weights, N_obs, verbose = FALSE) {
-  x <- seq(from = 0, to = max(N_obs), length.out = (10 * max(N_obs)))
-  y <- FOC_function(x, atoms, weights, N_obs)
+update_atoms_new <- function(atoms, weights, counts, unique_elements) {
+  x <- seq(from = 0, to = max(unique_elements), length.out = (10 * max(unique_elements))) 
+  y <- FOC_function(x, atoms, weights, counts, unique_elements)
   new_atom <- x[which.max(y)]
   
   if (verbose) {
@@ -235,9 +237,7 @@ update_atoms_new <- function(atoms, weights, N_obs, verbose = FALSE) {
   return (sort(new_atoms))
 }
 
-FOC_function <- function(theta, atoms, weights, N_obs) {
-  unique_elements <- N_obs %>% emp_count() %>% names() %>% as.numeric()
-  counts <- N_obs %>% emp_count() %>% c() %>% setNames(NULL)
+FOC_function <- function(theta, atoms, weights, counts, unique_elements) {
   fitted_mixture <- mixture_density(atoms, weights, unique_elements)
   poisson_pmfs <- outer(unique_elements, theta, dpois)
   results <- (counts / (fitted_mixture + 1e-50)) %*% poisson_pmfs / sum(counts)
