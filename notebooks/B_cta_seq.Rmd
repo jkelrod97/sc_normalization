@@ -1,0 +1,16 @@
+---
+title: "SC Normalization notebook B: CTA-seq"
+output: html_notebook
+---
+
+In this project, we compare several single-cell normalization methods. 
+
+Each notebook tests the methods on a different data set. In this second notebook, 
+we consider CTA-seq data from Fahrenberger et al. (2025). 
+
+To evaluate these methods, we treat the ultra-deep sequenced cells as the "true counts." We
+then extract these same 18 cells from the typical sequencing counts as our "measured counts".  
+
+We begin by loading necessary packages, setting the project path, sourcing custom functions,
+and increasing the allowed memory. 
+

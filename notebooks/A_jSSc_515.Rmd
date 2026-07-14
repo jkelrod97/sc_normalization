@@ -114,7 +114,7 @@ estimates$npmle <- (downsampled_mats %>% lapply(pbapply, 2, estimate_NPMLE, verb
 toc() # 390.456 sec elapsed
 ```
 
-Estimator 4: Sanity (VERY SLOW)
+Estimator 4: Sanity
 
 ```{r}
 # Sanity bin
