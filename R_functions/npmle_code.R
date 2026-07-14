@@ -121,7 +121,7 @@ npmle_poisson_fw <- function(counts, unique_elements, weight_tol = 1e-6, atom_to
   
   while (iter < iter_max) {
     # Update atoms by discovering a new one
-    atoms <- update_atoms_new(atoms, weights, counts, unique_elements)
+    atoms <- update_atoms_new(atoms, weights, counts, unique_elements, verbose)
     res_w <- get_mu_npmle_new(atoms, weights, unique_elements, counts/sum(counts))
     if (!res_w$success) {
       # SWITCH TO EM if FW failed
@@ -275,7 +275,7 @@ get_mu_npmle_EM <- function(lambdas, mu0, Xs, Phat, EM_iter = 20000) {
   mu / sum(mu)
 }
 
-update_atoms_new <- function(atoms, weights, counts, unique_elements) {
+update_atoms_new <- function(atoms, weights, counts, unique_elements, verbose = FALSE) {
   x <- seq(from = 0, to = max(unique_elements), length.out = (10 * max(unique_elements))) 
   y <- FOC_function(x, atoms, weights, counts, unique_elements)
   new_atom <- x[which.max(y)]
