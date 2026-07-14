@@ -117,45 +117,31 @@ toc() # 390.456 sec elapsed
 Estimator 4: Sanity (VERY SLOW)
 
 ```{r}
-# # Sanity bin
-# sanity_bin <- "/Users/juliaelrod/Sanity/bin/Sanity_macOS"
-# 
-# # Path to counts files
-# counts_files <- paste0(project_path, "/data/jSSc_515/sanity/", prop_umis_to_keep, ".txt")
-# 
-# # Save counts as txt
-# mapply(function(mat, matpath) {
-# write.table(
-#   data.frame(GeneID = rownames(mat), as.matrix(mat), check.names = FALSE),
-#   file = matpath,
-#   sep = "\t",
-#   quote = FALSE,
-#   row.names = FALSE
-# )}, downsampled_mats, counts_files)
-# 
-# # Where to save sanity output
-# out_dir <- paste0(project_path, "/data/jSSc_515/sanity/output")
-# 
-# # Run sanity
-# tic()
-# mapply(function(mat, prop) {
-#   if (!dir.exists(paste0(out_dir, "/", prop))) {
-#     dir.create(paste0(out_dir, "/", prop))
-#   }
-# system2(sanity_bin,
-#         args = c("-f", paste0(project_path, "/data/jSSc_515/sanity/", prop, ".txt"),
-#                  "-d", paste0(out_dir, "/", prop),
-#                  "-n", 4,
-#                  "-e", 1))   # -e 1 for extended output if you want δ, μ, etc.
-# }, downsampled_mats, prop_umis_to_keep)
-# toc()
-# 
-# # Read in Sanity output
-# sanity_ests <- lapply(prop_umis_to_keep, function(prop) {
-#   read.table(file.path(out_dir, "/", prop, "/log_transcription_quotients.txt"),
-#              header = TRUE, row.names = 1, sep = "\t", check.names = FALSE) %>%
-#     exp()
-# })
+# Sanity bin
+sanity_bin <- "/Users/juliaelrod/Sanity/bin/Sanity_macOS"
+
+# Path to counts files
+counts_files <- paste0(project_path, "/data/jSSc_515/sanity/", prop_umis_to_keep, ".txt")
+
+# Save counts as txt
+mapply(function(mat, matpath) {
+write.table(
+  data.frame(GeneID = rownames(mat), as.matrix(mat), check.names = FALSE),
+  file = matpath,
+  sep = "\t",
+  quote = FALSE,
+  row.names = FALSE
+)}, downsampled_mats, counts_files)
+
+# Where to save sanity output
+out_dir <- paste0(project_path, "/data/jSSc_515/sanity/output")
+
+# Read in Sanity output
+sanity_ests <- lapply(prop_umis_to_keep, function(prop) {
+  read.table(file.path(out_dir, "/", prop, "/log_transcription_quotients.txt"),
+             header = TRUE, row.names = 1, sep = "\t", check.names = FALSE) %>%
+    exp()
+})
 ```
 
 Estimator 5: GTEstimate
