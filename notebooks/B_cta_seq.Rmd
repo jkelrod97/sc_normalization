@@ -14,3 +14,164 @@ then extract these same 18 cells from the typical sequencing counts as our "meas
 We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory. 
 
+```{r}
+# Load packages
+library(dplyr)
+library(pbapply)
+library(DropletUtils)
+library(tictoc)
+library(GTestimate)
+library(purrr)
+library(ggplot2)
+
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
+# Source custom functions
+source(paste0(project_path, "/R_functions/npmle_code.R"))
+
+# Increase memory max
+mem.maxVSize(2000000)
+```
+
+Now, we load in the CTA-seq data (18 cells) and the typically sequenced data (20,215 cells). We extract the 18 cells measured by CTA-seq from the typical run so that we can directly compare the two sequencing runs.
+
+```{r}
+# Load in ultra-deep sequenced cells (18)
+cta_seq_deep <- readRDS(paste0(project_path, "/data/cta_seq_data/orig_data/GSM8302824_umi_tools_corrected_deep_counts.RDS")) %>%
+  tibble::column_to_rownames(var = names(.)[1]) %>%
+  as.matrix()
+
+# Load in typically sequenced cells (20,215)
+cta_seq_typical <- data.table::fread(
+  paste0(project_path, "/data/cta_seq_data/orig_data/GSM8302823_cta-seq_typical.csv.gz"),
+  sep = ";",
+  data.table = FALSE  # return a regular data.frame
+) %>%
+  tibble::column_to_rownames(var = names(.)[1]) %>%
+  as.matrix() %>%
+  `colnames<-`(gsub("\\.", "-", colnames(.)))
+
+# Pull 18 cells from CTA-seq experiment out of typical run
+cta_seq_typical_small <- cta_seq_typical %>%
+  .[rownames(cta_seq_deep), colnames(cta_seq_deep)]
+```
+
+Now, we calculate the 'ground truth' proportion for each of the 18 cells (using the CTA-seq counts). 
+
+```{r}
+ground_proportions <- sweep(cta_seq_deep, 2, colSums(cta_seq_deep), "/")
+```
+
+We create a list to store estimates
+
+```{r}
+estimates <- list()
+```
+
+Estimator 1: Laplace (log1p)
+
+```{r}
+tic()
+estimates$laplace <- pbapply(cta_seq_typical_small, 2, estimate_addc, 1)
+toc() # 0.022 sec elapsed
+```
+
+Estimator 2: Modified Good-Turing (uses empirical frequency for larger frequencies & GT for smaller frequencies)
+
+```{r}
+tic()
+estimates$gt_modified <- pbapply(cta_seq_typical_small, 2, estimate_GT_modified_fast)
+toc() # 0.081 sec elapsed
+```
+
+Estimator 3: NPMLE 
+
+```{r}
+tic()
+estimates$npmle <- pbapply(cta_seq_typical_small, 2, estimate_NPMLE, verbose = FALSE)
+toc() # 1.773
+```
+
+Estimator 4: Sanity
+
+```{r}
+# Path to Sanity bin
+sanity_bin <- "/Users/juliaelrod/Sanity/bin/Sanity_macOS"   # or Sanity_macOS
+
+# Path to counts file
+counts_file <- paste0(project_path, "/data/cta_seq_data/sanity/cta_seq_typical_small.txt")
+
+# Save counts as txt
+write.table(
+  data.frame(GeneID = rownames(cta_seq_typical_small), cta_seq_typical_small, check.names = FALSE),
+  file = counts_file,
+  sep = "\t",
+  quote = FALSE,
+  row.names = FALSE
+)
+
+# Directory to save output
+out_dir <- paste0(project_path, "/data/cta_seq_data/sanity/output")
+
+# # Run sanity 
+# tic()
+# system2(sanity_bin,
+#         args = c("-f", counts_file,
+#                  "-d", out_dir,
+#                  "-n", 4,
+#                  "-e", 1))   # -e 1 for extended output if you want δ, μ, etc.
+# toc() #12.062 sec elapsed
+
+# Read results back
+ltq <- read.table(file.path(out_dir, "log_transcription_quotients.txt"),
+                  header = TRUE, row.names = 1, sep = "\t", check.names = FALSE)
+
+# Build full-gene Sanity estimate with 0 estimates for dropped genes.
+all_genes     <- rownames(cta_seq_typical_small)
+kept_genes    <- rownames(ltq)
+dropped_genes <- setdiff(all_genes, kept_genes)
+
+q_full <- matrix(0, nrow = length(all_genes), ncol = ncol(cta_seq_typical_small),
+                 dimnames = list(all_genes, colnames(cta_seq_typical_small)))
+q_full[kept_genes, ] <- exp(as.matrix(ltq))
+
+# Sanity's normalization does not quite sum to 1 (the column sums range from 0.94-1.12). We renormalize the estimates
+# to make sure we have a proper distribution
+sanity_full <- sweep(q_full, 2, colSums(q_full), "/")  # renormalize per cell
+
+# Add to list
+estimates$sanity <- sanity_full
+```
+
+Estimator 5: GTEstimate
+
+```{r}
+tic()
+estimates$GTestimate <- GTestimate(cta_seq_typical_small, log1p.transform = F, rescale = T, size.factor = 1)
+toc() # 0.026 sec elapsed
+```
+
+Calculate TV distance for each estimator / cell combination.
+
+```{r}
+# Calculate TV distance
+TV_dist_list <- lapply(estimates, function(est_mat) {
+    0.5 * colSums(abs(est_mat - ground_proportions))
+  })
+
+# As a data frame
+TV_dist_df <- imap_dfr(TV_dist_list, ~ tibble(
+  estimator = .y,
+  cell_id   = names(.x),
+  tv_dist   = as.numeric(.x)
+))
+
+# Plot it
+tv_plot <- ggplot(TV_dist_df, aes(x = reorder(estimator, abs(tv_dist), median, na.rm = TRUE), fill = reorder(estimator, abs(tv_dist), median, na.rm = TRUE), y = tv_dist)) +
+  geom_boxplot() +
+  xlab("Estimator") +
+  ylab("Total variation distance") +
+  theme(legend.position = "none")
+
+```
