@@ -8,3 +8,6 @@
 PNAS_code_data/
 data/
 *.DS_Store
+plots/
+*.png
+*.PNG
