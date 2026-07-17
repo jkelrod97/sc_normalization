@@ -236,7 +236,7 @@ tv_plot <- ggplot(TV_dist_df, aes(
 tv_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/jSSc_515_boxplot.png"), tv_plot)
+ggsave(paste0(project_path, "/plots/jSSc_515/jSSc_515_boxplot.png"), tv_plot, height = 4.5, width = 12)
 
 ```
 
