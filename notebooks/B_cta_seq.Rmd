@@ -161,6 +161,42 @@ estimates$GTestimate <- GTestimate(cta_seq_typical_small, log1p.transform = F, r
 toc() # 0.026 sec elapsed
 ```
 
+
+Estimator 6: Empirical Bayes shrinkage (Gamma-Poisson)
+
+1) ESTIMATE PRIOR: Now we try  getting the MLE beta parameters using ebeta from the EnvStats package.
+
+```{r}
+gamma_param <- pbapply(cta_seq_typical_small, 2, egamma, method = "mle")
+
+# Plot for cell 1
+data.frame(counts = cta_seq_typical_small[, 1]) %>%
+  ggplot(aes(x = counts)) +
+  geom_bar(aes(y = after_stat(count / sum(count))), fill = "magenta") +
+  theme_bw() +
+  xlim(-1, 5) +
+  labs(y = "proportion") +
+  stat_function(
+    fun = dgamma,
+    args = list(shape = gamma_param[[1]]$parameters[1], scale = gamma_param[[1]]$parameters[2]),
+    color = "blue",
+    linewidth = 1.2
+  )
+```
+
+2) STEP 2: USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE.
+
+```{r}
+eb_estimates <- sapply(1:ncol(cta_seq_typical_small),
+                       function(cell_id){
+                         (cta_seq_typical_small[, cell_id] + gamma_param[[cell_id]]$parameters[1]) / ((1 / gamma_param[[cell_id]]$parameters[2]) + sum(cta_seq_typical_small[, cell_id]))
+                       })
+
+eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x))
+
+estimates$eb <- eb_estimates_norm
+```
+
 Calculate TV distance for each estimator / cell combination.
 
 ```{r}
@@ -198,63 +234,3 @@ tv_plot
 # Save as png
 ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot.png"), tv_plot)
 ```
-
-Now, we are going to play around a bit with a Gamma-Poisson model, referring to https://www.bayesrulesbook.com/chapter-5 for guidance.
-
-```{r}
-library(bayesrules)
-
-# Let's consider a single cell. 
-cell_1 <- cta_seq_typical_small[, 1]
-
-# For our prior, we will use Gamma(1, 3). 
-
-# We plot our prior pdf, scaled likelihood function (based on the data), and posterior pdf for lambda all in a single plot. 
-
-plot_gamma_poisson(shape = 2, rate = 3, sum_y = sum(cell_1), n = length(cell_1))
-```
-
-The problem here is that we are getting an estimated rate parameter of zero. We should use negative-binomial to model the likelihood rather than Poisson. Unfortunately, the bayesrules package does not have this option, but we can use the beta distribution as our conjugate prior.
-
-Let's visualize our data with a histogram. We try overlaying Beta(1, 6).
-
-```{r}
-library(EnvStats)
-
-data.frame(counts = cell_1) %>%
-  ggplot(aes(x = counts)) +
-  geom_histogram(stat = "density", fill = "magenta") +
-  theme_bw() +
-  xlim(0, 5) +
-  stat_function(
-    fun = dbeta, 
-    args = list(shape1 = 1, shape2 = 6), 
-    color = "red", 
-    linewidth = 1.2
-  )
-```
-
-Now we try actually getting the MLE beta parameters using ebeta from the EnvStats package.
-
-```{r}
-beta_param <- ebeta((cell_1/sum(cell_1)), method = "mle")
-
-data.frame(counts = cell_1) %>%
-  ggplot(aes(x = counts)) +
-  geom_histogram(stat = "density", fill = "magenta") +
-  theme_bw() +
-  xlim(0, 5) +
-  stat_function(
-    fun = dbeta, 
-    args = list(shape1 = beta_param$parameters[1], shape2 = beta_param$parameters[2]), 
-    color = "blue", 
-    linewidth = 1.2
-  )
-```
-
-Okay, now we get the negative binomial likelihood.
-
-```{r}
-
-```
-
