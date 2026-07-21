@@ -195,6 +195,47 @@ Read in estimates list.
 estimates <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/estimates.RDS"))
 ```
 
+Estimator 6: Empirical Bayes shrinkage (Gamma-Poisson)
+
+1) ESTIMATE PRIOR: Now we try  getting the MLE beta parameters using ebeta from the EnvStats package.
+
+```{r}
+library(EnvStats)
+
+gamma_param <- (downsampled_mats %>% lapply(pbapply, 2, egamma, method = "mle")) 
+
+# Plot for cell 1 in downsampled mat 1
+data.frame(counts = downsampled_mats[[1]][, 1]) %>%
+  ggplot(aes(x = counts)) +
+  geom_bar(aes(y = after_stat(count / sum(count))), fill = "magenta") +
+  theme_bw() +
+  xlim(-1, 5) +
+  labs(y = "proportion") +
+  stat_function(
+    fun = dgamma,
+    args = list(shape = gamma_param[[1]][[1]]$parameters[1], scale = gamma_param[[1]][[1]]$parameters[2]),
+    color = "blue",
+    linewidth = 1.2
+  )
+```
+
+2) STEP 2: USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE.
+
+```{r}
+eb_estimates <- mapply(
+  function(mat, gam) {
+    sapply(1:ncol(mat),
+                       function(cell_id){
+                         (mat[, cell_id] + gam[[cell_id]]$parameters[1]) / ((1 / gam[[cell_id]]$parameters[2]) + sum(mat[, cell_id]))
+                       })
+  }, downsampled_mats, gamma_param
+)
+
+eb_estimates_norm <- eb_estimates %>%
+  lapply(function(mat){apply(mat, 2, function(x){x/sum(x)})})
+```
+
+
 Calculate TV distance for each downsampling proportion / estimator / cell combination.
 
 ```{r}
