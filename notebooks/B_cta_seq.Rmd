@@ -21,8 +21,10 @@ library(pbapply)
 library(DropletUtils)
 library(tictoc)
 library(GTestimate)
-library(purrr)
-library(ggplot2)
+library(MASS)
+library(tidyverse)
+library(bayesrules)
+library(patchwork)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -167,15 +169,10 @@ Estimator 6: Empirical Bayes shrinkage (Gamma-Poisson)
 1) ESTIMATE PRIOR: Now we try  getting the MLE negative binomial parameters, r and p, using MASS::fitdistr.
 
 ```{r}
-library(MASS)
-library(tidyverse)
-library(bayesrules)
-library(purrr); library(ggplot2); library(patchwork)
-
 nb_param <- pbapply(cta_seq_typical_small, 2, function(x)
   fitdistr(x, "negative binomial")$estimate) %>%
   t() %>%
-  as.tibble(rownames = "cell") %>%
+  as_tibble(rownames = "cell") %>%
   transmute(cell, r = size, p = size/(size + mu))
 
 prior_gamma_param <- nb_param %>%
@@ -200,9 +197,19 @@ plot_gamma_poisson(prior_gamma_param$alpha0[1], prior_gamma_param$beta0[1], sum_
 2) STEP 2: USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE.
 
 ```{r}
+# Denominator (Beta0 + 1) is a constant which is overridden by normalization anyway, so we can just use the numerator of the posterior mean, alpha for our estimate. Then we normalize.
+
 eb_estimates <- sapply(1:ncol(cta_seq_typical_small),
                        function(cell_id){
-                         (cta_seq_typical_small[, cell_id] + prior_gamma_param[cell_id, ]$alpha0) / ((1 / prior_gamma_param[cell_id, ]$beta0) + sum(cta_seq_typical_small[, cell_id]))
+                         # Posterior alpha parameter (y + alpha0)
+                         ALPHA <- cta_seq_typical_small[, cell_id] + prior_gamma_param[cell_id, ]$alpha0
+                         # # Posterior beta parameter (1 + beta0)
+                         # BETA <- 1 + prior_gamma_param[cell_id, ]$beta0
+                         # # Posterior mean (ALPHA/BETA)
+                         # pmean <- ALPHA / BETA
+                         # # Return pmean as estimate
+                         # pmean
+                         ALPHA
                        })
 
 eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x))
