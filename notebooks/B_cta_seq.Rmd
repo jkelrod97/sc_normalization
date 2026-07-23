@@ -164,24 +164,37 @@ toc() # 0.026 sec elapsed
 
 Estimator 6: Empirical Bayes shrinkage (Gamma-Poisson)
 
-1) ESTIMATE PRIOR: Now we try  getting the MLE beta parameters using ebeta from the EnvStats package.
+1) ESTIMATE PRIOR: Now we try  getting the MLE negative binomial parameters, r and p, using MASS::fitdistr.
 
 ```{r}
-gamma_param <- pbapply(cta_seq_typical_small, 2, egamma, method = "mle")
+library(MASS)
+library(tidyverse)
+library(bayesrules)
+library(purrr); library(ggplot2); library(patchwork)
 
-# Plot for cell 1
-data.frame(counts = cta_seq_typical_small[, 1]) %>%
-  ggplot(aes(x = counts)) +
-  geom_bar(aes(y = after_stat(count / sum(count))), fill = "magenta") +
-  theme_bw() +
-  xlim(-1, 5) +
-  labs(y = "proportion") +
-  stat_function(
-    fun = dgamma,
-    args = list(shape = gamma_param[[1]]$parameters[1], scale = gamma_param[[1]]$parameters[2]),
-    color = "blue",
-    linewidth = 1.2
-  )
+nb_param <- pbapply(cta_seq_typical_small, 2, function(x)
+  fitdistr(x, "negative binomial")$estimate) %>%
+  t() %>%
+  as.tibble(rownames = "cell") %>%
+  transmute(cell, r = size, p = size/(size + mu))
+
+prior_gamma_param <- nb_param %>%
+  transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
+
+# Let's plot the prior for lambda for each cell:
+pmap(list(prior_gamma_param$alpha0, prior_gamma_param$beta0, cols),
+     \(a, b, col) {
+       p <- plot_gamma(a, b)
+       p$layers[[1]]$aes_params$colour <- col
+       p
+     }) |>
+  wrap_plots(ncol = 6) &
+  theme_classic() &
+  theme(axis.text.y = element_blank(),
+        axis.ticks.y = element_blank())
+
+# We look at the posterior plotted with the prior (and likelihood but we can't see it) for cell #1
+plot_gamma_poisson(prior_gamma_param$alpha0[1], prior_gamma_param$beta0[1], sum_y = sum(cta_seq_typical_small[, 1]), n = length(cta_seq_typical_small[, 1])) + xlim(0, 1)
 ```
 
 2) STEP 2: USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE.
@@ -189,7 +202,7 @@ data.frame(counts = cta_seq_typical_small[, 1]) %>%
 ```{r}
 eb_estimates <- sapply(1:ncol(cta_seq_typical_small),
                        function(cell_id){
-                         (cta_seq_typical_small[, cell_id] + gamma_param[[cell_id]]$parameters[1]) / ((1 / gamma_param[[cell_id]]$parameters[2]) + sum(cta_seq_typical_small[, cell_id]))
+                         (cta_seq_typical_small[, cell_id] + prior_gamma_param[cell_id, ]$alpha0) / ((1 / prior_gamma_param[cell_id, ]$beta0) + sum(cta_seq_typical_small[, cell_id]))
                        })
 
 eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x))
