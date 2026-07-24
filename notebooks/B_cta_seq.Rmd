@@ -41,7 +41,9 @@ estimator_colors <- c(
   laplace     = "#d95f02",
   gt_modified = "#7570b3",
   sanity      = "#66a61e",
-  GTestimate = "lightpink"
+  GTestimate = "lightpink",
+  eb = "darkgray",
+  eb_filtered = "goldenrod"
 )
 ```
 
@@ -236,10 +238,76 @@ Estimator 7: Same thing as above, but filter out genes that are zero across all 
 1) FILTER OUT GENES WITH ALL ZEROS
 
 ```{r}
+# Starting with 16,791 genes
+cta_seq_typical_small %>% nrow()
 
+# Filter down to 10,273 genes
+cta_ts_nonzero <- cta_seq_typical_small[!((cta_seq_typical_small %>% rowSums()) == 0), ]
 ```
 
+2) ESTIMATE PRIOR: Now we try  getting the MLE negative binomial parameters, r and p, using MASS::fitdistr.
 
+```{r}
+nb_param_2 <- pbapply(cta_ts_nonzero, 2, function(x)
+  fitdistr(x, "negative binomial")$estimate) %>%
+  t() %>%
+  as_tibble(rownames = "cell") %>%
+  transmute(cell, r = size, p = size/(size + mu))
+
+prior_gamma_param_2 <- nb_param_2 %>%
+  transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
+
+# Let's plot the prior for lambda for each cell:
+pmap(list(prior_gamma_param_2$alpha0, prior_gamma_param_2$beta0, cols),
+     \(a, b, col) {
+       p <- plot_gamma(a, b)
+       p$layers[[1]]$aes_params$colour <- col
+       p
+     }) |>
+  wrap_plots(ncol = 6) &
+  theme_classic() &
+  theme(axis.text.y = element_blank(),
+        axis.ticks.y = element_blank())
+
+# We look at the posterior plotted with the prior (and likelihood but we can't see it) for cell #1
+plot_gamma_poisson(prior_gamma_param_2$alpha0[1], prior_gamma_param_2$beta0[1], sum_y = sum(cta_ts_nonzero[, 1]), n = length(cta_ts_nonzero[, 1])) + xlim(0, 1)
+```
+
+3) STEP 3: USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE.
+
+```{r}
+# Denominator (Beta0 + 1) is a constant which is overridden by normalization anyway, so we can just use the numerator of the posterior mean, alpha for our estimate. Then we normalize.
+
+eb_estimates_2 <- sapply(1:ncol(cta_ts_nonzero),
+                       function(cell_id){
+                         # Posterior alpha parameter (y + alpha0)
+                         ALPHA <- cta_ts_nonzero[, cell_id] + prior_gamma_param_2[cell_id, ]$alpha0
+                         ALPHA
+                       })
+
+eb_estimates_norm_2 <- apply(eb_estimates_2, 2, function(x) x / sum(x))
+
+# Matrix with zeros for all genes (this way we can add back in the unobserved genes, and we just estimate 0)
+q_full_2 <- matrix(0, nrow = length(all_genes), ncol = ncol(cta_seq_typical_small),
+                 dimnames = list(all_genes, colnames(cta_seq_typical_small)))
+q_full_2[rownames(eb_estimates_norm_2), ] <- eb_estimates_norm_2
+
+estimates$eb_filtered <- q_full_2
+
+# Let's look at the observed proportions for cell 1, alongside the empirical bayes estimates
+cell_1_df_2 <- data.frame(count = c( (cta_ts_nonzero[, 1] / sum(cta_ts_nonzero[, 1])),
+                                  ((cta_ts_nonzero[, 1] + prior_gamma_param_2$alpha0[1]) / sum(cta_ts_nonzero[, 1] + prior_gamma_param_2$alpha0[1])) ),
+                        measure = c(rep("observed", length(cta_ts_nonzero[, 1])),
+                                    rep("empirical bayes estimate", length(cta_ts_nonzero[, 1]))))
+
+# We want to make sure we can see the difference between the observed exact zeros and the nonzero empirical bayes estimates. So we set the bin width accordingly.
+BINWIDTH_2 <- cell_1_df_2 %>% filter(measure == "empirical bayes estimate") %>% pull(count) %>% min()
+ggplot(data = cell_1_df_2, aes(x = count, fill = measure)) + 
+    geom_histogram(binwidth = BINWIDTH_2) + 
+    theme_bw() + 
+    xlim(-0.0001, 0.001) +
+  xlab("proportion")
+```
 
 Calculate TV distance for each estimator / cell combination.
 
