@@ -215,7 +215,31 @@ eb_estimates <- sapply(1:ncol(cta_seq_typical_small),
 eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x))
 
 estimates$eb <- eb_estimates_norm
+
+# Let's look at the observed proportions for cell 1, alongside the empirical bayes estimates
+cell_1_df <- data.frame(count = c( (cta_seq_typical_small[, 1] / sum(cta_seq_typical_small[, 1])),
+                                  ((cta_seq_typical_small[, 1] + prior_gamma_param$alpha0[1]) / sum(cta_seq_typical_small[, 1] + prior_gamma_param$alpha0[1])) ),
+                        measure = c(rep("observed", length(cta_seq_typical_small[, 1])),
+                                    rep("empirical bayes estimate", length(cta_seq_typical_small[, 1]))))
+
+# We want to make sure we can see the difference between the observed exact zeros and the nonzero empirical bayes estimates. So we set the bin width accordingly.
+BINWIDTH <- cell_1_df %>% filter(measure == "empirical bayes estimate") %>% pull(count) %>% min()
+ggplot(data = cell_1_df, aes(x = count, fill = measure)) + 
+    geom_histogram(binwidth = BINWIDTH) + 
+    theme_bw() + 
+    xlim(-0.0001, 0.001) +
+  xlab("proportion")
 ```
+
+Estimator 7: Same thing as above, but filter out genes that are zero across all cells like sanity, and estimate those genes as zero. 
+
+1) FILTER OUT GENES WITH ALL ZEROS
+
+```{r}
+
+```
+
+
 
 Calculate TV distance for each estimator / cell combination.
 
