@@ -308,6 +308,27 @@ ggplot(data = cell_1_df_2, aes(x = count, fill = measure)) +
     xlim(-0.0001, 0.001) +
   xlab("proportion")
 ```
+Estimator 8: Empirical Bayes (actually, not just a pseudocount), with a separate prior distribution per gene (rather than per cell).
+
+I expect this to work fairly well for this small group of fairly similar cells. But when applied to the jSSc data, it could be improved by separating out different immune cell types.
+
+We will only use genes that are observed in at least one cell.
+
+```{r}
+nb_param_genes <- pbapply(cta_ts_nonzero, 1, function(x)
+  fitdistr(x, "negative binomial")$estimate) %>%
+  t() %>%
+  as_tibble(rownames = "gene") %>%
+  transmute(gene, r = size, p = size/(size + mu))
+
+# Error in h(simpleError(msg, call)) : 
+#  error in evaluating the argument 'x' in selecting a method for function 't': Lapack routine dgesv: system is exactly singular: U[1,1] = 0
+#
+# This might not be the right model to fit. Many genes have variance < mean (no overdispersion)
+mean(apply(cta_ts_nonzero, 1, function(x) var(x) <= mean(x)))
+```
+```
+
 
 Calculate TV distance for each estimator / cell combination.
 
