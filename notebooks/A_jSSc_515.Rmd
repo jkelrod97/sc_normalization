@@ -24,8 +24,10 @@ library(SeuratDisk)
 library(DropletUtils)
 library(tictoc)
 library(GTestimate)
-library(purrr)
-library(ggplot2)
+library(tidyverse)
+library(MASS)
+library(bayesrules)
+library(patchwork)
 library(tidytext)
 
 # Set project path
@@ -43,7 +45,9 @@ estimator_colors <- c(
   laplace     = "#d95f02",
   gt_modified = "#7570b3",
   sanity      = "#66a61e",
-  GTestimate = "lightpink"
+  GTestimate = "lightpink",
+  eb = "darkgray",
+  eb_filtered = "goldenrod"
 )
 ```
 
@@ -180,49 +184,97 @@ Estimator 5: GTEstimate
 
 Estimator 6: Empirical Bayes shrinkage (Gamma-Poisson)
 
-1) ESTIMATE PRIOR: Now we try  getting the MLE beta parameters using ebeta from the EnvStats package.
+1) ESTIMATE PRIOR: Now we try  getting the MLE negative binomial parameters, r and p, using MASS::fitdistr.
 
 ```{r}
-# library(EnvStats)
-# 
-# gamma_param <- (downsampled_mats %>% lapply(pbapply, 2, egamma, method = "mle"))
-# 
-# # Plot for cell 1 in downsampled mat 1
-# data.frame(counts = downsampled_mats[[1]][, 1]) %>%
-#   ggplot(aes(x = counts)) +
-#   geom_bar(aes(y = after_stat(count / sum(count))), fill = "magenta") +
-#   theme_bw() +
-#   xlim(-1, 5) +
-#   labs(y = "proportion") +
-#   stat_function(
-#     fun = dgamma,
-#     args = list(shape = gamma_param[[1]][[1]]$parameters[1], scale = gamma_param[[1]][[1]]$parameters[2]),
-#     color = "blue",
-#     linewidth = 1.2
-#   )
+# Fit NB dispersion for each cell separately.
+#   v  = the cell's NONZERO counts only
+#   mu = mean count over ALL genes (this is the exact MLE of mu, so we fix it
+#        and only optimize over r -- turns a 2-D fit into a 1-D one)
+#   n  = total number of genes
+fit_r <- function(v, mu, n) {
+  # Collapse the column to its distinct values + multiplicities. The
+  # log-likelihood only depends on these, so ~16.5k terms become ~50.
+  # The table, t,  will look something like this:
+  #   1   2   3   4   5   6   7   8  13  14  18  24 
+  # 497  78  23  10   6   6   4   1   1   1   1   1   
+  t <- table(v)
+  # All distinct counts. Also add 0.
+  x <- c(0, as.numeric(names(t)))        
+  w <- c(n - length(v), as.numeric(t))   # how many genes hold each value
+                                         # (n - length(v) = the zero count)
+
+  # Optimize over e = log(r), not r. This is fixes our numerical issue: on the log
+  # scale every candidate maps to a positive r, so dnbinom can never be handed
+  # a negative `size` the way fitdistr's finite-difference probe did.
+  exp(optimize(function(e) -sum(w * dnbinom(x, exp(e), mu = mu, log = TRUE)),
+               log(c(1e-8, 1e8)),        # search range for r, on log scale
+               tol = 1e-10)$minimum)     # back-transform to the r scale
+}
+
+# Fit every cell (column) in one matrix.
+fit_mat <- function(M) {
+  M <- as(M, "dgCMatrix")   # ensure column-compressed sparse; never densify
+  mu <- colMeans(M)         # exact MLE of mu, per cell
+  n  <- nrow(M)             # number of genes
+
+  tibble(cell = colnames(M), mu = mu,
+         # M@p[j]+1 : M@p[j+1] indexes column j's nonzero entries directly in
+         # M@x. Reading the sparse slots avoids materializing a dense column.
+         # (Assumes no all-zero columns -- true for your data, but this range
+         # would be malformed if one appeared.)
+         r = pbapply::pbsapply(seq_len(ncol(M)),
+                               \(j) fit_r(M@x[(M@p[j]+1):M@p[j+1]], mu[j], n)))
+}
+
+names(downsampled_mats) <- c("d1", "d2", "d3")   # use your real depths
+
+tic()
+nb_param <- downsampled_mats |>
+  lapply(fit_mat) |>
+  bind_rows(.id = "depth") |>   # .id pulls the names above into a column
+  mutate(p = r / (r + mu))      # NB success probability, if you want it
+toc()
+
+prior_gamma_param <- nb_param %>%
+  transmute(depth, cell, alpha0 = r, beta0 = (p/(1 - p)))
+
+# Let's plot the prior for lambda for each of the first 10 cells in downsampled matrix 1:
+cols <- scales::hue_pal()(10)
+pmap(list(head(prior_gamma_param$alpha0, 10), head(prior_gamma_param$beta0, 10), cols),
+     \(a, b, col) {
+       p <- plot_gamma(a, b)
+       p$layers[[1]]$aes_params$colour <- col
+       p
+     }) |>
+  wrap_plots(ncol = 6) &
+  theme_classic() &
+  theme(axis.text.y = element_blank(),
+        axis.ticks.y = element_blank())
 ```
 
 2) STEP 2: USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE.
 
 ```{r}
-# tic()
-# eb_estimates <- mapply(
-#   function(mat, gam) {
-#     sapply(1:ncol(mat),
-#                        function(cell_id){
-#                          (mat[, cell_id] + gam[[cell_id]]$parameters[1]) / ((1 / gam[[cell_id]]$parameters[2]) + sum(mat[, cell_id]))
-#                        })
-#   }, downsampled_mats, gamma_param, SIMPLIFY = FALSE
-# )
-# toc() # 134.178 sec elapsed
-# 
-# tic()
-# eb_estimates_norm <- eb_estimates %>%
-#   lapply(function(mat){apply(mat, 2, function(x){x/sum(x)})})
-# toc() # 15.58 sec elapsed
-# 
-# # Add to estimates object
-# estimates$eb <- eb_estimates_norm
+tic()
+eb_estimates <- mapply(
+  function(mat, gam) {
+    sapply(1:ncol(mat),
+                       function(cell_id){
+                         ALPHA <- mat[, cell_id] + gam[cell_id, ]$alpha0
+                         ALPHA
+                           })
+  }, downsampled_mats, split(prior_gamma_param, prior_gamma_param$depth), SIMPLIFY = FALSE
+)
+toc() # 63.99 sec elapsed
+
+tic()
+eb_estimates_norm <- eb_estimates %>%
+  lapply(function(mat){apply(mat, 2, function(x){x/sum(x)})})
+toc() # 16.92 sec elapsed
+
+# Add to estimates object
+estimates$eb <- eb_estimates_norm
 ```
 Save estimates list as RDS (only if it hasn't already been saved). 
 

@@ -165,7 +165,6 @@ estimates$GTestimate <- GTestimate(cta_seq_typical_small, log1p.transform = F, r
 toc() # 0.026 sec elapsed
 ```
 
-
 Estimator 6: Empirical Bayes shrinkage (Gamma-Poisson)
 
 1) ESTIMATE PRIOR: Now we try  getting the MLE negative binomial parameters, r and p, using MASS::fitdistr.
@@ -181,6 +180,7 @@ prior_gamma_param <- nb_param %>%
   transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
 
 # Let's plot the prior for lambda for each cell:
+cols <- scales::hue_pal()(nrow(prior_gamma_param))
 pmap(list(prior_gamma_param$alpha0, prior_gamma_param$beta0, cols),
      \(a, b, col) {
        p <- plot_gamma(a, b)
