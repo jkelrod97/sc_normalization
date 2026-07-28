@@ -315,20 +315,18 @@ I expect this to work fairly well for this small group of fairly similar cells. 
 We will only use genes that are observed in at least one cell.
 
 ```{r}
-nb_param_genes <- pbapply(cta_ts_nonzero, 1, function(x)
-  fitdistr(x, "negative binomial")$estimate) %>%
-  t() %>%
-  as_tibble(rownames = "gene") %>%
-  transmute(gene, r = size, p = size/(size + mu))
-
-# Error in h(simpleError(msg, call)) : 
-#  error in evaluating the argument 'x' in selecting a method for function 't': Lapack routine dgesv: system is exactly singular: U[1,1] = 0
-#
-# This might not be the right model to fit. Many genes have variance < mean (no overdispersion)
-mean(apply(cta_ts_nonzero, 1, function(x) var(x) <= mean(x)))
+# nb_param_genes <- pbapply(cta_ts_nonzero, 1, function(x)
+#   fitdistr(x, "negative binomial")$estimate) %>%
+#   t() %>%
+#   as_tibble(rownames = "gene") %>%
+#   transmute(gene, r = size, p = size/(size + mu))
+# 
+# # Error in h(simpleError(msg, call)) : 
+# #  error in evaluating the argument 'x' in selecting a method for function 't': Lapack routine dgesv: system is exactly singular: U[1,1] = 0
+# #
+# # This might not be the right model to fit. Many genes have variance < mean (no overdispersion)
+# mean(apply(cta_ts_nonzero, 1, function(x) var(x) <= mean(x)))
 ```
-```
-
 
 Calculate TV distance for each estimator / cell combination.
 
@@ -365,5 +363,41 @@ tv_plot <- ggplot(TV_dist_df, aes(
 tv_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot.png"), tv_plot)
+ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot_TV.png"), tv_plot, width = 8, height = 5)
+```
+
+```{r}
+# Calculate TV distance
+hellinger_dist_list <- lapply(estimates, function(est_mat) {
+    sqrt(0.5 * colSums(sqrt(est_mat) - sqrt(ground_proportions))^2)
+  })
+
+# As a data frame
+hellinger_dist_df <- imap_dfr(hellinger_dist_list, ~ tibble(
+  estimator = .y,
+  cell_id   = names(.x),
+  hellinger_dist   = as.numeric(.x)
+))
+
+# Plot it
+hellinger_plot <- ggplot(hellinger_dist_df, aes(
+    x = reorder(estimator, abs(hellinger_dist), median, na.rm = TRUE),
+    y = hellinger_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Hellinger distance") +
+  ggtitle("Comparing normalization methods \non cta-seq data") +
+  theme_bw() +
+  theme(legend.position = "none",
+        axis.text = element_text(size = 11),
+        axis.title = element_text(size = 15),
+        title = element_text(size = 20))
+
+# Take a look
+hellinger_plot
+
+# Save as png
+ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot_HELLINGER.png"), hellinger_plot, width = 8, height = 5)
 ```

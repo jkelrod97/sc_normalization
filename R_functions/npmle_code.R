@@ -37,6 +37,14 @@ TV_dist <- function(P, Q) {
   (1/2) * sum(abs(P - Q))
 }
 
+# Hellinger distance
+hellinger <- function(P, Q) {
+  if (length(P) != length(Q)) {
+    stop ("P and Q must be the same length.")
+  }
+  sqrt(sum((sqrt(P) - sqrt(Q))^2) / 2)
+}
+
 # Return the frequency of each count
 emp_count <- function(obs) {
   tab <- table(obs)

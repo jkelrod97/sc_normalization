@@ -8,6 +8,7 @@
 PNAS_code_data/
 data/
 *.DS_Store
+scratchwork/
 plots/
 *.png
 *.PNG
