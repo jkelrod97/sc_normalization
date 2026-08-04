@@ -3,6 +3,10 @@ title: "SC Normalization notebook A: jSSc 515"
 output: html_notebook
 ---
 
+```{r}
+gene_threshold <- 5
+```
+
 In this project, we compare several single-cell normalization methods. 
 
 Each notebook tests the methods on a different data set. In this first notebook, 
@@ -46,8 +50,7 @@ estimator_colors <- c(
   gt_modified = "#7570b3",
   sanity      = "#66a61e",
   GTestimate = "lightpink",
-  eb = "darkgray",
-  eb_filtered = "goldenrod"
+  eb = "darkgray"
 )
 ```
 

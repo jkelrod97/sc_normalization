@@ -3,6 +3,12 @@ title: "SC Normalization notebook B: CTA-seq"
 output: html_notebook
 ---
 
+```{r}
+# Set to NA if keeping all genes
+gene_threshold <- 30
+```
+
+
 In this project, we compare several single-cell normalization methods. 
 
 Each notebook tests the methods on a different data set. In this second notebook, 
@@ -68,9 +74,12 @@ cta_seq_typical <- data.table::fread(
 cta_seq_typical_small <- cta_seq_typical %>%
   .[rownames(cta_seq_deep), colnames(cta_seq_deep)]
 
-# Filter out genes that do not have a total count of at least 3 across all cells. 
-# This leaves us with 5861 genes
-cta_seq_typical_filtered <- cta_seq_typical_filtered[rowSums(cta_seq_typical_filtered) >= 3, ]
+# Filter out genes that do not have a total count greater than the specified threshold.
+if (!is.na(gene_threshold)) {
+  cta_seq_typical_filtered <- cta_seq_typical_small[rowSums(cta_seq_typical_small) > gene_threshold, ]
+} else {
+  cta_seq_typical_filtered <- cta_seq_typical_small
+}
 
 # For comparisons sake, we will filter out the same genes on the deep-seq data, although we might actually want to see what the counts look like for the excluded genes.
 cta_seq_deep_filtered <- cta_seq_deep[rownames(cta_seq_typical_filtered), ]
@@ -152,6 +161,14 @@ ltq <- read.table(file.path(out_dir, "log_transcription_quotients.txt"),
 # Sanity's normalization does not quite sum to 1 (the column sums range from 0.94-1.12). We renormalize the estimates
 # to make sure we have a proper distribution
 sanity_full <- sweep(exp(ltq), 2, colSums(exp(ltq)), "/")  # renormalize per cell
+
+# If gene_threshold = NA, we need to add back in the zero genes
+if (is.na(gene_threshold)) {
+  full_mat <- matrix(0, nrow = nrow(ground_proportions), ncol = ncol(ground_proportions))
+  rownames(full_mat) <- rownames(ground_proportions); colnames(full_mat) <- colnames(ground_proportions)
+  full_mat[rownames(sanity_full), ] <- as.matrix(sanity_full)
+  sanity_full <- full_mat
+}
 
 # Add to list
 estimates$sanity <- sanity_full
@@ -249,6 +266,11 @@ TV_dist_df <- imap_dfr(TV_dist_list, ~ tibble(
 ))
 
 # Plot it
+if (is.na(gene_threshold)) {
+  title_add_on <- "(no gene filtering)"
+} else {
+  title_add_on <- paste0("(filtering out genes with \ncount <=", gene_threshold, ")")
+}
 tv_plot <- ggplot(TV_dist_df, aes(
     x = reorder(estimator, abs(tv_dist), median, na.rm = TRUE),
     y = tv_dist,
@@ -257,7 +279,7 @@ tv_plot <- ggplot(TV_dist_df, aes(
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
   ylab("Total variation distance") +
-  ggtitle("Comparing normalization methods \non cta-seq data") +
+  ggtitle(paste0("Comparing normalization methods \non cta-seq data ", title_add_on)) +
   theme_bw() +
   theme(legend.position = "none",
         axis.text = element_text(size = 11),
@@ -268,13 +290,13 @@ tv_plot <- ggplot(TV_dist_df, aes(
 tv_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot_TV.png"), tv_plot, width = 8, height = 5)
+ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot_TV_", gene_threshold, ".png"), tv_plot, width = 8, height = 5)
 ```
 
 ```{r}
 # Calculate TV distance
 hellinger_dist_list <- lapply(estimates, function(est_mat) {
-    sqrt(0.5 * colSums(sqrt(est_mat) - sqrt(ground_proportions))^2)
+    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions))^2))
   })
 
 # As a data frame
@@ -293,7 +315,7 @@ hellinger_plot <- ggplot(hellinger_dist_df, aes(
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
   ylab("Hellinger distance") +
-  ggtitle("Comparing normalization methods \non cta-seq data") +
+  ggtitle(paste0("Comparing normalization methods \non cta-seq data ", title_add_on)) +
   theme_bw() +
   theme(legend.position = "none",
         axis.text = element_text(size = 11),
@@ -304,5 +326,85 @@ hellinger_plot <- ggplot(hellinger_dist_df, aes(
 hellinger_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot_HELLINGER.png"), hellinger_plot, width = 8, height = 5)
+ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot_HELLINGER_", gene_threshold, ".png"), hellinger_plot, width = 8, height = 5)
+```
+
+Now, let's just take a look at the unobserved genes and see how well each method does. Sanity and Laplace should do exactly the same since they both guess zero for these genes.
+
+```{r}
+if (is.na(gene_threshold)) {
+  # Zero genes
+  zero_gene_ids <- which(rowSums(cta_seq_typical_small) == 0)
+  
+  # Calculate TV distance
+  TV_dist_list_ZERO_GENES <- lapply(estimates, function(est_mat) {
+      0.5 * colSums(abs(est_mat[zero_gene_ids, ] - ground_proportions[zero_gene_ids, ]))
+    })
+  
+  # As a data frame
+  TV_dist_df_ZERO_GENES <- imap_dfr(TV_dist_list_ZERO_GENES, ~ tibble(
+    estimator = .y,
+    cell_id   = names(.x),
+    tv_dist   = as.numeric(.x)
+  ))
+  
+  tv_plot_ZERO_GENES <- ggplot(TV_dist_df_ZERO_GENES, aes(
+      x = reorder(estimator, abs(tv_dist), median, na.rm = TRUE),
+      y = tv_dist,
+      fill = estimator)) +
+    geom_boxplot() +
+    scale_fill_manual(values = estimator_colors) +
+    xlab("Estimator") +
+    ylab("Total variation distance") +
+    ggtitle(paste0("Comparing normalization methods \non cta-seq data for unobserved genes \n", title_add_on)) +
+    theme_bw() +
+    theme(legend.position = "none",
+          axis.text = element_text(size = 11),
+          axis.title = element_text(size = 15),
+          title = element_text(size = 20))
+  
+  # Take a look
+  tv_plot_ZERO_GENES
+  
+  # Save as png
+  ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot_TV_", gene_threshold, "_unobserved.png"), tv_plot_ZERO_GENES, width = 8, height = 5)
+}
+```
+
+```{r}
+if (is.na(gene_threshold)) {
+  # Calculate TV distance
+  hellinger_dist_list_ZERO_GENES <- lapply(estimates, function(est_mat) {
+      sqrt(0.5 * colSums((sqrt(est_mat[zero_gene_ids, ]) - sqrt(ground_proportions[zero_gene_ids, ]))^2))
+    })
+  
+  # As a data frame
+  hellinger_dist_df_ZERO_GENES <- imap_dfr(hellinger_dist_list_ZERO_GENES, ~ tibble(
+    estimator = .y,
+    cell_id   = names(.x),
+    hellinger_dist   = as.numeric(.x)
+  ))
+  
+  # Plot it
+  hellinger_plot_ZERO_GENES <- ggplot(hellinger_dist_df_ZERO_GENES, aes(
+      x = reorder(estimator, abs(hellinger_dist), median, na.rm = TRUE),
+      y = hellinger_dist,
+      fill = estimator)) +
+    geom_boxplot() +
+    scale_fill_manual(values = estimator_colors) +
+    xlab("Estimator") +
+    ylab("Hellinger distance") +
+    ggtitle(paste0("Comparing normalization methods \non cta-seq data for unobserved genes \n ", title_add_on)) +
+    theme_bw() +
+    theme(legend.position = "none",
+          axis.text = element_text(size = 11),
+          axis.title = element_text(size = 15),
+          title = element_text(size = 20))
+  
+  # Take a look
+  hellinger_plot_ZERO_GENES
+  
+  # Save as png
+  ggsave(paste0(project_path, "/plots/cta_seq/cta_seq_boxplot_HELLINGER_", gene_threshold, "_unobserved.png"), hellinger_plot_ZERO_GENES, width = 8, height = 5)
+}
 ```
