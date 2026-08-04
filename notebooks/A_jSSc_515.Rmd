@@ -3,10 +3,6 @@ title: "SC Normalization notebook A: jSSc 515"
 output: html_notebook
 ---
 
-```{r}
-gene_threshold <- 5
-```
-
 In this project, we compare several single-cell normalization methods. 
 
 Each notebook tests the methods on a different data set. In this first notebook, 
@@ -56,24 +52,40 @@ estimator_colors <- c(
 
 Now, we load in the data. We consider cells from a single sample, (NRCOS 515, 6 months post-ASCT), which has the largest number of cells. We can more or less treat all the cells as independent observations.
 
+We filter out unobserved genes (count is 0 for all cells) and 
+
 ```{r}
 # # Load in Seurat object (after QC filtering, before normalization)
 # scler_pbmc <- LoadH5Seurat(paste0(project_path, "/data/jSSc_515/orig_data/scler_pbmc_5.h5seurat"))
 # 
 # # Extract patient 515 at 6 months post-ASCT
-# rna_515_6 <- scler_pbmc %>% subset(sample_id == "six_515") %>% GetAssayData("RNA")
+# rna_515_6_filtered_all <- scler_pbmc %>% subset(sample_id == "six_515") %>% GetAssayData("RNA")
 # 
 # # Save counts matrix as RDS
-# saveRDS(rna_515_6, paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6.RDS"))
+# saveRDS(rna_515_6_filtered_all, paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_filtered_all.RDS"))
+# 
+# # Load in counts matrix for patient 515 at 6 months post-ASCT
+# rna_515_6_filtered_all <- readRDS(paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_filtered_all.RDS"))
+# 
+# # Set seed for reproducability
+# set.seed(1000)
+# # Get random sample of 200 cells
+# rna_515_6_filtered_200 <- rna_515_6_filtered_all[, sample(1:ncol(rna_515_6_filtered_all), 200)]
+# 
+# # Filter out unobserved genes
+# rna_515_6_filtered_filtered <- rna_515_6_filtered_200[(rowSums(rna_515_6_filtered_200) != 0), ]
+# 
+# # Save as RDS
+# saveRDS(rna_515_6_filtered_filtered, paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_filtered_filtered.RDS"))
 
-# Load in counts matrix for patient 515 at 6 months post-ASCT
-rna_515_6 <- readRDS(paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6.RDS"))
+# Read in filtered sample of 200 cells
+rna_515_6_filtered <- readRDS(paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_filtered.RDS"))
 ```
 
 Now, we calculate the 'ground truth' proportion for each cell. 
 
 ```{r}
-ground_proportions <- sweep(rna_515_6, 2, colSums(rna_515_6), "/")
+ground_proportions <- sweep(rna_515_6_filtered, 2, colSums(rna_515_6_filtered), "/")
 ```
 
 We try different proportions of UMIs to keep when down-sampling. 
@@ -86,7 +98,7 @@ prop_umis_to_keep <- c(0.1, 0.25, 0.5)
 # set.seed(42)
 # 
 # # Perform down-sampling
-# downsampled_mats <- lapply(prop_umis_to_keep, function(p){downsampleMatrix(rna_515_6,
+# downsampled_mats <- lapply(prop_umis_to_keep, function(p){downsampleMatrix(rna_515_6_filtered,
 #                                                                            p,
 #                                                                            bycol = TRUE)})
 # 
@@ -103,32 +115,32 @@ downsampled_mats <- readRDS(paste0(project_path, "/data/jSSc_515/downsampled_mat
 We create a list to store estimates
 
 ```{r}
-# estimates <- list()
+estimates <- list()
 ```
 
 
 Estimator 1: Laplace (log1p)
 
 ```{r}
-# tic()
-# estimates$laplace <- (downsampled_mats %>% lapply(pbapply, 2, estimate_addc, 1))
-# toc() # 25 sec elapsed
+tic()
+estimates$laplace <- (downsampled_mats %>% lapply(pbapply, 2, estimate_addc, 1))
+toc() # 1.622 sec elapsed
 ```
 
 Estimator 2: Modified Good-Turing (uses empirical frequency for larger frequencies & GT for smaller frequencies)
 
 ```{r}
-# tic()
-# estimates$gt_modified <- (downsampled_mats %>% lapply(pbapply, 2, estimate_GT_modified_fast))
-# toc() # 171 sec elapsed
+tic()
+estimates$gt_modified <- (downsampled_mats %>% lapply(pbapply, 2, estimate_GT_modified_fast))
+toc() # 3.93 sec elapsed
 ```
 
 Estimator 3: NPMLE 
 
 ```{r}
-# tic()
-# estimates$npmle <- (downsampled_mats %>% lapply(pbapply, 2, estimate_NPMLE, verbose = FALSE))
-# toc() # 390.456 sec elapsed
+tic()
+estimates$npmle <- (downsampled_mats %>% lapply(pbapply, 2, estimate_NPMLE, verbose = FALSE))
+toc() # 10.402 sec elapsed
 ```
 Estimator 4: sanity 
 
@@ -152,37 +164,48 @@ Estimator 4: sanity
 # # Where to save sanity output
 # out_dir <- paste0(project_path, "/data/jSSc_515/sanity/output")
 # 
-# # Run sanity in outside shell script, run_sanity.sh
+# # # Run sanity
+# # tic()
+# # mapply(function(counts_file, prop){
+# #   dir.create(paste0(out_dir, "/", prop))
+# #   system2(sanity_bin,
+# #         args = c("-f", counts_file,
+# #                  "-d", paste0(out_dir, "/", prop),
+# #                  "-n", 4,
+# #                  "-e", 1))
+# # },
+# #         counts_files,
+# #         prop_umis_to_keep,
+# #         SIMPLIFY = FALSE
+# # )
+# # toc() # 199.171 sec elapsed
 # 
-# tic()
-# # Read in Sanity output
-# sanity_ests <- lapply(prop_umis_to_keep, function(prop) {
+# # Read results back
+# ltq_list <- 
+#   lapply(prop_umis_to_keep,
+#     function(prop){
 #   read.table(file.path(out_dir, "/", prop, "/log_transcription_quotients.txt"),
-#              header = TRUE, row.names = 1, sep = "\t", check.names = FALSE) %>% exp()
-# })
+#                   header = TRUE, row.names = 1, sep = "\t", check.names = FALSE)
+#     }
+#   )
 # 
-# # Build full-gene Sanity estimate with 0 estimates for dropped genes.
-# all_genes     <- rownames(ground_proportions)
-# kept_genes    <- sanity_ests %>% lapply(rownames)
-# dropped_genes <- kept_genes %>% lapply(function(kept) {setdiff(all_genes, kept)})
+# # Sanity's normalization does not quite sum to 1 (the column sums range from 0.94-1.12). We renormalize the estimates
+# # to make sure we have a proper distribution
+# sanity_est <- lapply(ltq_list, function(ltq){sweep(exp(ltq), 2, colSums(exp(ltq)), "/")})  # renormalize per cell
 # 
-# q_full <- matrix(0, nrow = length(all_genes), ncol = ncol(ground_proportions),
-#                  dimnames = list(all_genes, colnames(ground_proportions)))
-# 
-# full_mats <- sanity_ests %>% lapply(function(san_est){current_mat <- q_full; current_mat[rownames(san_est), ] <- as.matrix(san_est); current_mat})
-# 
-# full_mats_norm <- full_mats %>% lapply(function(mat){sweep(mat, 2, colSums(mat), "/") })
-# 
-# estimates$sanity <- full_mats
-# toc() # 162.673 sec elapsed
+# saveRDS(sanity_est, paste0(project_path, "/data/jSSc_515/RDS_files/sanity_est.RDS"))
+
+sanity_est <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/sanity_est.RDS"))
+
+estimates$sanity <- sanity_est
 ```
 
 Estimator 5: GTEstimate
 
 ```{r}
-# tic()
-# estimates$GTestimate <- (downsampled_mats %>% lapply(GTestimate, log1p.transform = F, rescale = T, size.factor = 1))
-# toc() # 3.59 sec elapsed
+tic()
+estimates$GTestimate <- (downsampled_mats %>% lapply(GTestimate, log1p.transform = F, rescale = T, size.factor = 1))
+toc() # 0.157 sec elapsed
 ```
 
 Estimator 6: Empirical Bayes shrinkage (Gamma-Poisson)
@@ -190,183 +213,94 @@ Estimator 6: Empirical Bayes shrinkage (Gamma-Poisson)
 1) ESTIMATE PRIOR
 
 ```{r}
-# # Fit NB dispersion for each cell separately.
-# #   v  = the cell's NONZERO counts only
-# #   mu = mean count over ALL genes (this is the exact MLE of mu, so we fix it
-# #        and only optimize over r -- turns a 2-D fit into a 1-D one)
-# #   n  = total number of genes
-# fit_r <- function(v, mu, n) {
-#   # Collapse the column to its distinct values + multiplicities. The
-#   # log-likelihood only depends on these, so ~16.5k terms become ~50.
-#   # The table, t,  will look something like this:
-#   #   1   2   3   4   5   6   7   8  13  14  18  24 
-#   # 497  78  23  10   6   6   4   1   1   1   1   1   
-#   t <- table(v)
-#   # All distinct counts. Also add 0.
-#   x <- c(0, as.numeric(names(t)))        
-#   w <- c(n - length(v), as.numeric(t))   # how many genes hold each value
-#                                          # (n - length(v) = the zero count)
-# 
-#   # Optimize over e = log(r), not r. This is fixes our numerical issue: on the log
-#   # scale every candidate maps to a positive r, so dnbinom can never be handed
-#   # a negative `size` the way fitdistr's finite-difference probe did.
-#   exp(optimize(function(e) -sum(w * dnbinom(x, exp(e), mu = mu, log = TRUE)),
-#                log(c(1e-8, 1e8)),        # search range for r, on log scale
-#                tol = 1e-10)$minimum)     # back-transform to the r scale
-# }
-# 
-# # Fit every cell (column) in one matrix.
-# fit_mat <- function(M) {
-#   M <- as(M, "dgCMatrix")   # ensure column-compressed sparse; never densify
-#   mu <- colMeans(M)         # exact MLE of mu, per cell
-#   n  <- nrow(M)             # number of genes
-# 
-#   tibble(cell = colnames(M), mu = mu,
-#          # M@p[j]+1 : M@p[j+1] indexes column j's nonzero entries directly in
-#          # M@x. Reading the sparse slots avoids materializing a dense column.
-#          # (Assumes no all-zero columns -- true for your data, but this range
-#          # would be malformed if one appeared.)
-#          r = pbapply::pbsapply(seq_len(ncol(M)),
-#                                \(j) fit_r(M@x[(M@p[j]+1):M@p[j+1]], mu[j], n)))
-# }
-# 
-# names(downsampled_mats) <- c("d1", "d2", "d3")   # use your real depths
-# 
-# tic()
-# nb_param <- downsampled_mats |>
-#   lapply(fit_mat) |>
-#   bind_rows(.id = "depth") |>   # .id pulls the names above into a column
-#   mutate(p = r / (r + mu))      # NB success probability, if you want it
-# toc()
-# 
-# prior_gamma_param <- nb_param %>%
-#   transmute(depth, cell, alpha0 = r, beta0 = (p/(1 - p)))
-# 
-# # Let's plot the prior for lambda for each of the first 10 cells in downsampled matrix 1:
-# cols <- scales::hue_pal()(10)
-# pmap(list(head(prior_gamma_param$alpha0, 10), head(prior_gamma_param$beta0, 10), cols),
-#      \(a, b, col) {
-#        p <- plot_gamma(a, b)
-#        p$layers[[1]]$aes_params$colour <- col
-#        p
-#      }) |>
-#   wrap_plots(ncol = 6) &
-#   theme_classic() &
-#   theme(axis.text.y = element_blank(),
-#         axis.ticks.y = element_blank())
+# Fit NB dispersion for each cell separately.
+#   v  = the cell's NONZERO counts only
+#   mu = mean count over ALL genes (this is the exact MLE of mu, so we fix it
+#        and only optimize over r -- turns a 2-D fit into a 1-D one)
+#   n  = total number of genes
+fit_r <- function(v, mu, n) {
+  # Collapse the column to its distinct values + multiplicities. The
+  # log-likelihood only depends on these, so ~16.5k terms become ~50.
+  # The table, t,  will look something like this:
+  #   1   2   3   4   5   6   7   8  13  14  18  24
+  # 497  78  23  10   6   6   4   1   1   1   1   1
+  t <- table(v)
+  # All distinct counts. Also add 0.
+  x <- c(0, as.numeric(names(t)))
+  w <- c(n - length(v), as.numeric(t))   # how many genes hold each value
+                                         # (n - length(v) = the zero count)
+
+  # Optimize over e = log(r), not r. This is fixes our numerical issue: on the log
+  # scale every candidate maps to a positive r, so dnbinom can never be handed
+  # a negative `size` the way fitdistr's finite-difference probe did.
+  exp(optimize(function(e) -sum(w * dnbinom(x, exp(e), mu = mu, log = TRUE)),
+               log(c(1e-8, 1e8)),        # search range for r, on log scale
+               tol = 1e-10)$minimum)     # back-transform to the r scale
+}
+
+# Fit every cell (column) in one matrix.
+fit_mat <- function(M) {
+  M <- as(M, "dgCMatrix")   # ensure column-compressed sparse; never densify
+  mu <- colMeans(M)         # exact MLE of mu, per cell
+  n  <- nrow(M)             # number of genes
+
+  tibble(cell = colnames(M), mu = mu,
+         # M@p[j]+1 : M@p[j+1] indexes column j's nonzero entries directly in
+         # M@x. Reading the sparse slots avoids materializing a dense column.
+         # (Assumes no all-zero columns -- true for your data, but this range
+         # would be malformed if one appeared.)
+         r = pbapply::pbsapply(seq_len(ncol(M)),
+                               \(j) fit_r(M@x[(M@p[j]+1):M@p[j+1]], mu[j], n)))
+}
+
+names(downsampled_mats) <- c("d1", "d2", "d3")   # use your real depths
+
+tic()
+nb_param <- downsampled_mats |>
+  lapply(fit_mat) |>
+  bind_rows(.id = "depth") |>   # .id pulls the names above into a column
+  mutate(p = r / (r + mu))      # NB success probability, if you want it
+toc()
+
+prior_gamma_param <- nb_param %>%
+  transmute(depth, cell, alpha0 = r, beta0 = (p/(1 - p)))
+
+# Let's plot the prior for lambda for each of the first 10 cells in downsampled matrix 1:
+cols <- scales::hue_pal()(10)
+pmap(list(head(prior_gamma_param$alpha0, 10), head(prior_gamma_param$beta0, 10), cols),
+     \(a, b, col) {
+       p <- plot_gamma(a, b)
+       p$layers[[1]]$aes_params$colour <- col
+       p
+     }) |>
+  wrap_plots(ncol = 6) &
+  theme_classic() &
+  theme(axis.text.y = element_blank(),
+        axis.ticks.y = element_blank())
 ```
 
 2) STEP 2: USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE.
 
 ```{r}
-# tic()
-# eb_estimates <- mapply(
-#   function(mat, gam) {
-#     sapply(1:ncol(mat),
-#                        function(cell_id){
-#                          ALPHA <- mat[, cell_id] + gam[cell_id, ]$alpha0
-#                          ALPHA
-#                            })
-#   }, downsampled_mats, split(prior_gamma_param, prior_gamma_param$depth), SIMPLIFY = FALSE
-# )
-# toc() # 63.99 sec elapsed
-# 
-# tic()
-# eb_estimates_norm <- eb_estimates %>%
-#   lapply(function(mat){apply(mat, 2, function(x){x/sum(x)})})
-# toc() # 16.92 sec elapsed
-# 
-# # Add to estimates object
-# estimates$eb <- eb_estimates_norm
-```
+tic()
+eb_estimates <- mapply(
+  function(mat, gam) {
+    sapply(1:ncol(mat),
+                       function(cell_id){
+                         ALPHA <- mat[, cell_id] + gam[cell_id, ]$alpha0
+                         ALPHA
+                           })
+  }, downsampled_mats, split(prior_gamma_param, prior_gamma_param$depth), SIMPLIFY = FALSE
+)
+toc() # 0.263 sec elapsed
 
-Estimator 7: Same thing as above, but filter out genes that are zero across all cells like sanity, and estimate those genes as zero. 
+tic()
+eb_estimates_norm <- eb_estimates %>%
+  lapply(function(mat){apply(mat, 2, function(x){x/sum(x)})})
+toc() # 0.672 sec elapsed
 
-1) FILTER OUT GENES WITH ALL ZEROS
-
-```{r}
-# # Starting with 18,766 genes
-# downsampled_mats[[1]] %>% nrow()
-# 
-# # Filter down to 17,184, 18,207, and 18604 genes respectively (0.1, 0.25, and 0.5 downsampling)
-# downsampled_mats_filtered <- downsampled_mats %>% lapply(function(x){
-#   x[!((x %>% rowSums()) == 0), ]
-# })
-# 
-# downsampled_mats_filtered %>% lapply(nrow)
-```
-
-2) ESTIMATE PRIOR
-
-```{r}
-# tic()
-# nb_param_filtered <- downsampled_mats_filtered |>
-#   lapply(fit_mat) |>
-#   bind_rows(.id = "depth") |>   # .id pulls the names above into a column
-#   mutate(p = r / (r + mu))      # NB success probability, if you want it
-# toc() # 6.367 sec elapsed
-# 
-# prior_gamma_param_filtered <- nb_param_filtered %>%
-#   transmute(depth, cell, alpha0 = r, beta0 = (p/(1 - p)))
-# 
-# # Let's plot the prior for lambda for each of the first 10 cells in downsampled matrix 1:
-# pmap(list(head(prior_gamma_param_filtered$alpha0, 10), head(prior_gamma_param_filtered$beta0, 10), cols),
-#      \(a, b, col) {
-#        p <- plot_gamma(a, b)
-#        p$layers[[1]]$aes_params$colour <- col
-#        p
-#      }) |>
-#   wrap_plots(ncol = 6) &
-#   theme_classic() &
-#   theme(axis.text.y = element_blank(),
-#         axis.ticks.y = element_blank())
-```
-
-3) USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE.
-
-```{r}
-# tic()
-# eb_estimates_filtered <- mapply(
-#   function(mat, gam) {
-#     sapply(1:ncol(mat),
-#                        function(cell_id){
-#                          ALPHA <- mat[, cell_id] + gam[cell_id, ]$alpha0
-#                          ALPHA
-#                            })
-#   }, downsampled_mats_filtered, split(prior_gamma_param_filtered, prior_gamma_param_filtered$depth), SIMPLIFY = FALSE
-# )
-# toc() # 64.675 sec elapsed
-# 
-# tic()
-# eb_estimates_norm_filtered <- eb_estimates_filtered %>%
-#   lapply(function(mat){apply(mat, 2, function(x){x/sum(x)})})
-# toc() # 16.92 sec elapsed
-# 
-# # Add back in zero genes
-# q_full <- matrix(0, nrow = nrow(rna_515_6), ncol = ncol(rna_515_6),
-#                  dimnames = list(rownames(rna_515_6), colnames(rna_515_6)))
-# final_eb_filtered <- eb_estimates_norm_filtered %>% 
-#   lapply(function(x){out_mat <- q_full; out_mat[rownames(x), ] <- x; out_mat})
-# 
-# # Add to estimates object
-# estimates$eb_filtered <- final_eb_filtered
-```
-
-Save estimates list as RDS (only if it hasn't already been saved). 
-
-```{r}
-# rds_path <- file.path(project_path, "data/jSSc_515/RDS_files/estimates.RDS")
-# 
-# if (file.exists(rds_path)) {
-#   stop("File already exists: ", rds_path)
-# }
-# saveRDS(estimates, rds_path)
-```
-
-Read in estimates list.
-
-```{r}
-estimates <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/estimates.RDS"))
+# Add to estimates object
+estimates$eb <- eb_estimates_norm
 ```
 
 Calculate TV distance for each downsampling proportion / estimator / cell combination.
@@ -404,13 +338,58 @@ tv_plot <- ggplot(TV_dist_df, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data")
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (TV distance)")
 
 # Take a look
 tv_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/jSSc_515_boxplot.png"), tv_plot, height = 4.5, width = 12)
+ggsave(paste0(project_path, "/plots/jSSc_515/jSSc_515_boxplot_TV.png"), tv_plot, height = 4.5, width = 12)
 
 ```
 
+Now, Hellinger distance.
+
+```{r}
+# Calculate Hellinger distance
+HELLINGER_dist_list <- lapply(estimates, function(est_list) {
+  lapply(est_list, function(est_mat) {
+    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions))^2))
+  }) %>% setNames(prop_umis_to_keep)
+})
+
+
+# As a data frame
+HELLINGER_dist_df <- HELLINGER_dist_list %>%
+    imap(\(prop_list, estimator)
+         imap(prop_list, \(vec, prop)
+              tibble(estimator  = estimator,
+                     proportion = as.numeric(prop),
+                     cell_id    = names(vec),
+                     hellinger    = unname(vec))
+         ) %>% list_rbind()
+    ) %>% list_rbind()
+
+# Plot it
+hellinger_plot <- ggplot(HELLINGER_dist_df, aes(
+    x = reorder_within(estimator, hellinger, proportion, fun = median),
+    y = hellinger,
+    fill = estimator)) +
+  geom_boxplot() +
+  facet_wrap(~ proportion, nrow = 1, scales = "free_x") +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Hellinger distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Hellinger distance)")
+
+# Take a look
+hellinger_plot
+
+# Save as png
+ggsave(paste0(project_path, "/plots/jSSc_515/jSSc_515_boxplot_HELLINGER.png"), hellinger_plot, height = 4.5, width = 12)
+
+```
