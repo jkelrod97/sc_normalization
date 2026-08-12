@@ -48,7 +48,8 @@ estimator_colors <- c(
   gt_modified = "#7570b3",
   sanity      = "#66a61e",
   GTestimate = "lightpink",
-  eb = "darkgray"
+  eb = "gold",
+  zero = "darkgrey"
 )
 ```
 

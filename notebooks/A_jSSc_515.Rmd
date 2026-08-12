@@ -46,59 +46,55 @@ estimator_colors <- c(
   gt_modified = "#7570b3",
   sanity      = "#66a61e",
   GTestimate = "lightpink",
-  eb = "darkgray"
+  eb = "gold",
+  zero = "darkgrey"
 )
 ```
 
 Now, we load in the data. We consider cells from a single sample, (NRCOS 515, 6 months post-ASCT), which has the largest number of cells. We can more or less treat all the cells as independent observations.
-
-We filter out unobserved genes (count is 0 for all cells) and 
 
 ```{r}
 # # Load in Seurat object (after QC filtering, before normalization)
 # scler_pbmc <- LoadH5Seurat(paste0(project_path, "/data/jSSc_515/orig_data/scler_pbmc_5.h5seurat"))
 # 
 # # Extract patient 515 at 6 months post-ASCT
-# rna_515_6_filtered_all <- scler_pbmc %>% subset(sample_id == "six_515") %>% GetAssayData("RNA")
+# rna_515_6 <- scler_pbmc %>% subset(sample_id == "six_515") %>% GetAssayData("RNA")
 # 
 # # Save counts matrix as RDS
-# saveRDS(rna_515_6_filtered_all, paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_filtered_all.RDS"))
+# saveRDS(rna_515_6, paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6.RDS"))
 # 
 # # Load in counts matrix for patient 515 at 6 months post-ASCT
-# rna_515_6_filtered_all <- readRDS(paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_filtered_all.RDS"))
+# rna_515_6 <- readRDS(paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6.RDS"))
 # 
 # # Set seed for reproducability
 # set.seed(1000)
 # # Get random sample of 200 cells
-# rna_515_6_filtered_200 <- rna_515_6_filtered_all[, sample(1:ncol(rna_515_6_filtered_all), 200)]
-# 
-# # Filter out unobserved genes
-# rna_515_6_filtered_filtered <- rna_515_6_filtered_200[(rowSums(rna_515_6_filtered_200) != 0), ]
+# rna_515_6_200 <- rna_515_6[, sample(1:ncol(rna_515_6), 200)]
 # 
 # # Save as RDS
-# saveRDS(rna_515_6_filtered_filtered, paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_filtered_filtered.RDS"))
+# saveRDS(rna_515_6_200, paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_200.RDS"))
 
-# Read in filtered sample of 200 cells
-rna_515_6_filtered <- readRDS(paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_filtered.RDS"))
+# Read in sample of 200 cells
+rna_515_6_200<- readRDS(paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_200.RDS"))
 ```
 
 Now, we calculate the 'ground truth' proportion for each cell. 
 
 ```{r}
-ground_proportions <- sweep(rna_515_6_filtered, 2, colSums(rna_515_6_filtered), "/")
+ground_proportions <- sweep(rna_515_6_200, 2, colSums(rna_515_6_200), "/")
 ```
 
 We try different proportions of UMIs to keep when down-sampling. 
 
 ```{r}
-# Set desired proportions to try for downsampling
-prop_umis_to_keep <- c(0.1, 0.25, 0.5)
-
+# # Set desired proportions to try for downsampling
+# prop_umis_to_keep <- c(0.1, 0.25, 0.5)
+# 
 # # Set seed for reproducability
 # set.seed(42)
 # 
 # # Perform down-sampling
-# downsampled_mats <- lapply(prop_umis_to_keep, function(p){downsampleMatrix(rna_515_6_filtered,
+# downsampled_mats <- lapply(prop_umis_to_keep, function(p){downsampleMatrix(rna_515_6_200,
 #                                                                            p,
 #                                                                            bycol = TRUE)})
 # 
@@ -344,7 +340,7 @@ tv_plot <- ggplot(TV_dist_df, aes(
 tv_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/jSSc_515_boxplot_TV.png"), tv_plot, height = 4.5, width = 12)
+ggsave(paste0(project_path, "/plots/jSSc_515/jSSc_515_boxplot_TV.png"), tv_plot, height = 4.5, width = 14)
 
 ```
 
@@ -390,6 +386,6 @@ hellinger_plot <- ggplot(HELLINGER_dist_df, aes(
 hellinger_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/jSSc_515_boxplot_HELLINGER.png"), hellinger_plot, height = 4.5, width = 12)
+ggsave(paste0(project_path, "/plots/jSSc_515/jSSc_515_boxplot_HELLINGER.png"), hellinger_plot, height = 4.5, width = 14)
 
 ```

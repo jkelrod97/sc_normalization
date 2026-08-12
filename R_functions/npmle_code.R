@@ -414,3 +414,98 @@ estimate_GT <- function(N_obs) {
   }
 }
 
+# Function that gets all estimates for a matrix
+get_estimates <- function(mat,
+                          sanity_bin = "/Users/juliaelrod/Sanity/bin/Sanity_macOS",
+                          sanity_counts_path,
+                          sanity_out_dir) {
+  # Arguments:
+  # - mat: matrix of observed counts
+  # - sanity_bin: path to sanity bin
+  # - sanity_counts_path: path to save counts (including .txt extension) for sanity
+  # - sanity_out_dir: path to sanity output folder
+  
+  # Create list to store estimates
+  estimates <-  list()
+  
+  # Calculate estimates and store in list
+  # 1: laplace
+  estimates$laplace <- pbapply(mat, 2, estimate_addc, 1)
+  # 2: modified GT
+  estimates$gt_modified <- pbapply(mat, 2, estimate_GT_modified_fast)
+  # 3: NPMLE
+  estimates$npmle <- pbapply(mat, 2, estimate_NPMLE, verbose = FALSE)
+  # 4: sanity
+  estimates$sanity <- estimate_sanity(mat, sanity_bin, sanity_counts_path, sanity_out_dir)
+  # 5: GTestimate
+  estimates$GTestimate <- GTestimate(mat, log1p.transform = F, rescale = T, size.factor = 1)
+  # 6: Empirical Bayes shrinkage (Gamma-Poisson)
+  estimates$eb <- estimate_eb(mat)
+  
+  # Return estimates
+  return (estimates)
+}
+
+estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
+  # Arguments:
+  # - mat: matrix of observed counts
+  # - sanity_bin: path to sanity bin
+  # - counts_path: file path to save counts (including .txt extension)
+  # - out_dir: path to save sanity output folder
+  
+  # Save counts as txt
+  write.table(
+    data.frame(GeneID = rownames(mat), as.matrix(mat), check.names = FALSE),
+    file = counts_path,
+    sep = "\t",
+    quote = FALSE,
+    row.names = FALSE
+  )
+  # Run sanity
+  tic()
+  system2(sanity_bin,
+          args = c("-f", counts_path,
+                   "-d", out_dir,
+                   "-n", 4,
+                   "-e", 1))
+  
+  toc() 
+  # Read results back
+  ltq <- read.table(file.path(out_dir, "/log_transcription_quotients.txt"),
+                    header = TRUE, row.names = 1, sep = "\t", check.names = FALSE)
+  # Sanity's normalization does not quite sum to 1. We renormalize the estimates
+  # to make sure we have a proper distribution. We do not want log scale, so we take the exponent before doing this.
+  sanity_est <- sweep(exp(ltq), 2, colSums(exp(ltq)), "/")
+  # Estimate zero for all unobserved genes
+  full_mat <- matrix(0, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat))
+  # Add sanity estimates back in
+  full_mat[rownames(sanity_est), ] <- as.matrix(sanity_est)
+  
+  # Return matrix with sanity estimates for observed genes and 0s for unobserved genes
+  return (full_mat)
+}
+
+estimate_eb <- function(mat) {
+  # 1. ESTIMATE PRIOR
+  # Get parameters of negative binomial counts
+  nb_param <- pbapply(mat, 2, function(x)
+    fitdistr(x, "negative binomial")$estimate) %>%
+    t() %>%
+    as_tibble(rownames = "cell") %>%
+    transmute(cell, r = size, p = size/(size + mu))
+  # Use above parameters to estimate prior gamma parameters
+  prior_gamma_param <- nb_param %>%
+    transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
+  
+  # 2. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
+  eb_estimates <- sapply(1:ncol(mat),
+                         function(cell_id){
+                           # Posterior alpha parameter (y + alpha0)
+                           ALPHA <- mat[, cell_id] + prior_gamma_param[cell_id, ]$alpha0
+                           ALPHA
+                         })
+  # Normalize
+  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x))
+  # Return
+  return (eb_estimates_norm)
+}
