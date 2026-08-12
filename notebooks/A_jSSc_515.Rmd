@@ -199,7 +199,7 @@ HELLINGER_dist_list_unobserved <- lapply(unobserved_est_by_prop, function(est_li
 })
 ```
 
-Now, we turn these intgo data frames for plotting
+Now, we turn these into data frames for plotting
 
 ```{r}
 # Function to flatten list into data frame
