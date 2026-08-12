@@ -16,6 +16,18 @@
 # below any statistically meaningful tolerance.
 # =====================================================================
 
+# Load packages
+library(dplyr)
+library(pbapply)
+library(Seurat)
+library(SeuratDisk)
+library(DropletUtils)
+library(tictoc)
+library(GTestimate)
+library(tidyverse)
+library(MASS)
+library(tidytext)
+
 # KL divergence
 KL_div <- function(P, Q) {
   # This scenario shouldn't happen. In our set-up, P[i] = 0 -> Q[i] = 0
@@ -86,7 +98,7 @@ estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
   lambdas_npmle1 <- res$atoms_best; mu0_npmle1 <- res$weights_best
   regfunc_npmle1 <- bayes_rule(lambdas_npmle1, mu0_npmle1, N_obs)
   regfunc_npmle1[N_obs == 0] <- regfunc_npmle1[N_obs == 0] + smoothing_zero # smoothing the estimated probability for unseens
-  return (regfunc_npmle1 / sum(regfunc_npmle1))
+  return ( (regfunc_npmle1 / sum(regfunc_npmle1)) %>% setNames(names(N_obs)))
 }
 
 bayes_rule <- function(prior_atoms, prior_weights, obs) {
@@ -369,7 +381,7 @@ estimate_GT_modified <- function(N_obs) {
                                 return ((((PX[as.character(t + 1)]) + 1) / (PX[as.character(t)]) * (t + 1)) %>% setNames(NULL))
                               }
                             }) %>% unlist()
-  return(regfunc_robbins / sum(regfunc_robbins))
+  return((regfunc_robbins / sum(regfunc_robbins)) %>% setNames(names(N_obs)))
 }
 
 # Faster version (by Claude)
@@ -397,7 +409,7 @@ estimate_GT_modified_fast <- function(N_obs) {
   # Map each observation back to its count's estimate
   regfunc_robbins <- est_by_count[as.character(N_obs)] %>% setNames(NULL)
   # Turn into proportion
-  regfunc_robbins / sum(regfunc_robbins)
+  (regfunc_robbins / sum(regfunc_robbins)) %>% setNames(names(N_obs))
 }
 
 # Original GT
@@ -503,9 +515,11 @@ estimate_eb <- function(mat) {
                            # Posterior alpha parameter (y + alpha0)
                            ALPHA <- mat[, cell_id] + prior_gamma_param[cell_id, ]$alpha0
                            ALPHA
-                         })
+                         }) 
   # Normalize
-  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x))
+  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
+  # Set column names
+  colnames(eb_estimates_norm) <- colnames(mat)
   # Return
   return (eb_estimates_norm)
 }
