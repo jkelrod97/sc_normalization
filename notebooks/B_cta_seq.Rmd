@@ -335,7 +335,7 @@ ggplot(d, aes(mean, fill = set, colour = set)) +
 
 Ok, we are cheating by looking at the ground truth data, but it seems reasonable to guess 0 if the mean expression across the other cells < ~0.2, and to guess a small non-zero amount otherwise.
 
-Another question: Which method does best on observed non-zeros? 
+Another question: Which method does best on observed non-zeros? Answer: It's still Sanity.
 
 ```{r}
 # Ground proportions, removing genes with observed 0 for each cell
@@ -423,7 +423,7 @@ hellinger_nonzero_plot
 ggsave(paste0(project_path, "/plots/cta_seq/hellinger_NONZERO_COUNTS_box.png"), hellinger_nonzero_plot, height = 4.5, width = 12)
 ```
 
-How about observed zeros? (for genes that are observed in other cells). We know about 1/2 of them are actually zero. So what is the best guess for these counts?
+How about observed zeros? (for genes that are observed in other cells). We know about 1/2 of them are actually zero. So what is the best guess for these counts? Once again, Sanity dominates.
 
 ```{r}
 # Ground proportions, removing genes with observed 0 for each cell
