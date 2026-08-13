@@ -441,6 +441,8 @@ get_estimates <- function(mat,
   estimates <-  list()
   
   # Calculate estimates and store in list
+  # 0: mle
+  estimates$mle <- sweep(mat, 2, colSums(mat), "/")
   # 1: laplace
   estimates$laplace <- pbapply(mat, 2, estimate_addc, 1)
   # 2: modified GT
