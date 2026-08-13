@@ -214,6 +214,7 @@ tv_plot_unobserved
 ggsave(paste0(project_path, "/plots/cta_seq/TV_unobserved_box.png"), tv_plot_unobserved, height = 4.5, width = 10)
 ```
 
+
 (3) Hellinger distance, observed genes
 
 ```{r}
@@ -239,7 +240,7 @@ hellinger_plot_observed
 ggsave(paste0(project_path, "/plots/cta_seq/hellinger_observed_box.png"), hellinger_plot_observed, height = 4.5, width = 10)
 ```
 
-(3) Hellinger distance, unobserved genes
+(4) Hellinger distance, unobserved genes
 
 ```{r}
 # Plot it
@@ -263,3 +264,161 @@ hellinger_plot_unobserved
 # Save as png
 ggsave(paste0(project_path, "/plots/cta_seq/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = 4.5, width = 10)
 ```
+
+A question that remains: for observed zeros (within observed genes) is the best guess still zero? What percentage of observed zeros are also zero in the ground truth data? Note that this will be dataset-dependent. For the cta-seq data, it appears that about half of observed zeros are true zeros.
+
+```{r}
+# Indices of observed zeros (within observed genes)
+observed_zero_idx <- which(cta_seq_typical_small[observed_genes, ] == 0)
+# Indices of true zeros (within observed genes)
+true_zero_idx <- which(cta_seq_deep[observed_genes, ] == 0)
+
+# Proportion of observed zeros that are also true zeros
+(observed_zero_idx %in% true_zero_idx) %>% mean()
+```
+
+Another question: Is there a principled way to distinguish between true and false zeros? Can we get useful information from the other cells?
+
+Let's start by looking at cell 1. For this cell, 60% of observed zeros are actually zero. 
+
+```{r}
+cell1_observed <- cta_seq_typical_small[observed_genes, 1]
+cell1_ground <- cta_seq_deep[observed_genes, 1]
+
+cell1_observed_zero_idx <- which(cell1_observed == 0)
+cell1_ground_zero_idx <- which(cell1_ground == 0)
+
+# Proportion of observed zeros that are also true zeros
+(cell1_observed_zero_idx %in% cell1_ground_zero_idx) %>% mean()
+```
+
+Let's extract genes that are (a) observed 0 in cell 1, and two mutually exclusive and exhaustive subsets of this group, (b) true 0 in cell 1, and (c) not truly 0 in cell 1
+
+```{r}
+# All genes that are observed as 0 (8613)
+cell1_observed_zero_genes <- names(cell1_observed)[cell1_observed_zero_idx]
+cell1_observed_zero_genes %>% length()
+
+# All genes that are truly 0 (5169)
+cell1_ground_zero_genes <- names(cell1_ground)[cell1_ground_zero_idx]
+cell1_ground_zero_genes %>% length()
+
+# All genes that are observed 0, but nonzero ground truth (3472)
+cell1_false_zero_genes <- setdiff(cell1_observed_zero_genes, cell1_ground_zero_genes)
+cell1_false_zero_genes %>% length()
+```
+
+Now, we want to compare observed expression of genes in groups b and c across the other cells.
+
+```{r}
+# Mean expression of genes that are truly zero in cell 1, across other cells
+cta_seq_typical_small[cell1_ground_zero_genes, -1] %>% mean()
+# Mean expression of genes that are observed as zero, but not truly zero in cell 1, across other cells
+cta_seq_typical_small[cell1_false_zero_genes, -1] %>% mean()
+
+
+d <- bind_rows(
+  tibble(mean = rowMeans(cta_seq_typical_small[cell1_false_zero_genes, -1]),
+         set  = "false zero"),
+  tibble(mean = rowMeans(cta_seq_typical_small[cell1_ground_zero_genes, -1]),
+         set  = "ground zero")
+)
+
+ggplot(d, aes(mean, fill = set, colour = set)) +
+  geom_histogram(aes(y = after_stat(density)),
+                 position = "identity", alpha = 0.4, bins = 50) +
+  scale_x_log10() +
+  theme_bw() +
+  geom_vline(xintercept = 0.2)
+```
+
+Ok, we are cheating by looking at the ground truth data, but it seems reasonable to guess 0 if the mean expression across the other cells < ~0.2, and to guess a small non-zero amount otherwise.
+
+Another question: Does GTestimate still do well on observed non-zeros? Or is it dominating simply because it estimates 0 when 0 is observed?
+
+```{r}
+# Ground proportions, removing genes with observed 0 for each cell
+ground_nonzero_prop <- lapply(seq_len(ncol(cta_seq_deep)), function(j) {
+  # Extract ground truth for cell j
+  x <- cta_seq_deep[observed_genes, j]
+  # Get observed count for cell j (from set of genes observed across cells)
+  y <- cta_seq_typical_small[observed_genes, j]
+  # Keep counts that are not observed as zero
+  z <- x[y != 0]
+  # Normalize
+  z / sum(z)
+}) %>% setNames(colnames(cta_seq_typical_small))
+
+# Estimates, removing genes with observed 0 for each cell
+observed_nonzero_estimates <- observed_estimates %>% lapply(function(estimator){
+  lapply(seq_len(ncol(estimator)), function(j) {
+    # Extract estimate for cell j
+    x <- estimator[observed_genes, j] 
+    # Get observed count for cell j (from set of genes observed across cells)
+    y <- cta_seq_typical_small[observed_genes, j]
+    # Keep counts that are not observed as zero
+    z <- x[y != 0]
+    # Renormalize
+    z / sum(z)
+  }) %>% setNames(colnames(cta_seq_typical_small))
+})
+
+# Calculate total variation distance
+tv_nonzero_list <- lapply(observed_nonzero_estimates, function(estimator) {
+mapply(TV_dist, ground_nonzero_prop, estimator)})
+
+# As data frame
+tv_nonzero_df <- tv_nonzero_list %>%
+  imap(~ tibble(cell_id = names(.x), estimator = .y, tv_dist = unname(.x))) %>%
+  list_rbind()
+
+# Plot it
+tv_nonzero_plot <- ggplot(tv_nonzero_df, aes(
+    x = reorder(estimator, tv_dist, fun = median),
+    y = tv_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Total variation distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, observed genes only for NONZERO values)")
+
+tv_nonzero_plot
+
+# Save as png
+ggsave(paste0(project_path, "/plots/cta_seq/tv_NONZERO_COUNTS_box.png"), tv_nonzero_plot, height = 4.5, width = 10)
+
+# Calculate Hellinger distance
+hellinger_nonzero_list <- lapply(observed_nonzero_estimates, function(estimator) {
+mapply(hellinger, ground_nonzero_prop, estimator)})
+
+# As data frame
+hellinger_nonzero_df <- hellinger_nonzero_list %>%
+  imap(~ tibble(cell_id = names(.x), estimator = .y, hellinger_dist = unname(.x))) %>%
+  list_rbind()
+
+# Plot it
+hellinger_nonzero_plot <- ggplot(hellinger_nonzero_df, aes(
+    x = reorder(estimator, hellinger_dist, fun = median),
+    y = hellinger_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Hellinger distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, observed genes only for NONZERO values)")
+
+hellinger_nonzero_plot
+
+# Save as png
+ggsave(paste0(project_path, "/plots/cta_seq/hellinger_NONZERO_COUNTS_box.png"), hellinger_nonzero_plot, height = 4.5, width = 12)
+```
+
