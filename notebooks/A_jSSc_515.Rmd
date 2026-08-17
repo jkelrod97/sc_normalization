@@ -145,11 +145,9 @@ unobserved_est_by_prop <- mapply(function(est_list, observed_genes){
   }
   # List of non-zero estimates for unobserved genes, as well as zero estimate
   # (Sanity and GTestimate are excluded because they estimate 0 for unobserved genes)
-  out_list <- list(laplace = est_list$laplace[unobserved_genes, ],
-                   gt_modified = est_list$gt_modified[unobserved_genes, ],
-                   npmle = est_list$npmle[unobserved_genes, ],
-                   eb = est_list$eb[unobserved_genes, ],
-                   zero = est_list$sanity[unobserved_genes, ])
+  out_list <- est_list %>% lapply(function(mat){mat[unobserved_genes, ]}) %>%
+    `[`(setdiff(names(.), c("GTestimate", "mle"))) %>%
+    setNames(sub("^sanity$", "zero", names(.)))
   },
   estimates_by_prop, observed_genes_by_prop, SIMPLIFY = FALSE)
 ```
@@ -249,7 +247,7 @@ tv_plot_observed <- ggplot(df_observed_genes, aes(
 tv_plot_observed
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/TV_observed_box.png"), tv_plot_observed, height = 4.5, width = 14)
+ggsave(paste0(project_path, "/plots/jSSc_515/TV_observed_box.png"), tv_plot_observed, height = 4.5, width = 20)
 ```
 (2) TV distance, unobserved genes
 
@@ -274,7 +272,7 @@ tv_plot_unobserved <- ggplot(df_unobserved_genes, aes(
 tv_plot_unobserved
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/TV_unobserved_box.png"), tv_plot_unobserved, height = 4.5, width = 14)
+ggsave(paste0(project_path, "/plots/jSSc_515/TV_unobserved_box.png"), tv_plot_unobserved, height = 4.5, width = 20)
 ```
 (3) Hellinger distance, observed genes
 
@@ -282,7 +280,7 @@ ggsave(paste0(project_path, "/plots/jSSc_515/TV_unobserved_box.png"), tv_plot_un
 # Plot it
 hellinger_plot_observed <- ggplot(df_observed_genes, aes(
     x = reorder_within(estimator, hellinger_dist, prop, fun = median),
-    y = tv_dist,
+    y = hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   facet_wrap(~ prop, nrow = 1, scales = "free_x") +
@@ -299,7 +297,7 @@ hellinger_plot_observed <- ggplot(df_observed_genes, aes(
 hellinger_plot_observed
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/hellinger_observed_box.png"), hellinger_plot_observed, height = 4.5, width = 14)
+ggsave(paste0(project_path, "/plots/jSSc_515/hellinger_observed_box.png"), hellinger_plot_observed, height = 4.5, width = 20)
 ```
 (4) Hellinger distance, unobserved genes
 
@@ -307,7 +305,7 @@ ggsave(paste0(project_path, "/plots/jSSc_515/hellinger_observed_box.png"), helli
 # Plot it
 hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
     x = reorder_within(estimator, hellinger_dist, prop, fun = median),
-    y = tv_dist,
+    y = hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   facet_wrap(~ prop, nrow = 1, scales = "free_x") +
@@ -324,5 +322,5 @@ hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
 hellinger_plot_unobserved
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = 4.5, width = 14)
+ggsave(paste0(project_path, "/plots/jSSc_515/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = 4.5, width = 20)
 ```

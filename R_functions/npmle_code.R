@@ -455,8 +455,10 @@ get_estimates <- function(mat,
   estimates$GTestimate <- GTestimate(mat, log1p.transform = F, rescale = T, size.factor = 1)
   # 6: Empirical Bayes shrinkage (Gamma-Poisson)
   estimates$eb <- estimate_eb(mat)
-  # 7: Empirical Bayes shrinkage with global alpha (Gamma-Poisson)
+  # 7: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
   estimates$eb_global_alpha <- estimate_eb_global_alpha(mat)
+  # 8: Empirical Bayes shrinkage with global alpha via pseudobulk (Gamma-Poisson)
+  estimates$eb_pb_alpha <- estimate_eb_pb_alpha(mat)
   
   # Return estimates
   return (estimates)
@@ -545,10 +547,41 @@ estimate_eb_global_alpha <- function(mat) {
   prior_gamma_param <- nb_param %>%
     transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
   
-  # 3. Get global alpha
+  # 2. Get global alpha
   global_alpha <- prior_gamma_param$alpha0 %>% mean()
   
-  # 2. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
+  # 3. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
+  eb_estimates <- sapply(1:ncol(mat),
+                         function(cell_id){
+                           # Posterior alpha parameter (y + alpha0)
+                           ALPHA <- mat[, cell_id] + global_alpha
+                           ALPHA
+                         }) 
+  # Normalize
+  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
+  # Set column names
+  colnames(eb_estimates_norm) <- colnames(mat)
+  # Return
+  return (eb_estimates_norm)
+}
+
+estimate_eb_pb_alpha <- function(mat) {
+  # 1. Pseudobulk the matrix
+  pb_vec <- rowSums(mat)
+  # 2. ESTIMATE PRIOR
+  # Get parameters of negative binomial counts
+  nb_param <- fitdistr(pb_vec, "negative binomial")$estimate %>%
+    t() %>%
+    as_tibble(rownames = "cell") %>%
+    transmute(cell, r = size, p = size/(size + mu))
+  # Use above parameters to estimate prior gamma parameters
+  prior_gamma_param <- nb_param %>%
+    transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
+  
+  # 3. Get global alpha
+  global_alpha <- prior_gamma_param$alpha0 
+  
+  # 4. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
   eb_estimates <- sapply(1:ncol(mat),
                          function(cell_id){
                            # Posterior alpha parameter (y + alpha0)
@@ -573,5 +606,6 @@ estimator_colors <- c(
   eb = "gold",
   zero = "darkgrey",
   mle = "indianred1",
-  eb_global_alpha = "gold3"
+  eb_global_alpha = "gold3",
+  eb_pb_alpha = "gold4"
 )
