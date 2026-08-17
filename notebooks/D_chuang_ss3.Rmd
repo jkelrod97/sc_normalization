@@ -1,0 +1,71 @@
+---
+title: "SC Normalization notebook D: Chuang et al. (2024) Smart-seq3"
+output: html_notebook
+---
+
+```{r}
+# Load packages
+library(dplyr)
+library(Seurat)
+
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
+# Source custom functions
+source(paste0(project_path, "/R_functions/npmle_code.R"))
+
+# Increase memory max
+mem.maxVSize(2000000)
+
+# Fixed color mapping — one color per estimator, keyed by name
+estimator_colors <- c(
+  npmle       = "#1b9e77",
+  laplace     = "#d95f02",
+  gt_modified = "#7570b3",
+  sanity      = "#66a61e",
+  GTestimate = "lightpink",
+  eb = "gold",
+  zero = "darkgrey",
+  mle = "indianred1"
+)
+```
+
+Load in both data sets.
+
+```{r}
+# Path to data
+path_to_chuang_dat <- paste0(project_path, "/data/chuang_ss3/orig_data/")
+
+# Load in Smart-seq3 data
+ss3 <- readRDS(paste0(path_to_chuang_dat, "GSE270928_Seurat_Object_HT_SS3.rds"))
+
+# Load in 10x data
+tenx <- readRDS(paste0(path_to_chuang_dat, "GSE270917_Seurat_Object_10X.rds"))
+```
+
+We will look at donor 1 in the control condition (non-stimulated cells).
+
+```{r}
+ss3_D1_Ctrl <- subset(ss3, group == "D1-Ctrl")
+tenx_D1_Ctrl <- subset(tenx, group == "D1-Ctrl")
+```
+
+Let's look at only Tcm/Naive CD4+ T cells. We will sample 200 random cells from each data set.
+
+```{r}
+ss3_D1_Ctrl_Tcm_Naive <- subset(ss3_D1_Ctrl, cell_type == "Tcm/Naive")
+tenx_D1_Ctrl_Tcm_Naive <- subset(tenx_D1_Ctrl, cell_type == "Tcm/Naive")
+```
+
+We will sample 200 random cells from each data set.
+
+```{r}
+set.seed(140)
+
+ss3_idx <- sample(ncol(ss3_D1_Ctrl_Tcm_Naive), 200)
+tenx_idx <- sample(ncol(tenx_D1_Ctrl_Tcm_Naive), 200)
+
+ss3_D1_Ctrl_Tcm_Naive_200 <- ss3_D1_Ctrl_Tcm_Naive[, ss3_idx]
+tenx_D1_Ctrl_Tcm_Naive_200 <- tenx_D1_Ctrl_Tcm_Naive[, tenx_idx]
+```
+

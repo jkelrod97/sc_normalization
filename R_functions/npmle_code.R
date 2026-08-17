@@ -467,6 +467,11 @@ estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
   # - counts_path: file path to save counts (including .txt extension)
   # - out_dir: path to save sanity output folder
   
+  # If out_dir doesn't exit, create it
+  if(!dir.exists(out_dir)) {
+    dir.create(out_dir)
+  }
+  
   # Save counts as txt
   write.table(
     data.frame(GeneID = rownames(mat), as.matrix(mat), check.names = FALSE),
