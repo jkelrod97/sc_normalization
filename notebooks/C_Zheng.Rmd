@@ -31,18 +31,6 @@ source(paste0(project_path, "/R_functions/npmle_code.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
-
-# Fixed color mapping — one color per estimator, keyed by name
-estimator_colors <- c(
-  npmle       = "#1b9e77",
-  laplace     = "#d95f02",
-  gt_modified = "#7570b3",
-  sanity      = "#66a61e",
-  GTestimate = "lightpink",
-  eb = "gold",
-  zero = "darkgrey",
-  mle = "indianred1"
-)
 ```
 
 Now, we extract all the B cells from the Zheng data set and extract a random sample of 200 cells. We also calculate the 'ground truth' proportion for each cell. 
