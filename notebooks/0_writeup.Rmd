@@ -1,0 +1,94 @@
+---
+title: "SC Normalization notebook 0: Write-up"
+output:
+  pdf_document: default
+  html_notebook: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+fig_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/plots"
+```
+
+This is a quick write-up on the status of our single-cell normalization benchmarking project as of August 17, 2026.
+
+**Datasets:**
+
+1.	NRCOS 515 6 month-post ASCT sample. We take a random sample of 200 PBMCs (from an available ~6,000 cells). We treat the observed counts per gene and cell as the “ground truth” (though we know this is not the case). To simulate data loss that happens in single-cell sequencing, we down-sample this matrix to create a new “observed” counts matrix. We try several different down-sampling proportions (0.1, 0.25, and 0.5). 
+2.	CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq), as well as a typical sequencing run. GTestimate was developed by these authors (and thus, should work well on their data).
+3.	B cell data from Zheng et al. (2017) via DuoClustering2018 Bioconductor package. We treat the observed counts per gene and cell as the “ground truth” (though we know this is not the case). To simulate data loss that happens in single-cell sequencing, we down-sample this matrix to create a new “observed” counts matrix. We try several different down-sampling proportions (0.1, 0.25, and 0.5).
+
+**Normalization methods:**
+
+1.	laplace: Laplace normalization with a pseudocount of 1.
+2.	gt_modified: Modified Good-Turing. An extension of the original Good-Turing algorithm in which returns the empirical frequency (rather than the Good-Turing estimate) if the count, t, is greater than the frequency of t+1. 
+3.	npmle: Non-parametric maximum likelihood estimator (NPMLE) by Han et al. (2025), who show that it outperforms Good-Turing. 
+4.	sanity: Algorithm by Breda et al. (2021), which borrows information across cells. Always estimates 0 for genes that are unobserved across all cells.
+5.	GTestimate: Good-Turing-based estimate from Fahrenberger et al. (2025). Estimates exactly 0 for observed 0s.
+6.	eb: “Empirical Bayes” estimate, calculated separately for each cell. This is essentially a well-chosen pseudocount that is allowed to differ between cells.
+7.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
+8.	eb_pb_alpha: Similar to #7, but instead of taking the average across alphas, we pseudobulk the data to get a single alpha.
+
+**Distance metrics:**
+
+1.	Total variation distance (penalizes all estimation errors equally)
+2.	Hellinger distance (greater penalty for errors in estimating small probabilities. For example, estimating 0.01 instead of 0 is penalized more heavily than estimating 0.99 instead of 0.98)
+
+**Cases:**
+
+1.	Unobserved genes: we want to see if the best estimate for unobserved genes is always zero (sanity, GTestimate), or if non-zero estimates can perform better (laplace, gt_modified, npmle, eb)
+2.	Observed genes: we want to see which methods perform the best on genes which are observed in at least one cell
+
+\newpage
+
+**Case 1: Unobserved Genes**
+
+Conclusion: Zero is always the best estimate for genes that are unobserved across all cells. This is true regardless of dataset or distance metric. This observation justifies the common practice of filtering out unobserved genes (rather than trying to estimate their expression). 
+
+*jSSc data*
+
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/TV_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/hellinger_unobserved_box.png"))
+```
+
+*CTA-seq data*
+
+```{r, out.width="49%", fig.show="hold", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "cta_seq",
+                                  c("TV_unobserved_box.png",
+                                    "hellinger_unobserved_box.png")))
+```
+
+*Zheng data*
+
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "zheng/TV_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "zheng/hellinger_unobserved_box.png"))
+```
+
+\newpage
+
+**Case 2: Observed Genes**
+
+*jSSc data*
+
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/TV_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/hellinger_observed_box.png"))
+```
+
+*CTA-seq data*
+
+```{r, out.width="49%", fig.show="hold", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "cta_seq",
+                                  c("TV_observed_box.png",
+                                    "hellinger_observed_box.png")))
+```
+
+*Zheng data*
+
+```{r, out.width="100%", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "zheng/TV_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "zheng/hellinger_observed_box.png"))
+```

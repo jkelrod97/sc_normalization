@@ -169,7 +169,8 @@ tv_plot_observed <- ggplot(df_observed_genes, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, observed genes only)")
+  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, observed genes only)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
 
 # Take a look
 tv_plot_observed
@@ -194,7 +195,8 @@ tv_plot_unobserved <- ggplot(df_unobserved_genes, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, unobserved genes only)")
+  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, unobserved genes only)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
 
 # Take a look
 tv_plot_unobserved
@@ -220,7 +222,8 @@ hellinger_plot_observed <- ggplot(df_observed_genes, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, observed genes only)")
+  ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, observed genes only)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
 
 # Take a look
 hellinger_plot_observed
@@ -245,7 +248,8 @@ hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, unobserved genes only)")
+  ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, unobserved genes only)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
 
 # Take a look
 hellinger_plot_unobserved
