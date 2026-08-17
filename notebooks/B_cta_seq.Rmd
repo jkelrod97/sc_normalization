@@ -170,13 +170,13 @@ tv_plot_observed <- ggplot(df_observed_genes, aes(
   theme(legend.position = "none",
         title = element_text(size = 20)) +
   ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, observed genes only)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 tv_plot_observed
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/TV_observed_box.png"), tv_plot_observed, height = 4.5, width = 10)
+ggsave(paste0(project_path, "/plots/cta_seq/TV_observed_box.png"), tv_plot_observed, height = 7, width = 10)
 ```
 
 (2) TV distance, unobserved genes
@@ -196,13 +196,13 @@ tv_plot_unobserved <- ggplot(df_unobserved_genes, aes(
   theme(legend.position = "none",
         title = element_text(size = 20)) +
   ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, unobserved genes only)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 tv_plot_unobserved
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/TV_unobserved_box.png"), tv_plot_unobserved, height = 4.5, width = 10)
+ggsave(paste0(project_path, "/plots/cta_seq/TV_unobserved_box.png"), tv_plot_unobserved, height = 7, width = 10)
 ```
 
 
@@ -223,13 +223,13 @@ hellinger_plot_observed <- ggplot(df_observed_genes, aes(
   theme(legend.position = "none",
         title = element_text(size = 20)) +
   ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, observed genes only)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 hellinger_plot_observed
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/hellinger_observed_box.png"), hellinger_plot_observed, height = 4.5, width = 10)
+ggsave(paste0(project_path, "/plots/cta_seq/hellinger_observed_box.png"), hellinger_plot_observed, height = 7, width = 10)
 ```
 
 (4) Hellinger distance, unobserved genes
@@ -249,13 +249,13 @@ hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
   theme(legend.position = "none",
         title = element_text(size = 20)) +
   ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, unobserved genes only)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 hellinger_plot_unobserved
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = 4.5, width = 10)
+ggsave(paste0(project_path, "/plots/cta_seq/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = 7, width = 10)
 ```
 
 A question that remains: for observed zeros (within observed genes) is the best guess still zero? What percentage of observed zeros are also zero in the ground truth data? Note that this will be dataset-dependent. For the cta-seq data, it appears that about half of observed zeros are true zeros.
@@ -383,7 +383,7 @@ tv_nonzero_plot <- ggplot(tv_nonzero_df, aes(
 tv_nonzero_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/tv_NONZERO_COUNTS_box.png"), tv_nonzero_plot, height = 4.5, width = 10)
+ggsave(paste0(project_path, "/plots/cta_seq/tv_NONZERO_COUNTS_box.png"), tv_nonzero_plot, height = 7, width = 10)
 
 # Calculate Hellinger distance
 hellinger_nonzero_list <- lapply(observed_nonzero_estimates, function(estimator) {
@@ -412,7 +412,7 @@ hellinger_nonzero_plot <- ggplot(hellinger_nonzero_df, aes(
 hellinger_nonzero_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/hellinger_NONZERO_COUNTS_box.png"), hellinger_nonzero_plot, height = 4.5, width = 12)
+ggsave(paste0(project_path, "/plots/cta_seq/hellinger_NONZERO_COUNTS_box.png"), hellinger_nonzero_plot, height = 7, width = 12)
 ```
 
 How about observed zeros? (for genes that are observed in other cells). We know about 1/2 of them are actually zero. So what is the best guess for these counts? Once again, Sanity dominates.
@@ -475,7 +475,7 @@ tv_zero_plot <- ggplot(tv_zero_df, aes(
 tv_zero_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/tv_ZERO_COUNTS_box.png"), tv_zero_plot, height = 4.5, width = 10)
+ggsave(paste0(project_path, "/plots/cta_seq/tv_ZERO_COUNTS_box.png"), tv_zero_plot, height = 7, width = 10)
 
 # Calculate Hellinger distance
 hellinger_zero_list <- lapply(observed_zero_estimates, function(estimator) {
@@ -504,6 +504,6 @@ hellinger_zero_plot <- ggplot(hellinger_zero_df, aes(
 hellinger_zero_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/hellinger_ZERO_COUNTS_box.png"), hellinger_zero_plot, height = 4.5, width = 12)
+ggsave(paste0(project_path, "/plots/cta_seq/hellinger_ZERO_COUNTS_box.png"), hellinger_zero_plot, height = 7, width = 12)
 ```
 
