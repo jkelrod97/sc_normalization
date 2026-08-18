@@ -430,7 +430,10 @@ estimate_GT <- function(N_obs) {
 get_estimates <- function(mat,
                           sanity_bin = "/Users/juliaelrod/Sanity/bin/Sanity_macOS",
                           sanity_counts_path,
-                          sanity_out_dir) {
+                          sanity_out_dir,
+                          dims = 1:5, 
+                          resolution = 0.8,
+                          npcs = 50) {
   # Arguments:
   # - mat: matrix of observed counts
   # - sanity_bin: path to sanity bin
@@ -459,7 +462,12 @@ get_estimates <- function(mat,
   estimates$eb_global_alpha <- estimate_eb_global_alpha(mat)
   # 8: Empirical Bayes shrinkage with global alpha via pseudobulk (Gamma-Poisson)
   estimates$eb_pb_alpha <- estimate_eb_pb_alpha(mat)
-  
+  # 9-10: Empirical Bayes shrinkage with separate alpha for each cluster (Gamma-Poisson)
+  # (Only works if we have a reasonable number of cells, say, 100)
+  if (ncol(mat) > 100) {
+    estimates$eb_cluster_pb <- estimate_eb_cluster_pb(mat, dims = dims, resolution = resolution, npcs = npcs)
+    estimates$eb_cluster_avg <- estimate_eb_cluster_avg(mat, dims = dims, resolution = resolution, npcs = npcs)
+  }
   # Return estimates
   return (estimates)
 }
@@ -596,13 +604,13 @@ estimate_eb_pb_alpha <- function(mat) {
   return (eb_estimates_norm)
 }
 
-estimate_eb_cluster <- function(mat, dims = 1:5, resolution = 0.8) {
+estimate_eb_cluster_pb <- function(mat, dims = 1:5, resolution = 0.8, npcs = 50) {
   # 1. Standard Seurat pipeline
   seurat_obj <- CreateSeuratObject(mat) %>%
     NormalizeData() %>%
     FindVariableFeatures() %>%
     ScaleData() %>%
-    RunPCA() %>%
+    RunPCA(npcs = npcs) %>%
     FindNeighbors(dims = dims) %>%
     FindClusters(resolution = resolution) %>%
     RunUMAP(dims = dims)
@@ -642,6 +650,49 @@ estimate_eb_cluster <- function(mat, dims = 1:5, resolution = 0.8) {
   eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
   # Set column names
   colnames(eb_estimates_norm) <- colnames(mat)
+  # Return
+  return (eb_estimates_norm)
+}
+
+estimate_eb_cluster_avg <- function(mat, dims = 1:5, resolution = 0.8, npcs = 50) {
+  # 1. Standard Seurat pipeline
+  seurat_obj <- CreateSeuratObject(mat) %>%
+    NormalizeData() %>%
+    FindVariableFeatures() %>%
+    ScaleData() %>%
+    RunPCA(npcs = npcs) %>%
+    FindNeighbors(dims = dims) %>%
+    FindClusters(resolution = resolution) %>%
+    RunUMAP(dims = dims)
+  
+  # 2. Get separate matrix for each cluster
+  clusters <- seurat_obj$seurat_clusters
+  counts   <- LayerData(seurat_obj, layer = "counts") 
+  mat_list <- lapply(split(colnames(counts), clusters), function(cells) counts[, cells, drop = FALSE])
+  
+  # 3. Calcuate separate alpha for each cell, then get average for each separate matrix/cluster
+  # Get parameters of negative binomial counts
+  nb_param <- lapply(mat_list, function(mat){
+    pbapply(mat, 2, function(x)
+    fitdistr(x, "negative binomial")$estimate) %>%
+    t() %>%
+    as_tibble(rownames = "cell") %>%
+    transmute(cell, r = size, p = size/(size + mu))})
+  # Use above parameters to estimate prior gamma parameters
+  prior_gamma_param <- lapply(nb_param, function(params) {
+    transmute(params, cell, alpha0 = r, beta0 = (p/(1 - p)))
+  })
+  # Get mean alpha0 for each cluster
+  alpha0_by_cluster <- lapply(prior_gamma_param,
+                              function(params){
+                                mean(params$alpha0)
+                              })
+  # Alpha to add on to each cell
+  alpha_vec <- unlist(alpha0_by_cluster)[as.character(clusters[colnames(counts)])]
+  # Add alpha onto each count
+  posterior_alpha <- sweep(as.matrix(counts), 2, alpha_vec, "+")
+  # Normalize
+  eb_estimates_norm <- apply(posterior_alpha, 2, function(x) x / sum(x)) 
   # Return
   return (eb_estimates_norm)
 }
