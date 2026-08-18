@@ -708,5 +708,7 @@ estimator_colors <- c(
   zero = "darkgrey",
   mle = "indianred1",
   eb_global_alpha = "gold3",
-  eb_pb_alpha = "gold4"
+  eb_pb_alpha = "gold4",
+  eb_cluster_pb = "magenta",
+  eb_cluster_avg = "cyan"
 )

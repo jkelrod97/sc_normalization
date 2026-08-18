@@ -28,6 +28,8 @@ This is a quick write-up on the status of our single-cell normalization benchmar
 6.	eb: “Empirical Bayes” estimate, calculated separately for each cell. This is essentially a well-chosen pseudocount that is allowed to differ between cells.
 7.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
 8.	eb_pb_alpha: Similar to #7, but instead of taking the average across alphas, we pseudobulk the data to get a single alpha.
+9.  eb_cluster_pb: First cluster cells (standard Seurat pipeline), then pseudobulk by cluster and get alpha0.
+10. eb_cluster_avg: First cluster cells (standard Seurat pipeline), get individual alpha0 estimates, and average by cluster.
 
 **Distance metrics:**
 
