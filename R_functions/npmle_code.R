@@ -596,6 +596,56 @@ estimate_eb_pb_alpha <- function(mat) {
   return (eb_estimates_norm)
 }
 
+estimate_eb_cluster <- function(mat, dims = 1:5, resolution = 0.8) {
+  # 1. Standard Seurat pipeline
+  seurat_obj <- CreateSeuratObject(mat) %>%
+    NormalizeData() %>%
+    FindVariableFeatures() %>%
+    ScaleData() %>%
+    RunPCA() %>%
+    FindNeighbors(dims = dims) %>%
+    FindClusters(resolution = resolution) %>%
+    RunUMAP(dims = dims)
+  
+  # 2. Pseudobulk by cluster
+  # Add g to make acceptable variable name
+  seurat_obj$seurat_clusters <- paste0("g", seurat_obj$seurat_clusters)
+  # Make sure order matches up
+  grp <- factor(seurat_obj$seurat_clusters[colnames(mat)])
+  # Get cell membership matrix 
+  ind <- Matrix::sparse.model.matrix(~ 0 + grp)
+  # Name columns
+  colnames(ind) <- levels(grp)
+  # Get sum for each group
+  pb <- mat %*% ind
+  
+  # 3. ESTIMATE PRIOR
+  # Get parameters of negative binomial counts
+  nb_param <- pbapply(pb, 2, function(x)
+    fitdistr(x, "negative binomial")$estimate) %>%
+    t() %>%
+    as_tibble(rownames = "cell") %>%
+    transmute(cell, r = size, p = size/(size + mu))
+  # Use above parameters to estimate prior gamma parameters
+  prior_gamma_param <- nb_param %>%
+    transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
+  
+  # 2. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
+  eb_estimates <- sapply(colnames(mat),
+                         function(cell_id){
+                           # Posterior alpha parameter (y + alpha0)
+                           GRP <- grp[cell_id]
+                           ALPHA <- mat[, cell_id] + prior_gamma_param[prior_gamma_param$cell == GRP, ]$alpha0
+                           ALPHA
+                         }) 
+  # Normalize
+  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
+  # Set column names
+  colnames(eb_estimates_norm) <- colnames(mat)
+  # Return
+  return (eb_estimates_norm)
+}
+
 # For plotting
 estimator_colors <- c(
   npmle       = "#1b9e77",
