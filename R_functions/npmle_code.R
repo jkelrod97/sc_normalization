@@ -102,13 +102,21 @@ estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
 }
 
 bayes_rule <- function(prior_atoms, prior_weights, obs) {
+  # Get unique observations
   unique_obs <- sort(unique(obs))
+  # Indices of raw observations that map to unique observations
   inverse_indices <- match(obs, unique_obs)
+  # Initialize Bayes estimate
   bayes_estimate <- rep(0, length(unique_obs))
+  # Keep positive atoms only
   prior_atoms_pos <- prior_atoms[prior_atoms > 0]
+  # Keep weights for positive atoms only
   prior_weights_pos <- prior_weights[prior_atoms > 0]
+  # Loop over unique observations
   for (i in 1:length(unique_obs)) {
+    # Unique observation at index i
     y <- unique_obs[i]
+    # For zeros
     if (y == 0) {
       bayes_estimate[i] <- sum(prior_weights * exp(-prior_atoms) * prior_atoms) / sum(prior_weights * exp(-prior_atoms))
     } else {
@@ -693,6 +701,33 @@ estimate_eb_cluster_avg <- function(mat, dims = 1:5, resolution = 0.8, npcs = 50
   posterior_alpha <- sweep(as.matrix(counts), 2, alpha_vec, "+")
   # Normalize
   eb_estimates_norm <- apply(posterior_alpha, 2, function(x) x / sum(x)) 
+  # Return
+  return (eb_estimates_norm)
+}
+
+eb_lognormal <- function() {
+  # 1. ESTIMATE PRIOR
+  # Get parameters of negative binomial counts
+  nb_param <- pbapply(mat, 2, function(x)
+    fitdistr(x, "negative binomial")$estimate) %>%
+    t() %>%
+    as_tibble(rownames = "cell") %>%
+    transmute(cell, r = size, p = size/(size + mu))
+  # Use above parameters to estimate prior gamma parameters
+  prior_gamma_param <- nb_param %>%
+    transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
+  
+  # 2. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
+  eb_estimates <- sapply(1:ncol(mat),
+                         function(cell_id){
+                           # Posterior alpha parameter (y + alpha0)
+                           ALPHA <- mat[, cell_id] + prior_gamma_param[cell_id, ]$alpha0
+                           ALPHA
+                         }) 
+  # Normalize
+  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
+  # Set column names
+  colnames(eb_estimates_norm) <- colnames(mat)
   # Return
   return (eb_estimates_norm)
 }
