@@ -27,6 +27,7 @@ library(GTestimate)
 library(tidyverse)
 library(MASS)
 library(tidytext)
+library(bayNorm)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -745,7 +746,7 @@ eb_lognormal <- function() {
 }
 
 estimate_bayNorm <- function(mat) {
-  bay_out <- bayNorm(mat)
+  bay_out <- bayNorm(mat, mean_version = TRUE)
   out_counts <- bay_out$Bay_out
   out_norm <- sweep(out_counts, 2, colSums(out_counts), "/")
   out_norm
@@ -764,5 +765,6 @@ estimator_colors <- c(
   eb_global_alpha = "gold3",
   eb_pb_alpha = "gold4",
   eb_cluster_pb = "magenta",
-  eb_cluster_avg = "cyan"
+  eb_cluster_avg = "cyan",
+  bayNorm = "lavender"
 )
