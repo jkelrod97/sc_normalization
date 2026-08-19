@@ -88,11 +88,15 @@ observed_estimates <-
   lapply(estimates, function(mat){
     mat[observed_genes, ]})
 
-# Unobserved genes
-unobserved_estimates <-
-  lapply(estimates, function(mat){
-    mat[unobserved_genes, ]
-  })
+# Unobserved genes (A single zero estimate + all estimators that give non-zero estimates for unobserved genes)
+unobserved_estimates <- estimates %>%
+  map(function(mat) {
+    sub <- mat[unobserved_genes, , drop = FALSE]
+    if (any(sub != 0)) sub else NULL
+  }) %>%
+  compact() %>%
+  append(estimates[[1]][unobserved_genes, , drop = FALSE] %>%
+           {list(zero = array(0, dim(.), dimnames(.)))})
 ```
 
 Now, we calculate total variation distance and Hellinger distance for each estimator / cell combination.
@@ -147,7 +151,7 @@ df_unobserved_genes <- full_join(
   flatten_dist(HELLINGER_dist_list_unobserved, "hellinger_dist"),
   by = c("cell_id", "estimator")
 ) |>
-  filter(estimator != "GTestimate" & estimator != "mle" & estimator != "bayNorm") |>
+  filter(estimator != "GTestimate" & estimator != "mle" & estimator != "bayNorm_mean" & estimator != "bayNorm_mode") |>
   mutate(estimator = if_else(estimator == "sanity", "zero", estimator))
 ```
 

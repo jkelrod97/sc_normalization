@@ -437,6 +437,7 @@ estimate_GT <- function(N_obs) {
 
 # Function that gets all estimates for a matrix
 get_estimates <- function(mat,
+                          preload = NULL,
                           sanity_bin = "/Users/juliaelrod/Sanity/bin/Sanity_macOS",
                           sanity_counts_path,
                           sanity_out_dir,
@@ -449,36 +450,65 @@ get_estimates <- function(mat,
   # - sanity_counts_path: path to save counts (including .txt extension) for sanity
   # - sanity_out_dir: path to sanity output folder
   
-  # Create list to store estimates
-  estimates <-  list()
-  
-  # Calculate estimates and store in list
-  # 0: mle
-  estimates$mle <- sweep(mat, 2, colSums(mat), "/")
-  # 1: laplace
-  estimates$laplace <- pbapply(mat, 2, estimate_addc, 1)
-  # 2: modified GT
-  estimates$gt_modified <- pbapply(mat, 2, estimate_GT_modified_fast)
-  # 3: NPMLE
-  estimates$npmle <- pbapply(mat, 2, estimate_NPMLE, verbose = FALSE)
-  # 4: sanity
-  estimates$sanity <- estimate_sanity(mat, sanity_bin, sanity_counts_path, sanity_out_dir)
-  # 5: GTestimate
-  estimates$GTestimate <- GTestimate(mat, log1p.transform = F, rescale = T, size.factor = 1)
-  # 6: Empirical Bayes shrinkage (Gamma-Poisson)
-  estimates$eb <- estimate_eb(mat, ACROSS = "cells")
-  # 7: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
-  estimates$eb_global_alpha <- estimate_eb_global_alpha(mat)
-  # 8: Empirical Bayes shrinkage with global alpha via pseudobulk (Gamma-Poisson)
-  estimates$eb_pb_alpha <- estimate_eb_pb_alpha(mat)
-  # 9-10: Empirical Bayes shrinkage with separate alpha for each cluster (Gamma-Poisson)
-  # (Only works if we have a reasonable number of cells, say, 100)
-  if (ncol(mat) > 100) {
-    estimates$eb_cluster_pb <- estimate_eb_cluster_pb(mat, dims = dims, resolution = resolution, npcs = npcs)
-    estimates$eb_cluster_avg <- estimate_eb_cluster_avg(mat, dims = dims, resolution = resolution, npcs = npcs)
+  # Check preload
+  if (!is.null(preload)) {
+    if (class(preload) != "list") {
+      stop("preload must be a list")
+    }
+    estimates <- preload
+  } else {
+    estimates <-  list()
   }
-  # 11: bayNorm
-  estimates$bayNorm <- estimate_bayNorm(mat)
+  
+  # Only adds new value if not already in list
+  add_est <- function(lst, name, value, when = TRUE) {
+    attr(lst, "expected") <- union(attr(lst, "expected"), name)
+    if (when && !name %in% names(lst)) lst[[name]] <- value
+    lst
+  }
+  
+  # Get ride of unexpected estimators (e.g., from a prior run)
+  prune_est <- function(lst) {
+    stale <- setdiff(names(lst), attr(lst, "expected"))
+    if (length(stale)) message("Dropping stale estimators: ", paste(stale, collapse = ", "))
+    lst[stale] <- NULL
+    attr(lst, "expected") <- NULL
+    lst
+  }
+  
+  # Calculate estimates and store in list (skipping any already present)
+  estimates <- estimates %>%
+    # 0: mle
+    add_est("mle",             sweep(mat, 2, colSums(mat), "/")) %>%
+    # 1: laplace
+    add_est("laplace",         pbapply(mat, 2, estimate_addc, 1)) %>%
+    # 2: modified GT
+    add_est("gt_modified",     pbapply(mat, 2, estimate_GT_modified_fast)) %>%
+    # 3: NPMLE
+    add_est("npmle",           pbapply(mat, 2, estimate_NPMLE, verbose = FALSE)) %>%
+    # 4: sanity
+    add_est("sanity",          estimate_sanity(mat, sanity_bin, sanity_counts_path, sanity_out_dir)) %>%
+    # 5: GTestimate
+    add_est("GTestimate",      GTestimate(mat, log1p.transform = F, rescale = T, size.factor = 1)) %>%
+    # 6: Empirical Bayes shrinkage (Gamma-Poisson)
+    add_est("eb",              estimate_eb(mat, ACROSS = "cells")) %>%
+    # 7: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
+    add_est("eb_global_alpha", estimate_eb_global_alpha(mat)) %>%
+    # 8: Empirical Bayes shrinkage with global alpha via pseudobulk (Gamma-Poisson)
+    add_est("eb_pb_alpha",     estimate_eb_pb_alpha(mat)) %>%
+    # 9-10: Empirical Bayes shrinkage with separate alpha for each cluster (Gamma-Poisson)
+    # (Only works if we have a reasonable number of cells, say, 100)
+    add_est("eb_cluster_pb",   estimate_eb_cluster_pb(mat, dims = dims, resolution = resolution, npcs = npcs),
+            when = ncol(mat) > 100) %>%
+    add_est("eb_cluster_avg",  estimate_eb_cluster_avg(mat, dims = dims, resolution = resolution, npcs = npcs),
+            when = ncol(mat) > 100) %>%
+    # 11: bayNorm (mean)
+    add_est("bayNorm_mean",    estimate_bayNorm(mat, version = "mean")) %>%
+    # 12: bayNorm (mode)
+    add_est("bayNorm_mode",    estimate_bayNorm(mat, version = "mode")) %>%
+    # Drop any estimators from earlier runs that no longer match these names
+    prune_est()
+  
   # Return estimates
   return (estimates)
 }
@@ -745,8 +775,14 @@ eb_lognormal <- function() {
   return (eb_estimates_norm)
 }
 
-estimate_bayNorm <- function(mat) {
-  bay_out <- bayNorm(mat, mean_version = TRUE)
+estimate_bayNorm <- function(mat, version, Conditions = NULL) {
+  if (version == "mean") {
+    bay_out <- bayNorm(mat, mean_version = TRUE, Conditions = Conditions)
+  } else if (version == "mode") {
+    bay_out <- bayNorm(mat, mode_version = TRUE, Conditions = Conditions)
+  } else {
+    stop("version must be mean or mode.")
+  }
   out_counts <- bay_out$Bay_out
   out_norm <- sweep(out_counts, 2, colSums(out_counts), "/")
   out_norm
@@ -766,5 +802,6 @@ estimator_colors <- c(
   eb_pb_alpha = "gold4",
   eb_cluster_pb = "magenta",
   eb_cluster_avg = "cyan",
-  bayNorm = "lavender"
+  bayNorm_mean = "lavender",
+  bayNorm_mode = "purple2"
 )

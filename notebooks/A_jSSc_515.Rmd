@@ -107,17 +107,18 @@ observed_genes_by_prop <- downsampled_mats %>% lapply(function(mat){rownames(mat
 Get estimates for each downsampled matrix
 
 ```{r}
-# estimates_by_prop <- mapply(get_estimates,
-#                             downsampled_mats,
-#                             sanity_counts_path = paste0(project_path, "/data/jSSc_515/sanity/", prop_umis_to_keep, ".txt"),
-#                             sanity_out_dir = paste0(project_path, "/data/jSSc_515/sanity/output/", prop_umis_to_keep),
-#                             SIMPLIFY = FALSE)
-# 
-# # Save as RDS
-# saveRDS(estimates_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/estimates_by_prop.RDS"))
-
 # Read in RDS with estimates
 estimates_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/estimates_by_prop.RDS"))
+
+estimates_by_prop <- mapply(get_estimates,
+                            downsampled_mats,
+                            preload = estimates_by_prop,
+                            sanity_counts_path = paste0(project_path, "/data/jSSc_515/sanity/", prop_umis_to_keep, ".txt"),
+                            sanity_out_dir = paste0(project_path, "/data/jSSc_515/sanity/output/", prop_umis_to_keep),
+                            SIMPLIFY = FALSE)
+
+# Save as RDS
+saveRDS(estimates_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/estimates_by_prop.RDS"))
 ```
 
 Now, split up the observed and unobserved genes.
@@ -144,10 +145,13 @@ unobserved_est_by_prop <- mapply(function(est_list, observed_genes){
     stop("Nonzero GTestimate for unobserved gene")
   }
   # List of non-zero estimates for unobserved genes, as well as zero estimate
-  # (Sanity and GTestimate are excluded because they estimate 0 for unobserved genes)
-  out_list <- est_list %>% lapply(function(mat){mat[unobserved_genes, ]}) %>%
-    `[`(setdiff(names(.), c("GTestimate", "mle", "bayNorm"))) %>%
-    setNames(sub("^sanity$", "zero", names(.)))
+  out_list <- est_list %>%
+  map(function(mat) {
+    sub <- mat[unobserved_genes, , drop = FALSE]
+    if (any(sub != 0)) sub else NULL
+  }) %>%
+  compact() %>%
+  (\(x) c(x, list(zero = array(0, dim(x[[1]]), dimnames(x[[1]])))))()
   },
   estimates_by_prop, observed_genes_by_prop, SIMPLIFY = FALSE)
 ```
