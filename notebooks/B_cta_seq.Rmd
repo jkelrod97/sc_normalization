@@ -147,7 +147,7 @@ df_unobserved_genes <- full_join(
   flatten_dist(HELLINGER_dist_list_unobserved, "hellinger_dist"),
   by = c("cell_id", "estimator")
 ) |>
-  filter(estimator != "GTestimate" & estimator != "mle") |>
+  filter(estimator != "GTestimate" & estimator != "mle" & estimator != "bayNorm") |>
   mutate(estimator = if_else(estimator == "sanity", "zero", estimator))
 ```
 

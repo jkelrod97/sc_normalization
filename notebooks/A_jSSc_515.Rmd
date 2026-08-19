@@ -146,7 +146,7 @@ unobserved_est_by_prop <- mapply(function(est_list, observed_genes){
   # List of non-zero estimates for unobserved genes, as well as zero estimate
   # (Sanity and GTestimate are excluded because they estimate 0 for unobserved genes)
   out_list <- est_list %>% lapply(function(mat){mat[unobserved_genes, ]}) %>%
-    `[`(setdiff(names(.), c("GTestimate", "mle"))) %>%
+    `[`(setdiff(names(.), c("GTestimate", "mle", "bayNorm"))) %>%
     setNames(sub("^sanity$", "zero", names(.)))
   },
   estimates_by_prop, observed_genes_by_prop, SIMPLIFY = FALSE)
