@@ -110,11 +110,32 @@ Get estimates for each downsampled matrix
 # Read in RDS with estimates
 estimates_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/estimates_by_prop.RDS"))
 
+# # Clustering for bayNorm
+# set.seed(15)
+# seurat_obj_by_prop <-
+# lapply(downsampled_mats, function(mat, dims = 1:6, resolution = 0.5, npcs = 50){
+#   CreateSeuratObject(mat) %>%
+#     NormalizeData() %>%
+#     FindVariableFeatures() %>%
+#     ScaleData() %>%
+#     RunPCA(npcs = npcs) %>%
+#     FindNeighbors(dims = dims) %>%
+#     FindClusters(resolution = resolution) %>%
+#     RunUMAP(dims = dims)
+# })
+# 
+# saveRDS(seurat_obj_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/seurat_obj_by_prop.RDS"))
+
+seurat_obj_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/seurat_obj_by_prop.RDS"))
+
+conditions_by_prop <- seurat_obj_by_prop %>% lapply(function(x){x$seurat_clusters})
+
 estimates_by_prop <- mapply(get_estimates,
                             downsampled_mats,
                             preload = estimates_by_prop,
                             sanity_counts_path = paste0(project_path, "/data/jSSc_515/sanity/", prop_umis_to_keep, ".txt"),
                             sanity_out_dir = paste0(project_path, "/data/jSSc_515/sanity/output/", prop_umis_to_keep),
+                            bayNorm_conditions = conditions_by_prop,
                             SIMPLIFY = FALSE)
 
 # Save as RDS

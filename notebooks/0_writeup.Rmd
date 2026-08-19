@@ -32,6 +32,7 @@ This is a quick write-up on the status of our single-cell normalization benchmar
 10. eb_cluster_avg: First cluster cells (standard Seurat pipeline), get individual alpha0 estimates, and average by cluster.
 11. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates.
 12. bayNorm_mode: Same as above but returns means of posterior estimates.
+13. bayNorm_mean_cond: Same as 11, but run separately for different clusters.
 
 **Distance metrics:**
 

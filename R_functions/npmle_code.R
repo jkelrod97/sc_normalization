@@ -443,7 +443,8 @@ get_estimates <- function(mat,
                           sanity_out_dir,
                           dims = 1:5, 
                           resolution = 0.8,
-                          npcs = 50) {
+                          npcs = 50,
+                          bayNorm_conditions = NULL) {
   # Arguments:
   # - mat: matrix of observed counts
   # - sanity_bin: path to sanity bin
@@ -506,6 +507,9 @@ get_estimates <- function(mat,
     add_est("bayNorm_mean",    estimate_bayNorm(mat, version = "mean")) %>%
     # 12: bayNorm (mode)
     add_est("bayNorm_mode",    estimate_bayNorm(mat, version = "mode")) %>%
+    # 13: bayNorm (mean with conditions)
+    add_est("bayNorm_mean_cond",    estimate_bayNorm(mat, version = "mean", Conditions = bayNorm_conditions),
+            when = !is.null(bayNorm_conditions)) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -783,7 +787,12 @@ estimate_bayNorm <- function(mat, version, Conditions = NULL) {
   } else {
     stop("version must be mean or mode.")
   }
+  if (is.null(Conditions)) {
   out_counts <- bay_out$Bay_out
+  } else {
+    out_counts <- bay_out$Bay_out_list %>%
+      reduce(cbind) %>%
+      `[`(, colnames(mat), drop = FALSE)  }
   out_norm <- sweep(out_counts, 2, colSums(out_counts), "/")
   out_norm
 }
@@ -803,5 +812,6 @@ estimator_colors <- c(
   eb_cluster_pb = "magenta",
   eb_cluster_avg = "cyan",
   bayNorm_mean = "lavender",
-  bayNorm_mode = "purple2"
+  bayNorm_mode = "purple2",
+  bayNorm_mean_cond = "blue"
 )
