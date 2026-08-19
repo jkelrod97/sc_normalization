@@ -465,7 +465,7 @@ get_estimates <- function(mat,
   # 5: GTestimate
   estimates$GTestimate <- GTestimate(mat, log1p.transform = F, rescale = T, size.factor = 1)
   # 6: Empirical Bayes shrinkage (Gamma-Poisson)
-  estimates$eb <- estimate_eb(mat)
+  estimates$eb <- estimate_eb(mat, ACROSS = "cells")
   # 7: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
   estimates$eb_global_alpha <- estimate_eb_global_alpha(mat)
   # 8: Empirical Bayes shrinkage with global alpha via pseudobulk (Gamma-Poisson)
@@ -476,6 +476,8 @@ get_estimates <- function(mat,
     estimates$eb_cluster_pb <- estimate_eb_cluster_pb(mat, dims = dims, resolution = resolution, npcs = npcs)
     estimates$eb_cluster_avg <- estimate_eb_cluster_avg(mat, dims = dims, resolution = resolution, npcs = npcs)
   }
+  # 11: bayNorm
+  estimates$bayNorm <- estimate_bayNorm(mat)
   # Return estimates
   return (estimates)
 }
@@ -524,7 +526,8 @@ estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
   return (full_mat)
 }
 
-estimate_eb <- function(mat) {
+estimate_eb <- function(mat, ACROSS = "cells") {
+  if (ACROSS == "cells") {
   # 1. ESTIMATE PRIOR
   # Get parameters of negative binomial counts
   nb_param <- pbapply(mat, 2, function(x)
@@ -543,6 +546,15 @@ estimate_eb <- function(mat) {
                            ALPHA <- mat[, cell_id] + prior_gamma_param[cell_id, ]$alpha0
                            ALPHA
                          }) 
+  } else if (ACROSS == "genes") {
+    # nb_param <- pbapply(mat, 1, function(x)
+    #   fitdistr(x, "negative binomial")$estimate %>%
+    #     )
+  } else {
+    stop("ACROSS must be ''cells'' or ''genes''")
+  }
+  
+  
   # Normalize
   eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
   # Set column names
@@ -582,7 +594,7 @@ estimate_eb_global_alpha <- function(mat) {
 }
 
 estimate_eb_pb_alpha <- function(mat) {
-  # 1. Pseudobulk the matrix
+  # 1. Pseudobulk the matrix (average)
   pb_vec <- rowSums(mat)
   # 2. ESTIMATE PRIOR
   # Get parameters of negative binomial counts
@@ -730,6 +742,13 @@ eb_lognormal <- function() {
   colnames(eb_estimates_norm) <- colnames(mat)
   # Return
   return (eb_estimates_norm)
+}
+
+estimate_bayNorm <- function(mat) {
+  bay_out <- bayNorm(mat)
+  out_counts <- bay_out$Bay_out
+  out_norm <- sweep(out_counts, 2, colSums(out_counts), "/")
+  out_norm
 }
 
 # For plotting
