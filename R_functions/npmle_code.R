@@ -547,7 +547,7 @@ estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
   
   toc() 
   # Read results back
-  ltq <- read.table(file.path(out_dir, "/log_transcription_quotients.txt"),
+  ltq <- read.table(file.path(out_dir, "log_transcription_quotients.txt"),
                     header = TRUE, row.names = 1, sep = "\t", check.names = FALSE)
   # Sanity's normalization does not quite sum to 1. We renormalize the estimates
   # to make sure we have a proper distribution. We do not want log scale, so we take the exponent before doing this.

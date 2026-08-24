@@ -10,7 +10,11 @@ knitr::opts_chunk$set(echo = FALSE)
 fig_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/plots"
 ```
 
-This is a quick write-up on the status of our single-cell normalization benchmarking project as of August 17, 2026.
+This is a quick write-up on the status of our single-cell normalization benchmarking project as of:
+
+```{r, echo = FALSE}
+cat(format(Sys.Date(), format="%B %d, %Y"))
+```
 
 **Datasets:**
 
