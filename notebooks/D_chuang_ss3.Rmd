@@ -7,6 +7,7 @@ output: html_notebook
 # Load packages
 library(dplyr)
 library(Seurat)
+library(scater)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -40,6 +41,47 @@ Let's look at only Tcm/Naive CD4+ T cells.
 ss3_D1_Ctrl_Tcm_Naive <- subset(ss3_D1_Ctrl, cell_type == "Tcm/Naive")
 ```
 
+Let's do some basic QC before we move on.
+
+```{r}
+ss3_D1_Ctrl_Tcm_Naive[["percent.mt"]] <- PercentageFeatureSet(ss3_D1_Ctrl_Tcm_Naive, pattern = "^MT-", assay = "RNA")
+
+# Now, look check violin plots for:
+#    - nFeature_RNA: number of unique genes expressed per cell
+#    - nCount_RNA: total number of RNA transcripts detected per cell
+#    - percent.mt: percentage of reads that map to the mitochondrial genome, and
+#    - percent.ribo: percentage of reads that map to the ribosomal genome.
+VlnPlot(ss3_D1_Ctrl_Tcm_Naive, features = c("nFeature_RNA"), pt.size = 0, group.by = "donor")
+VlnPlot(ss3_D1_Ctrl_Tcm_Naive, features = c("nCount_RNA"), pt.size = 0, group.by = "donor")
+VlnPlot(ss3_D1_Ctrl_Tcm_Naive, features = c("percent.mt"), pt.size = 0, group.by = "donor")
+
+# Identify cells as "outliers" if median absolute deviation for these metrics >= 3
+# Adaptive thresholds are calculated separately for each library
+qc.nCount_RNA <- isOutlier(ss3_D1_Ctrl_Tcm_Naive$nCount_RNA, log = TRUE, type = "both")
+qc.nFeature_RNA  <- isOutlier(ss3_D1_Ctrl_Tcm_Naive$nFeature_RNA, log = TRUE, type="both")
+qc.percent.mt <- isOutlier(ss3_D1_Ctrl_Tcm_Naive$percent.mt, log = FALSE, type = "higher")
+
+# Indicator for whether a cell is an outlier by at least one of this metrics
+ss3_D1_Ctrl_Tcm_Naive$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
+
+# How many cells do we have before filtering?
+print(paste0("cells before filtering: ", ncol(ss3_D1_Ctrl_Tcm_Naive))) # 1259
+
+# Remove outliers
+ss3_D1_Ctrl_Tcm_Naive <- subset(ss3_D1_Ctrl_Tcm_Naive,
+                     outlier_status == F)
+# Remove outlier_status variable
+ss3_D1_Ctrl_Tcm_Naive$outlier_status <- NULL
+
+# How many cells do we have after filtering?
+print(paste0("cells after filtering: ", ncol(ss3_D1_Ctrl_Tcm_Naive))) # 1175
+
+# Check plots again
+VlnPlot(ss3_D1_Ctrl_Tcm_Naive, features = c("nFeature_RNA"), pt.size = 0, group.by = "donor")
+VlnPlot(ss3_D1_Ctrl_Tcm_Naive, features = c("nCount_RNA"), pt.size = 0, group.by = "donor")
+VlnPlot(ss3_D1_Ctrl_Tcm_Naive, features = c("percent.mt"), pt.size = 0, group.by = "donor")
+```
+
 We will sample 200 random cells.
 
 ```{r}
@@ -62,11 +104,51 @@ Now, we calculate the 'ground truth' proportion for each cell.
 ground_proportions <- sweep(ss3_D1_Ctrl_Tcm_Naive_200, 2, colSums(ss3_D1_Ctrl_Tcm_Naive_200), "/")
 ```
 
+Let's take a look at the 10x data (with some QC first) to get an idea of realistic sparsity
+
+```{r}
+tenx <- readRDS(paste0(project_path, "/data/chuang_ss3/orig_data/GSE270917_Seurat_Object_10X.rds"))
+tenx_D1_Ctrl <- subset(tenx, group == "D1-Ctrl")
+tenx_D1_Ctrl_Tcm_Naive <- subset(tenx_D1_Ctrl, cell_type == "Tcm/Naive")
+
+tenx[["percent.mt"]] <- PercentageFeatureSet(tenx_D1_Ctrl_Tcm_Naive, pattern = "^MT-", assay = "RNA")
+
+# Identify cells as "outliers" if median absolute deviation for these metrics >= 3
+# Adaptive thresholds are calculated separately for each library
+qc.nCount_RNA <- isOutlier(tenx_D1_Ctrl_Tcm_Naive$nCount_RNA, log = TRUE, type = "both")
+qc.nFeature_RNA  <- isOutlier(tenx_D1_Ctrl_Tcm_Naive$nFeature_RNA, log = TRUE, type="both")
+qc.percent.mt <- isOutlier(tenx_D1_Ctrl_Tcm_Naive$percent.mt, log = FALSE, type = "higher")
+
+# Indicator for whether a cell is an outlier by at least one of this metrics
+tenx_D1_Ctrl_Tcm_Naive$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
+
+# How many cells do we have before filtering?
+print(paste0("cells before filtering: ", ncol(tenx_D1_Ctrl_Tcm_Naive))) # 4590
+
+# Remove outliers
+tenx_D1_Ctrl_Tcm_Naive <- subset(tenx_D1_Ctrl_Tcm_Naive,
+                     outlier_status == F)
+# Remove outlier_status variable
+tenx_D1_Ctrl_Tcm_Naive$outlier_status <- NULL
+
+# How many cells do we have after filtering?
+print(paste0("cells after filtering: ", ncol(tenx_D1_Ctrl_Tcm_Naive))) # 4232
+
+# Check sparsity
+
+# 10x
+quantile(colMeans(tenx_D1_Ctrl_Tcm_Naive@assays$RNA@counts == 0))
+
+# ss3
+quantile(colMeans(ss3_D1_Ctrl_Tcm_Naive@assays$RNA@counts == 0))
+```
+
+
 We try different proportions of UMIs to keep when down-sampling. 
 
 ```{r}
-# Set desired proportions to try for downsampling
-prop_umis_to_keep <- c(0.005, 0.008, 0.01)
+# Set desired proportions to try for downsampling (sparsity is similar to 10x data)
+prop_umis_to_keep <- c(0.01, 0.02, 0.04)
 
 # # Set seed for reproducability
 # set.seed(36)
@@ -77,8 +159,8 @@ prop_umis_to_keep <- c(0.005, 0.008, 0.01)
 #                                                                            bycol = TRUE)}) %>%
 #   setNames(prop_umis_to_keep)
 # 
-# # We can see how the depth differs for the different proportions
-# downsampled_mats %>% lapply(function(x){x %>% colSums() %>% quantile()})
+# # We can see how the sparisty differs for the different proportions
+# downsampled_mats %>% lapply(function(x){(x == 0) %>% colMeans() %>% quantile()})
 # 
 # # Save down-sampled matrices as RDS
 # saveRDS(downsampled_mats, paste0(project_path, "/data/chuang_ss3/downsampled_mats/downsampled_mats.RDS"))
@@ -97,7 +179,7 @@ Get estimates for each downsampled matrix
 
 ```{r}
 # Read in RDS with estimates
-# estimates_by_prop <- readRDS(paste0(project_path, "/data/chuang_ss3/RDS_files/estimates_by_prop.RDS"))
+estimates_by_prop <- readRDS(paste0(project_path, "/data/chuang_ss3/RDS_files/estimates_by_prop.RDS"))
 
 # # Clustering for bayNorm
 # set.seed(15)
@@ -121,7 +203,7 @@ conditions_by_prop <- seurat_obj_by_prop %>% lapply(function(x){x$seurat_cluster
 
 estimates_by_prop <- mapply(get_estimates,
                             downsampled_mats,
-                            # preload = estimates_by_prop,
+                            preload = estimates_by_prop,
                             sanity_counts_path = paste0(project_path, "/data/chuang_ss3/sanity/", prop_umis_to_keep, ".txt"),
                             sanity_out_dir = paste0(project_path, "/data/chuang_ss3/sanity/output/", prop_umis_to_keep),
                             bayNorm_conditions = conditions_by_prop,
@@ -263,4 +345,85 @@ tv_plot_observed
 
 # Save as png
 ggsave(paste0(project_path, "/plots/chuang_ss3/TV_observed_box.png"), tv_plot_observed, height = 7, width = 20)
+```
+
+(2) TV distance, unobserved genes
+
+```{r}
+# Plot it
+tv_plot_unobserved <- ggplot(df_unobserved_genes, aes(
+    x = reorder_within(estimator, tv_dist, prop, fun = median),
+    y = tv_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  facet_wrap(~ prop, nrow = 1, scales = "free_x") +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Total variation distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024) (TV distance, unobserved genes only)") + 
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+
+# Take a look
+tv_plot_unobserved
+
+# Save as png
+ggsave(paste0(project_path, "/plots/chuang_ss3/TV_unobserved_box.png"), tv_plot_unobserved, height = 7, width = 20)
+```
+
+(3) Hellinger distance, observed genes
+
+```{r}
+# Plot it
+hellinger_plot_observed <- ggplot(df_observed_genes, aes(
+    x = reorder_within(estimator, hellinger_dist, prop, fun = median),
+    y = hellinger_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  facet_wrap(~ prop, nrow = 1, scales = "free_x") +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Hellinger distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024) (Hellinger distance, observed genes only)") +  
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+
+# Take a look
+hellinger_plot_observed
+
+# Save as png
+ggsave(paste0(project_path, "/plots/chuang_ss3/hellinger_observed_box.png"), hellinger_plot_observed, height = 7, width = 20)
+```
+
+(4) Hellinger distance, unobserved genes
+
+```{r}
+# Plot it
+hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
+    x = reorder_within(estimator, hellinger_dist, prop, fun = median),
+    y = hellinger_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  facet_wrap(~ prop, nrow = 1, scales = "free_x") +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Hellinger distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024) (Hellinger distance, unobserved genes only)") + 
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+
+# Take a look
+hellinger_plot_unobserved
+
+# Save as png
+ggsave(paste0(project_path, "/plots/chuang_ss3/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = 7, width = 20)
 ```
