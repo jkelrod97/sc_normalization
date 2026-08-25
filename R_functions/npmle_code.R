@@ -510,6 +510,16 @@ get_estimates <- function(mat,
     # 13: bayNorm (mean with conditions)
     add_est("bayNorm_mean_cond",    estimate_bayNorm(mat, version = "mean", Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
+    # 14: NPMLE, then bayNorm
+    add_est("npmle_bayNorm",    estimate_npmle_bayNorm(mat)) %>%
+    # 15: bayNorm, then NPMLE:
+    add_est("bayNorm_npmle",    estimate_bayNorm_npmle(mat)) %>%
+    # 16: NPMLE, then bayNorm (mean with conditions)
+    add_est("npmle_bayNorm_cond",    estimate_npmle_bayNorm(mat, Conditions = bayNorm_conditions),
+            when = !is.null(bayNorm_conditions)) %>%
+    # 17: bayNorm (mean with conditions)
+    add_est("bayNorm_npmle_cond",    estimate_bayNorm_npmle(mat, Conditions = bayNorm_conditions),
+            when = !is.null(bayNorm_conditions)) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -779,7 +789,7 @@ eb_lognormal <- function() {
   return (eb_estimates_norm)
 }
 
-estimate_bayNorm <- function(mat, version, Conditions = NULL) {
+estimate_bayNorm <- function(mat, version, Conditions = NULL, norm = TRUE) {
   if (version == "mean") {
     bay_out <- bayNorm(mat, mean_version = TRUE, Conditions = Conditions)
   } else if (version == "mode") {
@@ -793,8 +803,25 @@ estimate_bayNorm <- function(mat, version, Conditions = NULL) {
     out_counts <- bay_out$Bay_out_list %>%
       reduce(cbind) %>%
       `[`(, colnames(mat), drop = FALSE)  }
-  out_norm <- sweep(out_counts, 2, colSums(out_counts), "/")
-  out_norm
+    out_norm <- sweep(out_counts, 2, colSums(out_counts), "/")
+    if (norm) {
+      out_norm} else {
+        round(out_norm*10000)
+      }
+}
+
+# NPMLE, then bayNorm
+estimate_npmle_bayNorm <- function(mat, Conditions = NULL) {
+  mat0 <- round(pbapply(mat, 2, estimate_NPMLE, verbose = FALSE) * 10000)
+  mat1 <- estimate_bayNorm(mat0, version = "mean", Conditions = Conditions)
+  mat1
+}
+
+# bayNorm, then NPMLE
+estimate_bayNorm_npmle <- function(mat, Conditions = NULL) {
+  mat0 <- estimate_bayNorm(mat, version = "mean", norm = FALSE, Conditions = Conditions)
+  mat1 <- pbapply(mat0, 2, estimate_NPMLE, verbose = FALSE)
+  mat1
 }
 
 # For plotting
@@ -813,5 +840,9 @@ estimator_colors <- c(
   eb_cluster_avg = "cyan",
   bayNorm_mean = "lavender",
   bayNorm_mode = "purple2",
-  bayNorm_mean_cond = "blue"
+  bayNorm_mean_cond = "blue",
+  npmle_bayNorm = "cyan4",
+  bayNorm_npmle = "green3",
+  npmle_bayNorm_cond = "navy",
+  bayNorm_npmle_cond = "beige"
 )

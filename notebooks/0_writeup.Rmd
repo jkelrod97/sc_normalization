@@ -38,6 +38,10 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 11. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates.
 12. bayNorm_mode: Same as above but returns means of posterior estimates.
 13. bayNorm_mean_cond: Same as 11, but run separately for different clusters.
+14. npmle_bayNorm: First estimate NPMLE (multiply by 10,000 and round), then pass to bayNorm
+15. bayNorm_npmle: First estimate bayNorm (keep as counts), then pass to NPMLE
+16. npmle_bayNorm_cond: Same as 14 but with clusters as conditions for bayNorm
+17. bayNorm_npmle_cond: Same as 15 but with clusters as conditions for bayNorm
 
 **Distance metrics:**
 

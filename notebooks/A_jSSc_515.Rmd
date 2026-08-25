@@ -59,7 +59,7 @@ Now, we load in the data. We consider cells from a single sample, (NRCOS 515, 6 
 # set.seed(1000)
 # # Get random sample of 200 cells
 # rna_515_6_200 <- rna_515_6[, sample(1:ncol(rna_515_6), 200)]
-# 
+# cc
 # # Save as RDS
 # saveRDS(rna_515_6_200, paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_200.RDS"))
 
