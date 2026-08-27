@@ -19,7 +19,7 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 **Datasets:**
 
 1.	NRCOS 515 6 month-post ASCT sample. We take a random sample of 200 PBMCs (from an available ~6,000 cells). We treat the observed counts per gene and cell as the “ground truth” (though we know this is not the case). To simulate data loss that happens in single-cell sequencing, we down-sample this matrix to create a new “observed” counts matrix. We try several different down-sampling proportions (0.1, 0.25, and 0.5). 
-2.	CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq), as well as a typical sequencing run. GTestimate was developed by these authors (and thus, should work well on their data).
+2.	CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq), as well as a typical sequencing run. GTestimate was developed by these authors (and thus, should work well on their data). We consider two settings 1) Treat CTA-seq proportions as ground truth and 10x proportions for the same cells as observed data, and 2) Treat CTA-seq proportions as ground truth. To get "observed data," down-sample from CTA-seq data to mimic cellwise sparsity from 10x data.
 3.	B cell data from Zheng et al. (2017) via DuoClustering2018 Bioconductor package. We treat the observed counts per gene and cell as the “ground truth” (though we know this is not the case). To simulate data loss that happens in single-cell sequencing, we down-sample this matrix to create a new “observed” counts matrix. We try several different down-sampling proportions (0.1, 0.25, and 0.5).
 4.  Smart-seq3 CD4+ Tcm/Naive naive T cells (Chuang et al. 2024). We only use cells from donor 1 in the control setting. The dataset includes Smart-seq3 data as well as regular 10x data. They are not for the same cells, so cannot use the same setup from the CTA-seq setting. However, the 10x data is useful to estimate a reasonable sparsity level for downsampling. We perform quality control on both the SS3 and 10x data, take a random sample of 200 cells from the SS3 data, and set downsampling proportions that mimic the sparsity of the 10x data (0.01, 0.02, and 0.04). 
 
@@ -68,10 +68,19 @@ knitr::include_graphics(file.path(fig_dir, "jSSc_515/hellinger_unobserved_box.pn
 
 *CTA-seq data*
 
+*Setting 1: observed data is 10x*
+
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "cta_seq",
-                                  c("TV_unobserved_box.png",
-                                    "hellinger_unobserved_box.png")))
+                                  c("TV_unobserved_box_1.png",
+                                    "hellinger_unobserved_box_1.png")))
+```
+*Setting 2: observed data is down-sampled CTA-seq data*
+
+```{r, out.width="49%", fig.show="hold", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "cta_seq",
+                                  c("TV_unobserved_box_2.png",
+                                    "hellinger_unobserved_box_2.png")))
 ```
 
 *Zheng data*
@@ -100,10 +109,20 @@ knitr::include_graphics(file.path(fig_dir, "jSSc_515/hellinger_observed_box.png"
 
 *CTA-seq data*
 
+*Setting 1: observed data is 10x*
+
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "cta_seq",
-                                  c("TV_observed_box.png",
-                                    "hellinger_observed_box.png")))
+                                  c("TV_observed_box_1.png",
+                                    "hellinger_observed_box_1.png")))
+```
+
+*Setting 2: observed data is down-sampled CTA-seq data*
+
+```{r, out.width="49%", fig.show="hold", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "cta_seq",
+                                  c("TV_observed_box_2.png",
+                                    "hellinger_observed_box_2.png")))
 ```
 
 *Zheng data*
