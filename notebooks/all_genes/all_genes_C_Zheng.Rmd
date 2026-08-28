@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization notebook C: Zheng et al. (2017)"
+title: "SC Normalization notebook C: Zheng et al. (2017) (all genes)"
 output: html_notebook
 ---
 
@@ -8,12 +8,11 @@ In this project, we compare several single-cell normalization methods.
 Each notebook tests the methods on a different data set. In this third notebook, 
 we consider scRNA-seq B cell data from Zheng et al. (2017) via the DuoClustering2018 package. 
 
-To evaluate these methods, we treat the ultra-deep sequenced cells as the "true counts." We
-then extract these same 18 cells from the typical sequencing counts as our "measured counts".  
-
 To evaluate these methods, we treat the original reads as the "true counts." We
 then down-sample the original counts for each cell, keeping a proportion p of the 
 original reads. We experiment with several different values of p between 0 and 1. 
+
+**In this notebook, we consider all measured genes, including those which are not observed in any cell.**
 
 We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory. 
@@ -78,24 +77,24 @@ downsampled_mats <- readRDS(paste0(project_path, "/data/zheng/downsampled_mats/d
 For each downsampled matrix, get a list of observed genes
 
 ```{r}
-observed_genes_by_prop <- downsampled_mats %>% lapply(function(mat){rownames(mat)[(rowSums(mat) != 0)]}) %>% setNames(prop_umis_to_keep)
+observed_genes_by_prop <- downsampled_mats %>% lapply(get_observed_genes) %>% setNames(prop_umis_to_keep)
 ```
 
 Get estimates for each downsampled matrix
 
 ```{r}
 # Read in RDS with estimates
-estimates_by_prop <- readRDS(paste0(project_path, "/data/zheng/RDS_files/estimates_by_prop.RDS"))
+estimates_by_prop <- readRDS(paste0(project_path, "/data/zheng/RDS_files/all_genes/estimates_by_prop.RDS"))
 
 estimates_by_prop <- mapply(get_estimates,
                             downsampled_mats,
                             preload = estimates_by_prop,
-                            sanity_counts_path = paste0(project_path, "/data/zheng/sanity/", prop_umis_to_keep, ".txt"),
-                            sanity_out_dir = paste0(project_path, "/data/zheng/sanity/output/", prop_umis_to_keep),
+                            sanity_counts_path = paste0(project_path, "/data/zheng/sanity/all_genes/", prop_umis_to_keep, ".txt"),
+                            sanity_out_dir = paste0(project_path, "/data/zheng/sanity/all_genes/output/", prop_umis_to_keep),
                             SIMPLIFY = FALSE)
 
 # Save as RDS
-saveRDS(estimates_by_prop, paste0(project_path, "/data/zheng/RDS_files/estimates_by_prop.RDS"))
+saveRDS(estimates_by_prop, paste0(project_path, "/data/zheng/RDS_files/all_genes/estimates_by_prop.RDS"))
 ```
 
 Now, split up the observed and unobserved genes.
@@ -229,7 +228,7 @@ tv_plot_observed <- ggplot(df_observed_genes, aes(
 tv_plot_observed
 
 # Save as png
-ggsave(paste0(project_path, "/plots/zheng/TV_observed_box.png"), tv_plot_observed, height = 7, width = 20) +
+ggsave(paste0(project_path, "/plots/zheng/all_genes/TV_observed_box.png"), tv_plot_observed, height = 7, width = 20) +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 ```
 
@@ -257,7 +256,7 @@ tv_plot_unobserved <- ggplot(df_unobserved_genes, aes(
 tv_plot_unobserved
 
 # Save as png
-ggsave(paste0(project_path, "/plots/zheng/TV_unobserved_box.png"), tv_plot_unobserved, height = 7, width = 20) +
+ggsave(paste0(project_path, "/plots/zheng/all_genes/TV_unobserved_box.png"), tv_plot_unobserved, height = 7, width = 20) +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 ```
 (3) Hellinger distance, observed genes
@@ -284,7 +283,7 @@ hellinger_plot_observed <- ggplot(df_observed_genes, aes(
 hellinger_plot_observed
 
 # Save as png
-ggsave(paste0(project_path, "/plots/zheng/hellinger_observed_box.png"), hellinger_plot_observed, height = 7, width = 20) +
+ggsave(paste0(project_path, "/plots/zheng/all_genes/hellinger_observed_box.png"), hellinger_plot_observed, height = 7, width = 20) +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 ```
 (4) Hellinger distance, unobserved genes
@@ -311,6 +310,6 @@ hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
 hellinger_plot_unobserved
 
 # Save as png
-ggsave(paste0(project_path, "/plots/zheng/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = 7, width = 20) +
+ggsave(paste0(project_path, "/plots/zheng/all_genes/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = 7, width = 20) +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 ```

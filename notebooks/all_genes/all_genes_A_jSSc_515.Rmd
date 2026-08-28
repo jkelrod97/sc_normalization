@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization notebook A: jSSc 515"
+title: "SC Normalization notebook A: jSSc 515 (all genes)"
 output: html_notebook
 ---
 
@@ -11,6 +11,8 @@ we consider a sample of jSSc PBMCs six months after ASCT (from Torok lab, NRCOS 
 To evaluate these methods, we treat the original reads as the "true counts." We
 then down-sample the original counts for each cell, keeping a proportion p of the 
 original reads. We experiment with several different values of p between 0 and 1. 
+
+**In this notebook, we consider all measured genes, including those which are not observed in any cell.**
 
 We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory. 
@@ -114,7 +116,7 @@ Get estimates for each downsampled matrix
 
 ```{r}
 # Read in RDS with estimates
-estimates_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/estimates_by_prop.RDS"))
+estimates_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/all_genes/estimates_by_prop.RDS"))
 
 # # Clustering for bayNorm
 # set.seed(15)
@@ -130,10 +132,10 @@ estimates_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/esti
 #     RunUMAP(dims = dims)
 # })
 # 
-# saveRDS(seurat_obj_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/seurat_obj_by_prop.RDS"))
+# saveRDS(seurat_obj_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/all_genes/seurat_obj_by_prop.RDS"))
 
 # Load in RDS generated above containing cluster information
-seurat_obj_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/seurat_obj_by_prop.RDS"))
+seurat_obj_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/all_genes/seurat_obj_by_prop.RDS"))
 
 # Get conditions (clusters) for each downsampling proportion
 conditions_by_prop <- seurat_obj_by_prop %>% lapply(function(x){x$seurat_clusters})
@@ -143,13 +145,13 @@ conditions_by_prop <- seurat_obj_by_prop %>% lapply(function(x){x$seurat_cluster
 estimates_by_prop <- mapply(get_estimates,
                             downsampled_mats,
                             preload = estimates_by_prop,
-                            sanity_counts_path = paste0(project_path, "/data/jSSc_515/sanity/", prop_umis_to_keep, ".txt"),
-                            sanity_out_dir = paste0(project_path, "/data/jSSc_515/sanity/output/", prop_umis_to_keep),
+                            sanity_counts_path = paste0(project_path, "/data/jSSc_515/sanity/all_genes/", prop_umis_to_keep, ".txt"),
+                            sanity_out_dir = paste0(project_path, "/data/jSSc_515/sanity/all_genes/output/", prop_umis_to_keep),
                             bayNorm_conditions = conditions_by_prop,
                             SIMPLIFY = FALSE)
 
 # Save as RDS
-saveRDS(estimates_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/estimates_by_prop.RDS"))
+saveRDS(estimates_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/all_genes/estimates_by_prop.RDS"))
 ```
 
 Now, split up the observed and unobserved genes.
@@ -283,7 +285,7 @@ tv_plot_observed <- ggplot(df_observed_genes, aes(
 tv_plot_observed
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/TV_observed_box.png"), tv_plot_observed, height = fig_height, width = fig_width)
+ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/TV_observed_box.png"), tv_plot_observed, height = fig_height, width = fig_width)
 ```
 (2) TV distance, unobserved genes
 
@@ -309,7 +311,7 @@ tv_plot_unobserved <- ggplot(df_unobserved_genes, aes(
 tv_plot_unobserved
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/TV_unobserved_box.png"), tv_plot_unobserved, height = (0.65 * fig_height), width = (0.65 * fig_width))
+ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/TV_unobserved_box.png"), tv_plot_unobserved, height = (0.65 * fig_height), width = (0.65 * fig_width))
 ```
 (3) Hellinger distance, observed genes
 
@@ -335,7 +337,7 @@ hellinger_plot_observed <- ggplot(df_observed_genes, aes(
 hellinger_plot_observed
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/hellinger_observed_box.png"), hellinger_plot_observed, height = fig_height, width = fig_width)
+ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/hellinger_observed_box.png"), hellinger_plot_observed, height = fig_height, width = fig_width)
 ```
 (4) Hellinger distance, unobserved genes
 
@@ -361,5 +363,5 @@ hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
 hellinger_plot_unobserved
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = (0.65 * fig_height), width = (0.65 * fig_width))
+ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = (0.65 * fig_height), width = (0.65 * fig_width))
 ```

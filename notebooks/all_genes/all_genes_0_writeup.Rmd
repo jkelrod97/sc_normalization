@@ -67,8 +67,8 @@ Conclusion: Zero is always the best estimate for genes that are unobserved acros
 *jSSc data*
 
 ```{r, out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "jSSc_515/TV_unobserved_box.png"))
-knitr::include_graphics(file.path(fig_dir, "jSSc_515/hellinger_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/TV_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/hellinger_unobserved_box.png"))
 ```
 
 *CTA-seq data*
@@ -76,14 +76,14 @@ knitr::include_graphics(file.path(fig_dir, "jSSc_515/hellinger_unobserved_box.pn
 *Setting 1: observed data is 10x*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq",
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_unobserved_box_1.png",
                                     "hellinger_unobserved_box_1.png")))
 ```
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq",
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_unobserved_box_2.png",
                                     "hellinger_unobserved_box_2.png")))
 ```
@@ -91,21 +91,21 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq",
 *Setting 3: observed data is down-sampled 10x data (10x is ground truth)*
 
 ```{r, out.width="100%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq/TV_unobserved_box_3.png"))
-knitr::include_graphics(file.path(fig_dir, "cta_seq/hellinger_unobserved_box_3.png"))
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/TV_unobserved_box_3.png"))
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/hellinger_unobserved_box_3.png"))
 ```
 
 *Zheng data*
 
 ```{r, out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "zheng/TV_unobserved_box.png"))
-knitr::include_graphics(file.path(fig_dir, "zheng/hellinger_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/TV_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/hellinger_unobserved_box.png"))
 ```
 *Chuang data*
 
 ```{r, out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "chuang_ss3/TV_unobserved_box.png"))
-knitr::include_graphics(file.path(fig_dir, "chuang_ss3/hellinger_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/TV_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/hellinger_unobserved_box.png"))
 ```
 
 \newpage
@@ -115,8 +115,8 @@ knitr::include_graphics(file.path(fig_dir, "chuang_ss3/hellinger_unobserved_box.
 *jSSc data*
 
 ```{r, out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "jSSc_515/TV_observed_box.png"))
-knitr::include_graphics(file.path(fig_dir, "jSSc_515/hellinger_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/TV_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/hellinger_observed_box.png"))
 ```
 
 *CTA-seq data*
@@ -124,7 +124,7 @@ knitr::include_graphics(file.path(fig_dir, "jSSc_515/hellinger_observed_box.png"
 *Setting 1: observed data is 10x*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq",
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_observed_box_1.png",
                                     "hellinger_observed_box_1.png")))
 ```
@@ -132,7 +132,7 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq",
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq",
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_observed_box_2.png",
                                     "hellinger_observed_box_2.png")))
 ```
@@ -140,19 +140,19 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq",
 *Setting 3: observed data is down-sampled 10x data (10x is ground truth)*
 
 ```{r, out.width="100%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq/TV_observed_box_3.png"))
-knitr::include_graphics(file.path(fig_dir, "cta_seq/hellinger_observed_box_3.png"))
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/TV_observed_box_3.png"))
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/hellinger_observed_box_3.png"))
 ```
 
 *Zheng data*
 
 ```{r, out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "zheng/TV_observed_box.png"))
-knitr::include_graphics(file.path(fig_dir, "zheng/hellinger_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/TV_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/hellinger_observed_box.png"))
 ```
 *Chuang data*
 
 ```{r, out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "chuang_ss3/TV_observed_box.png"))
-knitr::include_graphics(file.path(fig_dir, "chuang_ss3/hellinger_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/TV_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/hellinger_observed_box.png"))
 ```
