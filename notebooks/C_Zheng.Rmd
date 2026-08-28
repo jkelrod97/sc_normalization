@@ -47,7 +47,7 @@ set.seed(25)
 b_cells_200 <- b_cells[, sample(seq_len(ncol(b_cells)), 200)]
 
 # Get ground proportions
-ground_proportions <- b_cells_200 %>% sweep(2, colSums(b_cells_200), "/")
+ground_proportions <- cell_props(b_cells_200)
 ```
 
 We try different proportions of UMIs to keep when down-sampling. 

@@ -824,6 +824,12 @@ estimate_bayNorm_npmle <- function(mat, Conditions = NULL) {
   mat1
 }
 
+# Get cell-wise proportions
+cell_props <- function(mat) {
+  sweep(mat, 2, colSums(mat), "/")
+}
+
+
 # For plotting
 estimator_colors <- c(
   npmle       = "#1b9e77",

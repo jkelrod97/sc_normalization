@@ -101,7 +101,7 @@ colnames(ss3_D1_Ctrl_Tcm_Naive_200) <- gsub(" ", "_", colnames(ss3_D1_Ctrl_Tcm_N
 Now, we calculate the 'ground truth' proportion for each cell. 
 
 ```{r}
-ground_proportions <- sweep(ss3_D1_Ctrl_Tcm_Naive_200, 2, colSums(ss3_D1_Ctrl_Tcm_Naive_200), "/")
+ground_proportions <- cell_props(ss3_D1_Ctrl_Tcm_Naive_200)
 ```
 
 Let's take a look at the 10x data (with some QC first) to get an idea of realistic sparsity
