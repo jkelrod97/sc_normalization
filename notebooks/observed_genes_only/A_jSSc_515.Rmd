@@ -164,14 +164,14 @@ Now, we calculate total variation distance and Hellinger distance for each downs
 # Calculate TV distance
 TV_dist_list <- mapply(function(est_list, gp) {
   lapply(est_list, function(est_mat) {
-    0.5 * colSums(abs(est_mat - gp))
+    TV_dist_mat(est_mat, gp)
   })
 }, estimates_by_prop, ground_proportions_by_prop, SIMPLIFY = FALSE)
 
 # Calculate Hellinger distance
 HELLINGER_dist_list <- mapply(function(est_list, gp) {
   lapply(est_list, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(gp))^2))
+    hellinger_mat(est_mat, gp)
   })
 }, estimates_by_prop, ground_proportions_by_prop, SIMPLIFY = FALSE)
 ```
