@@ -38,10 +38,6 @@ source(paste0(project_path, "/R_functions/npmle_code.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
-
-# Set figure height and width
-fig_height = 12
-fig_width = 30
 ```
 
 Now, we load in the data. We consider cells from a single sample, (NRCOS 515, 6 months post-ASCT), which has the largest number of cells. We can more or less treat all the cells as independent observations.
@@ -102,19 +98,29 @@ prop_umis_to_keep <- c(0.1, 0.25, 0.5)
 downsampled_mats <- readRDS(paste0(project_path, "/data/jSSc_515/downsampled_mats/downsampled_mats.RDS"))
 ```
 
-For each downsampled matrix, get a list of observed genes
+For each downsampled matrix, filter out unobserved genes. Get matching values from ground proportions and renormalize.
 
 ```{r}
+# List of observed genes by proportion
 observed_genes_by_prop <- downsampled_mats %>% 
   lapply(get_observed_genes) %>% 
   setNames(prop_umis_to_keep)
+
+# Filter out unobserved genes for each downsampled matrix
+downsampled_mats <- mapply(function(mat, genes){mat[genes, ]},
+                           downsampled_mats,
+                           observed_genes_by_prop)
+
+# Filter out same genes in ground proportions for each downsampling level and renormalize
+ground_proportions_by_prop <- observed_genes_by_prop %>%
+  lapply(function(genes){cell_props(ground_proportions[genes, ])})
 ```
 
 Get estimates for each downsampled matrix
 
 ```{r}
 # Read in RDS with estimates
-estimates_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/estimates_by_prop.RDS"))
+estimates_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/observed_genes_only/estimates_by_prop.RDS"))
 
 # # Clustering for bayNorm
 # set.seed(15)
@@ -130,10 +136,10 @@ estimates_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/esti
 #     RunUMAP(dims = dims)
 # })
 # 
-# saveRDS(seurat_obj_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/seurat_obj_by_prop.RDS"))
+# saveRDS(seurat_obj_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/observed_genes_only/seurat_obj_by_prop.RDS"))
 
 # Load in RDS generated above containing cluster information
-seurat_obj_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/seurat_obj_by_prop.RDS"))
+seurat_obj_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/observed_genes_only/seurat_obj_by_prop.RDS"))
 
 # Get conditions (clusters) for each downsampling proportion
 conditions_by_prop <- seurat_obj_by_prop %>% lapply(function(x){x$seurat_clusters})
@@ -143,82 +149,31 @@ conditions_by_prop <- seurat_obj_by_prop %>% lapply(function(x){x$seurat_cluster
 estimates_by_prop <- mapply(get_estimates,
                             downsampled_mats,
                             preload = estimates_by_prop,
-                            sanity_counts_path = paste0(project_path, "/data/jSSc_515/sanity/", prop_umis_to_keep, ".txt"),
-                            sanity_out_dir = paste0(project_path, "/data/jSSc_515/sanity/output/", prop_umis_to_keep),
+                            sanity_counts_path = paste0(project_path, "/data/jSSc_515/sanity/observed_genes_only/", prop_umis_to_keep, ".txt"),
+                            sanity_out_dir = paste0(project_path, "/data/jSSc_515/sanity/observed_genes_only/output/", prop_umis_to_keep),
                             bayNorm_conditions = conditions_by_prop,
                             SIMPLIFY = FALSE)
 
 # Save as RDS
-saveRDS(estimates_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/estimates_by_prop.RDS"))
-```
-
-Now, split up the observed and unobserved genes.
-
-```{r}
-# Observed genes
-observed_est_by_prop <- mapply(function(est_list, observed_genes){
-  lapply(est_list, function(mat){
-    mat[observed_genes, ]
-    }
-    )
-  },
-  estimates_by_prop, observed_genes_by_prop, SIMPLIFY = FALSE)
-
-# Unobserved genes
-unobserved_est_by_prop <- mapply(function(est_list, observed_genes){
-  # Get vector of unobserved gene names
-  unobserved_genes <- setdiff(rownames(est_list[[1]]), observed_genes)
-  # Double check to make sure estimates are zero for sanity and GTestimate
-  if (any(est_list$sanity[unobserved_genes, ] != 0)) {
-    stop("Nonzero sanity estimate for unobserved gene")
-  }
-  if (any(est_list$GTestimate[unobserved_genes, ] != 0)) {
-    stop("Nonzero GTestimate for unobserved gene")
-  }
-  # List of non-zero estimates for unobserved genes, as well as zero estimate
-  out_list <- est_list %>%
-  map(function(mat) {
-    sub <- mat[unobserved_genes, , drop = FALSE]
-    if (any(sub != 0)) sub else NULL
-  }) %>%
-  compact() %>%
-  (\(x) c(x, list(zero = array(0, dim(x[[1]]), dimnames(x[[1]])))))()
-  },
-  estimates_by_prop, observed_genes_by_prop, SIMPLIFY = FALSE)
+saveRDS(estimates_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/observed_genes_only/estimates_by_prop.RDS"))
 ```
 
 Now, we calculate total variation distance and Hellinger distance for each downsampling proportion / estimator / cell combination.
 
 ```{r}
-# OBSERVED GENES
 # Calculate TV distance
-TV_dist_list_observed <- lapply(observed_est_by_prop, function(est_list) {
+TV_dist_list <- mapply(function(est_list, gp) {
   lapply(est_list, function(est_mat) {
-    0.5 * colSums(abs(est_mat - ground_proportions[rownames(est_mat), ]))
+    0.5 * colSums(abs(est_mat - gp))
   })
-})
+}, estimates_by_prop, ground_proportions_by_prop, SIMPLIFY = FALSE)
 
 # Calculate Hellinger distance
-HELLINGER_dist_list_observed <- lapply(observed_est_by_prop, function(est_list) {
+HELLINGER_dist_list <- mapply(function(est_list, gp) {
   lapply(est_list, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions[rownames(est_mat), ]))^2))
+    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(gp))^2))
   })
-})
-
-# UNOBSERVED GENES
-# Calculate TV distance
-TV_dist_list_unobserved <- lapply(unobserved_est_by_prop, function(est_list) {
-  lapply(est_list, function(est_mat) {
-    0.5 * colSums(abs(est_mat - ground_proportions[rownames(est_mat), ]))
-  }) 
-})
-
-# Calculate Hellinger distance
-HELLINGER_dist_list_unobserved <- lapply(unobserved_est_by_prop, function(est_list) {
-  lapply(est_list, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions[rownames(est_mat), ]))^2))
-  }) 
-})
+}, estimates_by_prop, ground_proportions_by_prop, SIMPLIFY = FALSE)
 ```
 
 Now, we turn these into data frames for plotting
@@ -239,18 +194,9 @@ flatten_dist <- function(x, value_name) {
 }
 
 # Observed genes
-df_observed_genes <- full_join(
-  flatten_dist(TV_dist_list_observed, "tv_dist"),
-  flatten_dist(HELLINGER_dist_list_observed, "hellinger_dist"),
-  by = c("cell_id", "prop", "estimator")
-) |>
-  mutate(prop = as.numeric(prop)) |>
-  relocate(cell_id, prop, estimator)
-
-# Unobserved genes
-df_unobserved_genes <- full_join(
-  flatten_dist(TV_dist_list_unobserved, "tv_dist"),
-  flatten_dist(HELLINGER_dist_list_unobserved, "hellinger_dist"),
+df <- full_join(
+  flatten_dist(TV_dist_list, "tv_dist"),
+  flatten_dist(HELLINGER_dist_list, "hellinger_dist"),
   by = c("cell_id", "prop", "estimator")
 ) |>
   mutate(prop = as.numeric(prop)) |>
@@ -259,11 +205,11 @@ df_unobserved_genes <- full_join(
 
 Plot it
 
-(1) TV distance, observed genes
+(1) TV distance
 
 ```{r}
 # Plot it
-tv_plot_observed <- ggplot(df_observed_genes, aes(
+tv_plot <- ggplot(df, aes(
     x = reorder_within(estimator, tv_dist, prop, fun = median),
     y = tv_dist,
     fill = estimator)) +
@@ -276,46 +222,21 @@ tv_plot_observed <- ggplot(df_observed_genes, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (TV distance, observed genes only)") +
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (TV distance)") +
   theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
 
 # Take a look
-tv_plot_observed
+tv_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/TV_observed_box.png"), tv_plot_observed, height = fig_height, width = fig_width)
+ggsave(paste0(project_path, "/plots/jSSc_515/observed_genes_only/TV_box.png"), tv_plot, height = 10, width = 20)
 ```
-(2) TV distance, unobserved genes
+
+(2) Hellinger distance
 
 ```{r}
 # Plot it
-tv_plot_unobserved <- ggplot(df_unobserved_genes, aes(
-    x = reorder_within(estimator, tv_dist, prop, fun = median),
-    y = tv_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  facet_wrap(~ prop, nrow = 1, scales = "free_x") +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Total variation distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (TV distance, unobserved genes only)") +
-  theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
-
-# Take a look
-tv_plot_unobserved
-
-# Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/TV_unobserved_box.png"), tv_plot_unobserved, height = (0.65 * fig_height), width = (0.65 * fig_width))
-```
-(3) Hellinger distance, observed genes
-
-```{r}
-# Plot it
-hellinger_plot_observed <- ggplot(df_observed_genes, aes(
+hellinger_plot <- ggplot(df, aes(
     x = reorder_within(estimator, hellinger_dist, prop, fun = median),
     y = hellinger_dist,
     fill = estimator)) +
@@ -328,38 +249,12 @@ hellinger_plot_observed <- ggplot(df_observed_genes, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Hellinger distance, observed genes only)") +
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Hellinger distance)") +
   theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot_observed
+hellinger_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/hellinger_observed_box.png"), hellinger_plot_observed, height = fig_height, width = fig_width)
-```
-(4) Hellinger distance, unobserved genes
-
-```{r}
-# Plot it
-hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
-    x = reorder_within(estimator, hellinger_dist, prop, fun = median),
-    y = hellinger_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  facet_wrap(~ prop, nrow = 1, scales = "free_x") +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Hellinger distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Hellinger distance, unobserved genes only)") +
-  theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
-
-# Take a look
-hellinger_plot_unobserved
-
-# Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = (0.65 * fig_height), width = (0.65 * fig_width))
+ggsave(paste0(project_path, "/plots/jSSc_515/observed_genes_only/hellinger_box.png"), hellinger_plot, height = 10, width = 20)
 ```
