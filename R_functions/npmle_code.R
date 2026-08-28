@@ -42,20 +42,46 @@ KL_div <- function(P, Q) {
   }
 }
 
-# TV distance
-TV_dist <- function(P, Q) {
+# TV distance (over vectors)
+TV_dist_vec <- function(P, Q) {
   if (length(P) != length(Q)) {
     stop ("P and Q must be the same length.")
   }
+  # Make sure both P and Q sum to 1
+  P <- P / sum(P)
+  Q <- Q / sum(Q)
+  # TV distance
   (1/2) * sum(abs(P - Q))
 }
 
-# Hellinger distance
-hellinger <- function(P, Q) {
+# Hellinger distance (over vectors)
+hellinger_vec <- function(P, Q) {
   if (length(P) != length(Q)) {
     stop ("P and Q must be the same length.")
   }
+  # Make sure both P and Q sum to 1
+  P <- P / sum(P)
+  Q <- Q / sum(Q)
+  # Hellinger distance
   sqrt(sum((sqrt(P) - sqrt(Q))^2) / 2)
+}
+
+# TV distance (over matrices)
+TV_dist_mat <- function(PMAT, QMAT) {
+  # Make sure all columns sum to 1
+  PMAT <- cell_props(PMAT)
+  QMAT <- cell_props(QMAT)
+  # Cell-wise TV distance
+  0.5 * colSums(abs(PMAT - QMAT))
+}
+
+# Hellinger distance (over matrices)
+hellinger_mat <- function(PMAT, QMAT) {
+  # Make sure all columns sum to 1
+  PMAT <- cell_props(PMAT)
+  QMAT <- cell_props(QMAT)
+  # Cell-wise Hellinger distance
+  sqrt(0.5 * colSums((sqrt(PMAT) - sqrt(QMAT))^2))
 }
 
 # Return the frequency of each count
@@ -826,7 +852,11 @@ estimate_bayNorm_npmle <- function(mat, Conditions = NULL) {
 
 # Get cell-wise proportions
 cell_props <- function(mat) {
-  sweep(mat, 2, colSums(mat), "/")
+  mat0 <- sweep(mat, 2, colSums(mat), "/")
+  # Set any NaNs to 0
+  mat0[is.nan(mat0)] <- 0
+  # Return
+  mat0
 }
 
 # Get list of observed genes given a counts matrix

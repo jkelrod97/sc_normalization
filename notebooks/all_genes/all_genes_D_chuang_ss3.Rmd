@@ -269,29 +269,28 @@ Now, we calculate total variation distance and Hellinger distance for each downs
 # Calculate TV distance
 TV_dist_list_observed <- lapply(observed_est_by_prop, function(est_list) {
   lapply(est_list, function(est_mat) {
-    0.5 * colSums(abs(est_mat - ground_proportions[rownames(est_mat), ]))
+    TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
   })
 })
 
 # Calculate Hellinger distance
 HELLINGER_dist_list_observed <- lapply(observed_est_by_prop, function(est_list) {
   lapply(est_list, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions[rownames(est_mat), ]))^2))
+    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
   })
 })
 
-# UNOBSERVED GENES
 # Calculate TV distance
 TV_dist_list_unobserved <- lapply(unobserved_est_by_prop, function(est_list) {
   lapply(est_list, function(est_mat) {
-    0.5 * colSums(abs(est_mat - ground_proportions[rownames(est_mat), ]))
+    TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
   }) 
 })
 
 # Calculate Hellinger distance
 HELLINGER_dist_list_unobserved <- lapply(unobserved_est_by_prop, function(est_list) {
   lapply(est_list, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions[rownames(est_mat), ]))^2))
+    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
   }) 
 })
 ```

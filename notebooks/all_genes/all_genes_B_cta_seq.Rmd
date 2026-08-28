@@ -279,46 +279,46 @@ Now, we calculate total variation distance and Hellinger distance for each setti
 # OBSERVED GENES
 # Calculate TV distance
 TV_dist_list_observed_1 <- lapply(observed_estimates_1, function(est_mat) {
-    0.5 * colSums(abs(est_mat - ground_proportions[rownames(est_mat), ]))
-  })
+    TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
+    })
 
 # Calculate Hellinger distance
 HELLINGER_dist_list_observed_1 <- lapply(observed_estimates_1, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions[rownames(est_mat), ]))^2))
-  })
+    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
+    })
 
 # UNOBSERVED GENES
 # Calculate TV distance
 TV_dist_list_unobserved_1 <- lapply(unobserved_estimates_1, function(est_mat) {
-    0.5 * colSums(abs(est_mat - ground_proportions[rownames(est_mat), ]))
-  })
+    TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
+    })
 
 # Calculate Hellinger distance
 HELLINGER_dist_list_unobserved_1 <- lapply(unobserved_estimates_1, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions[rownames(est_mat), ]))^2))
-  })
+    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
+    })
 
 # Setting 2
 # OBSERVED GENES
 # Calculate TV distance
 TV_dist_list_observed_2 <- lapply(observed_estimates_2, function(est_mat) {
-    0.5 * colSums(abs(est_mat - ground_proportions[rownames(est_mat), ]))
-  })
+    TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
+    })
 
 # Calculate Hellinger distance
 HELLINGER_dist_list_observed_2 <- lapply(observed_estimates_2, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions[rownames(est_mat), ]))^2))
-  })
+    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
+    })
 
 # UNOBSERVED GENES
 # Calculate TV distance
 TV_dist_list_unobserved_2 <- lapply(unobserved_estimates_2, function(est_mat) {
-    0.5 * colSums(abs(est_mat - ground_proportions[rownames(est_mat), ]))
-  })
+    TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
+    })
 
 # Calculate Hellinger distance
 HELLINGER_dist_list_unobserved_2 <- lapply(unobserved_estimates_2, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(ground_proportions[rownames(est_mat), ]))^2))
+    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
   })
 
 # Setting 3 (using 10x as true data instead of cta-seq)
@@ -327,14 +327,14 @@ HELLINGER_dist_list_unobserved_2 <- lapply(unobserved_estimates_2, function(est_
 # Calculate TV distance
 TV_dist_list_observed_3 <- lapply(observed_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    0.5 * colSums(abs(est_mat - cell_props(cta_seq_typical_small)[rownames(est_mat), ]))
+    TV_dist_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
   })
 })
 
 # Calculate Hellinger distance
 HELLINGER_dist_list_observed_3 <- lapply(observed_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(cell_props(cta_seq_typical_small)[rownames(est_mat), ]))^2))
+    hellinger_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
   })
 })
 
@@ -342,14 +342,14 @@ HELLINGER_dist_list_observed_3 <- lapply(observed_est_by_prop_3, function(est_li
 # Calculate TV distance
 TV_dist_list_unobserved_3 <- lapply(unobserved_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    0.5 * colSums(abs(est_mat - cell_props(cta_seq_typical_small)[rownames(est_mat), ]))
+    TV_dist_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
   }) 
 })
 
 # Calculate Hellinger distance
 HELLINGER_dist_list_unobserved_3 <- lapply(unobserved_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    sqrt(0.5 * colSums((sqrt(est_mat) - sqrt(cell_props(cta_seq_typical_small)[rownames(est_mat), ]))^2))
+    hellinger_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
   }) 
 })
 ```
