@@ -829,6 +829,11 @@ cell_props <- function(mat) {
   sweep(mat, 2, colSums(mat), "/")
 }
 
+# Get list of observed genes given a counts matrix
+get_observed_genes <- function(mat){rownames(mat)[(rowSums(mat) != 0)]}
+
+# Get list of unobserved genes given a counts matrix
+get_unobserved_genes <- function(mat){rownames(mat)[(rowSums(mat) == 0)]}
 
 # For plotting
 estimator_colors <- c(

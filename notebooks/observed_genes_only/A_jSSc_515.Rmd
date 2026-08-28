@@ -105,7 +105,9 @@ downsampled_mats <- readRDS(paste0(project_path, "/data/jSSc_515/downsampled_mat
 For each downsampled matrix, get a list of observed genes
 
 ```{r}
-observed_genes_by_prop <- downsampled_mats %>% lapply(function(mat){rownames(mat)[(rowSums(mat) != 0)]}) %>% setNames(prop_umis_to_keep)
+observed_genes_by_prop <- downsampled_mats %>% 
+  lapply(get_observed_genes) %>% 
+  setNames(prop_umis_to_keep)
 ```
 
 Get estimates for each downsampled matrix
@@ -130,10 +132,14 @@ estimates_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/esti
 # 
 # saveRDS(seurat_obj_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/seurat_obj_by_prop.RDS"))
 
+# Load in RDS generated above containing cluster information
 seurat_obj_by_prop <- readRDS(paste0(project_path, "/data/jSSc_515/RDS_files/seurat_obj_by_prop.RDS"))
 
+# Get conditions (clusters) for each downsampling proportion
 conditions_by_prop <- seurat_obj_by_prop %>% lapply(function(x){x$seurat_clusters})
 
+# Get estimates for each downsampling proportions.
+# We can preload any estimates we already have from previous runs to speed things up.
 estimates_by_prop <- mapply(get_estimates,
                             downsampled_mats,
                             preload = estimates_by_prop,

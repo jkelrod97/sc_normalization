@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization notebook 0: Write-up"
+title: "SC Normalization notebook 0: Write-up (examining unobserved genes)"
 output:
   pdf_document: default
   html_notebook: default
@@ -10,7 +10,9 @@ knitr::opts_chunk$set(echo = FALSE)
 fig_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/plots"
 ```
 
-This is a quick write-up on the status of our single-cell normalization benchmarking project as of:
+In this write-up for our single-cell normalization project, we get estimates for all genes regardless of whether they are observed in any of the cells or not. Then, we split up estimates based on whether the gene was observed or not. We show that zero is always the best estimate for unobserved genes. In the next notebook, we only get estimates for observed genes (different than what we have here, because even the estimates for the observed genes were calculated with the unobserved genes present. This subtlety should affect some methods more than other). 
+
+Last updated:
 
 ```{r, echo = FALSE}
 cat(format(Sys.Date(), format="%B %d, %Y"))
