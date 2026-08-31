@@ -189,7 +189,7 @@ unobserved_est_by_prop <- mapply(function(est_list, observed_genes){
   estimates_by_prop, observed_genes_by_prop, SIMPLIFY = FALSE)
 ```
 
-Now, we calculate total variation distance and Hellinger distance for each downsampling proportion / estimator / cell combination.
+Now, we calculate total variation distance and squared Hellinger distance for each downsampling proportion / estimator / cell combination.
 
 ```{r}
 # OBSERVED GENES
@@ -200,10 +200,10 @@ TV_dist_list_observed <- lapply(observed_est_by_prop, function(est_list) {
   })
 })
 
-# Calculate Hellinger distance
-HELLINGER_dist_list_observed <- lapply(observed_est_by_prop, function(est_list) {
+# Calculate squared Hellinger distance
+sq_hellinger_dist_list_observed <- lapply(observed_est_by_prop, function(est_list) {
   lapply(est_list, function(est_mat) {
-    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
+    hellinger_sq_mat(est_mat, ground_proportions[rownames(est_mat), ])
   })
 })
 
@@ -215,10 +215,10 @@ TV_dist_list_unobserved <- lapply(unobserved_est_by_prop, function(est_list) {
   }) 
 })
 
-# Calculate Hellinger distance
-HELLINGER_dist_list_unobserved <- lapply(unobserved_est_by_prop, function(est_list) {
+# Calculate squared Hellinger distance
+sq_hellinger_dist_list_unobserved <- lapply(unobserved_est_by_prop, function(est_list) {
   lapply(est_list, function(est_mat) {
-    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
+    hellinger_sq_mat(est_mat, ground_proportions[rownames(est_mat), ])
     }) 
 })
 ```
@@ -243,7 +243,7 @@ flatten_dist <- function(x, value_name) {
 # Observed genes
 df_observed_genes <- full_join(
   flatten_dist(TV_dist_list_observed, "tv_dist"),
-  flatten_dist(HELLINGER_dist_list_observed, "hellinger_dist"),
+  flatten_dist(sq_hellinger_dist_list_observed, "sq_hellinger_dist"),
   by = c("cell_id", "prop", "estimator")
 ) |>
   mutate(prop = as.numeric(prop)) |>
@@ -252,7 +252,7 @@ df_observed_genes <- full_join(
 # Unobserved genes
 df_unobserved_genes <- full_join(
   flatten_dist(TV_dist_list_unobserved, "tv_dist"),
-  flatten_dist(HELLINGER_dist_list_unobserved, "hellinger_dist"),
+  flatten_dist(sq_hellinger_dist_list_unobserved, "sq_hellinger_dist"),
   by = c("cell_id", "prop", "estimator")
 ) |>
   mutate(prop = as.numeric(prop)) |>
@@ -274,11 +274,11 @@ tv_plot_observed <- ggplot(df_observed_genes, aes(
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Total variation distance") +
+  ylab("Contribution to total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (TV distance, observed genes only)") +
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Contribution of observed genes to TV distance)") +
   theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
 
 # Take a look
@@ -287,6 +287,7 @@ tv_plot_observed
 # Save as png
 ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/TV_observed_box.png"), tv_plot_observed, height = fig_height, width = fig_width)
 ```
+
 (2) TV distance, unobserved genes
 
 ```{r}
@@ -300,11 +301,11 @@ tv_plot_unobserved <- ggplot(df_unobserved_genes, aes(
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Total variation distance") +
+  ylab("Contribution to total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (TV distance, unobserved genes only)") +
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Contribution of unobserved genes to TV distance)") +
   theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
 
 # Take a look
@@ -313,55 +314,57 @@ tv_plot_unobserved
 # Save as png
 ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/TV_unobserved_box.png"), tv_plot_unobserved, height = (0.65 * fig_height), width = (0.65 * fig_width))
 ```
-(3) Hellinger distance, observed genes
+
+(3) Squared Hellinger distance, observed genes
 
 ```{r}
 # Plot it
-hellinger_plot_observed <- ggplot(df_observed_genes, aes(
-    x = reorder_within(estimator, hellinger_dist, prop, fun = median),
-    y = hellinger_dist,
+sq_hellinger_plot_observed <- ggplot(df_observed_genes, aes(
+    x = reorder_within(estimator, sq_hellinger_dist, prop, fun = median),
+    y = sq_hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   facet_wrap(~ prop, nrow = 1, scales = "free_x") +
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Hellinger distance") +
+  ylab("Contribution to squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Hellinger distance, observed genes only)") +
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Contribution of observed genes to squared Hellinger distance)") +
   theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot_observed
+sq_hellinger_plot_observed
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/hellinger_observed_box.png"), hellinger_plot_observed, height = fig_height, width = fig_width)
+ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/sq_hellinger_observed_box.png"), sq_hellinger_plot_observed, height = fig_height, width = fig_width)
 ```
-(4) Hellinger distance, unobserved genes
+
+(4) Squared Hellinger distance, unobserved genes
 
 ```{r}
 # Plot it
-hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
-    x = reorder_within(estimator, hellinger_dist, prop, fun = median),
-    y = hellinger_dist,
+sq_hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
+    x = reorder_within(estimator, sq_hellinger_dist, prop, fun = median),
+    y = sq_hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   facet_wrap(~ prop, nrow = 1, scales = "free_x") +
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Hellinger distance") +
+  ylab("Contribution to squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Hellinger distance, unobserved genes only)") +
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Contribution of unobserved genes to squared Hellinger distance)") +
   theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot_unobserved
+sq_hellinger_plot_unobserved
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/hellinger_unobserved_box.png"), hellinger_plot_unobserved, height = (0.65 * fig_height), width = (0.65 * fig_width))
+ggsave(paste0(project_path, "/plots/jSSc_515/all_genes/sq_hellinger_unobserved_box.png"), sq_hellinger_plot_unobserved, height = (0.65 * fig_height), width = (0.65 * fig_width))
 ```

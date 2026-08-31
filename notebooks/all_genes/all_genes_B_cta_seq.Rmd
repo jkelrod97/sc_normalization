@@ -272,7 +272,7 @@ unobserved_est_by_prop_3 <- mapply(function(est_list, observed_genes){
   estimates_3_by_prop, observed_genes_3_list, SIMPLIFY = FALSE)
 ```
 
-Now, we calculate total variation distance and Hellinger distance for each setting and  estimator / cell combination.
+Now, we calculate contributions to total variation distance and squared Hellinger distance for each observation category, setting and  estimator / cell combination.
 
 ```{r}
 # Setting 1
@@ -282,9 +282,9 @@ TV_dist_list_observed_1 <- lapply(observed_estimates_1, function(est_mat) {
     TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
     })
 
-# Calculate Hellinger distance
-HELLINGER_dist_list_observed_1 <- lapply(observed_estimates_1, function(est_mat) {
-    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list_observed_1 <- lapply(observed_estimates_1, function(est_mat) {
+    hellinger_sq_mat(est_mat, ground_proportions[rownames(est_mat), ])
     })
 
 # UNOBSERVED GENES
@@ -293,9 +293,9 @@ TV_dist_list_unobserved_1 <- lapply(unobserved_estimates_1, function(est_mat) {
     TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
     })
 
-# Calculate Hellinger distance
-HELLINGER_dist_list_unobserved_1 <- lapply(unobserved_estimates_1, function(est_mat) {
-    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list_unobserved_1 <- lapply(unobserved_estimates_1, function(est_mat) {
+    hellinger_sq_mat(est_mat, ground_proportions[rownames(est_mat), ])
     })
 
 # Setting 2
@@ -305,9 +305,9 @@ TV_dist_list_observed_2 <- lapply(observed_estimates_2, function(est_mat) {
     TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
     })
 
-# Calculate Hellinger distance
-HELLINGER_dist_list_observed_2 <- lapply(observed_estimates_2, function(est_mat) {
-    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list_observed_2 <- lapply(observed_estimates_2, function(est_mat) {
+    hellinger_sq_mat(est_mat, ground_proportions[rownames(est_mat), ])
     })
 
 # UNOBSERVED GENES
@@ -316,9 +316,9 @@ TV_dist_list_unobserved_2 <- lapply(unobserved_estimates_2, function(est_mat) {
     TV_dist_mat(est_mat, ground_proportions[rownames(est_mat), ])
     })
 
-# Calculate Hellinger distance
-HELLINGER_dist_list_unobserved_2 <- lapply(unobserved_estimates_2, function(est_mat) {
-    hellinger_mat(est_mat, ground_proportions[rownames(est_mat), ])
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list_unobserved_2 <- lapply(unobserved_estimates_2, function(est_mat) {
+    hellinger_sq_mat(est_mat, ground_proportions[rownames(est_mat), ])
   })
 
 # Setting 3 (using 10x as true data instead of cta-seq)
@@ -331,10 +331,10 @@ TV_dist_list_observed_3 <- lapply(observed_est_by_prop_3, function(est_list) {
   })
 })
 
-# Calculate Hellinger distance
-HELLINGER_dist_list_observed_3 <- lapply(observed_est_by_prop_3, function(est_list) {
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list_observed_3 <- lapply(observed_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    hellinger_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
+    hellinger_sq_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
   })
 })
 
@@ -346,10 +346,10 @@ TV_dist_list_unobserved_3 <- lapply(unobserved_est_by_prop_3, function(est_list)
   }) 
 })
 
-# Calculate Hellinger distance
-HELLINGER_dist_list_unobserved_3 <- lapply(unobserved_est_by_prop_3, function(est_list) {
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list_unobserved_3 <- lapply(unobserved_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    hellinger_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
+    hellinger_sq_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
   }) 
 })
 ```
@@ -371,14 +371,14 @@ flatten_dist <- function(x, value_name) {
 # Observed genes
 df_observed_genes_1 <- full_join(
   flatten_dist(TV_dist_list_observed_1, "tv_dist"),
-  flatten_dist(HELLINGER_dist_list_observed_1, "hellinger_dist"),
+  flatten_dist(sq_HELLINGER_dist_list_observed_1, "sq_hellinger_dist"),
   by = c("cell_id", "estimator")
 )
 
 # Unobserved genes
 df_unobserved_genes_1 <- full_join(
   flatten_dist(TV_dist_list_unobserved_1, "tv_dist"),
-  flatten_dist(HELLINGER_dist_list_unobserved_1, "hellinger_dist"),
+  flatten_dist(sq_HELLINGER_dist_list_unobserved_1, "sq_hellinger_dist"),
   by = c("cell_id", "estimator")
 ) |>
   filter(estimator != "GTestimate" & estimator != "mle" & estimator != "bayNorm_mean" & estimator != "bayNorm_mode") |>
@@ -388,14 +388,14 @@ df_unobserved_genes_1 <- full_join(
 # Observed genes
 df_observed_genes_2 <- full_join(
   flatten_dist(TV_dist_list_observed_2, "tv_dist"),
-  flatten_dist(HELLINGER_dist_list_observed_2, "hellinger_dist"),
+  flatten_dist(sq_HELLINGER_dist_list_observed_2, "sq_hellinger_dist"),
   by = c("cell_id", "estimator")
 )
 
 # Unobserved genes
 df_unobserved_genes_2 <- full_join(
   flatten_dist(TV_dist_list_unobserved_2, "tv_dist"),
-  flatten_dist(HELLINGER_dist_list_unobserved_2, "hellinger_dist"),
+  flatten_dist(sq_HELLINGER_dist_list_unobserved_2, "sq_hellinger_dist"),
   by = c("cell_id", "estimator")
 ) |>
   filter(estimator != "GTestimate" & estimator != "mle" & estimator != "bayNorm_mean" & estimator != "bayNorm_mode") |>
@@ -419,7 +419,7 @@ flatten_dist_3 <- function(x, value_name) {
 # Observed genes
 df_observed_genes_3 <- full_join(
   flatten_dist_3(TV_dist_list_observed_3, "tv_dist"),
-  flatten_dist_3(HELLINGER_dist_list_observed_3, "hellinger_dist"),
+  flatten_dist_3(sq_HELLINGER_dist_list_observed_3, "sq_hellinger_dist"),
   by = c("cell_id", "prop", "estimator")
 ) |>
   mutate(prop = as.numeric(prop)) |>
@@ -428,7 +428,7 @@ df_observed_genes_3 <- full_join(
 # Unobserved genes
 df_unobserved_genes_3 <- full_join(
   flatten_dist_3(TV_dist_list_unobserved_3, "tv_dist"),
-  flatten_dist_3(HELLINGER_dist_list_unobserved_3, "hellinger_dist"),
+  flatten_dist_3(sq_HELLINGER_dist_list_unobserved_3, "sq_hellinger_dist"),
   by = c("cell_id", "prop", "estimator")
 ) |>
   mutate(prop = as.numeric(prop)) |>
@@ -437,7 +437,7 @@ df_unobserved_genes_3 <- full_join(
 
 Plot it
 
-(1) TV distance, observed genes
+(1) Contribution to TV distance, observed genes
 
 Setting 1
 ```{r}
@@ -450,11 +450,11 @@ tv_plot_observed_1 <- ggplot(df_observed_genes_1, aes(
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Total variation distance") +
+  ylab("Contribution to total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, observed genes only) - Setting 1 (10x)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of observed genes to TV distance) - Setting 1 (10x)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -476,11 +476,11 @@ tv_plot_observed_2 <- ggplot(df_observed_genes_2, aes(
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Total variation distance") +
+  ylab("Contribution to total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, observed genes only) - Setting 2 (downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of observed genes to TV distance) - Setting 2 (downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -503,11 +503,11 @@ tv_plot_observed_3 <- ggplot(df_observed_genes_3, aes(
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Total variation distance") +
+  ylab("Contribution to total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data (TV distance, observed genes only) - Setting 3 (10x downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data (Contribution of observed genes to TV distance) - Setting 3 (10x downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -517,7 +517,7 @@ tv_plot_observed_3
 ggsave(paste0(project_path, "/plots/cta_seq/all_genes/TV_observed_box_3.png"), tv_plot_observed_3, height = 12, width = 28)
 ```
 
-(2) TV distance, unobserved genes
+(2) Contribution to TV distance, unobserved genes
 
 Setting 1
 
@@ -531,11 +531,11 @@ tv_plot_unobserved_1 <- ggplot(df_unobserved_genes_1, aes(
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Total variation distance") +
+  ylab("Contribution to total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, unobserved genes only) - Setting 1 (10x)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to TV distance) - Setting 1 (10x)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -557,11 +557,11 @@ tv_plot_unobserved_2 <- ggplot(df_unobserved_genes_2, aes(
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Total variation distance") +
+  ylab("Contribution to total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance, unobserved genes only) - Setting 2 \n(downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to TV distance) - Setting 2 \n(downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -584,11 +584,11 @@ tv_plot_unobserved_3 <- ggplot(df_unobserved_genes_3, aes(
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Total variation distance") +
+  ylab("Contribution to total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data (TV distance, unobserved genes only) - Setting 3 (10x downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data (Contribution of unobserved genes to TV distance) - Setting 3 (10x downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -598,165 +598,165 @@ tv_plot_unobserved_3
 ggsave(paste0(project_path, "/plots/cta_seq/all_genes/TV_unobserved_box_3.png"), tv_plot_unobserved_3, height = 10, width = 20)
 ```
 
-(3) Hellinger distance, observed genes
+(3) Contribution to Hellinger distance, observed genes
 
 Setting 1
 
 ```{r}
 # Plot it
-hellinger_plot_observed_1 <- ggplot(df_observed_genes_1, aes(
-    x = reorder(estimator, hellinger_dist, fun = median),
-    y = hellinger_dist,
+sq_hellinger_plot_observed_1 <- ggplot(df_observed_genes_1, aes(
+    x = reorder(estimator, sq_hellinger_dist, fun = median),
+    y = sq_hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Hellinger distance") +
+  ylab("Contribution to squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, observed genes only) - Setting 1 (10x)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of observed genes to squared Hellinger distance) - Setting 1 (10x)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot_observed_1
+sq_hellinger_plot_observed_1
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/all_genes/hellinger_observed_box_1.png"), hellinger_plot_observed_1, height = 10, width = 20)
+ggsave(paste0(project_path, "/plots/cta_seq/all_genes/sq_hellinger_observed_box_1.png"), sq_hellinger_plot_observed_1, height = 10, width = 20)
 ```
 
 Setting 2
 
 ```{r}
 # Plot it
-hellinger_plot_observed_2 <- ggplot(df_observed_genes_2, aes(
-    x = reorder(estimator, hellinger_dist, fun = median),
-    y = hellinger_dist,
+sq_hellinger_plot_observed_2 <- ggplot(df_observed_genes_2, aes(
+    x = reorder(estimator, sq_hellinger_dist, fun = median),
+    y = sq_hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Hellinger distance") +
+  ylab("Contribution to squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, observed genes only) - Setting 2 (downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of observed genes to squared Hellinger distance) - Setting 2 (downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot_observed_2
+sq_hellinger_plot_observed_2
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/all_genes/hellinger_observed_box_2.png"), hellinger_plot_observed_2, height = 10, width = 20)
+ggsave(paste0(project_path, "/plots/cta_seq/all_genes/sq_hellinger_observed_box_2.png"), sq_hellinger_plot_observed_2, height = 10, width = 20)
 ```
 
 Setting 3
 
 ```{r}
 # Plot it
-hellinger_plot_observed_3 <- ggplot(df_observed_genes_3, aes(
-    x = reorder_within(estimator, hellinger_dist, prop, fun = median),
-    y = hellinger_dist,
+sq_hellinger_plot_observed_3 <- ggplot(df_observed_genes_3, aes(
+    x = reorder_within(estimator, sq_hellinger_dist, prop, fun = median),
+    y = sq_hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   facet_wrap(~ prop, nrow = 1, scales = "free_x") +
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Hellinger distance") +
+  ylab("Contribution to squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data (Hellinger distance, observed genes only) - Setting 3 (10x downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data (Contribution of observed genes to squared Hellinger distance) - Setting 3 (10x downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot_observed_3
+sq_hellinger_plot_observed_3
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/all_genes/hellinger_observed_box_3.png"), hellinger_plot_observed_3, height = 12, width = 28)
+ggsave(paste0(project_path, "/plots/cta_seq/all_genes/sq_hellinger_observed_box_3.png"), sq_hellinger_plot_observed_3, height = 12, width = 28)
 ```
 
-(4) Hellinger distance, unobserved genes
+(4) Contribution to squared Hellinger distance, unobserved genes
 
 Setting 1
 
 ```{r}
 # Plot it
-hellinger_plot_unobserved_1 <- ggplot(df_unobserved_genes_1, aes(
-    x = reorder(estimator, hellinger_dist, fun = median),
-    y = hellinger_dist,
+sq_hellinger_plot_unobserved_1 <- ggplot(df_unobserved_genes_1, aes(
+    x = reorder(estimator, sq_hellinger_dist, fun = median),
+    y = sq_hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Hellinger distance") +
+  ylab("Contribution to squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, unobserved genes only) - Setting 1 (10x)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to squared Hellinger distance) - Setting 1 (10x)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot_unobserved_1
+sq_hellinger_plot_unobserved_1
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/all_genes/hellinger_unobserved_box_1.png"), hellinger_plot_unobserved_1, height = 7, width = 10)
+ggsave(paste0(project_path, "/plots/cta_seq/all_genes/sq_hellinger_unobserved_box_1.png"), sq_hellinger_plot_unobserved_1, height = 7, width = 10)
 ```
 
 Setting 2
 
 ```{r}
 # Plot it
-hellinger_plot_unobserved_2 <- ggplot(df_unobserved_genes_2, aes(
-    x = reorder(estimator, hellinger_dist, fun = median),
-    y = hellinger_dist,
+sq_hellinger_plot_unobserved_2 <- ggplot(df_unobserved_genes_2, aes(
+    x = reorder(estimator, sq_hellinger_dist, fun = median),
+    y = sq_hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Hellinger distance") +
+  ylab("Contribution to squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(Hellinger distance, unobserved genes only) - Setting 2 \n(downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to squared Hellinger distance) - Setting 2 \n(downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot_unobserved_2
+sq_hellinger_plot_unobserved_2
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/all_genes/hellinger_unobserved_box_2.png"), hellinger_plot_unobserved_2, height = 7, width = 10)
+ggsave(paste0(project_path, "/plots/cta_seq/all_genes/sq_hellinger_unobserved_box_2.png"), sq_hellinger_plot_unobserved_2, height = 7, width = 10)
 ```
 
 Setting 3
 
 ```{r}
 # Plot it
-hellinger_plot_unobserved_3 <- ggplot(df_unobserved_genes_3, aes(
-    x = reorder_within(estimator, hellinger_dist, prop, fun = median),
-    y = hellinger_dist,
+sq_hellinger_plot_unobserved_3 <- ggplot(df_unobserved_genes_3, aes(
+    x = reorder_within(estimator, sq_hellinger_dist, prop, fun = median),
+    y = sq_hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   facet_wrap(~ prop, nrow = 1, scales = "free_x") +
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Hellinger distance") +
+  ylab("Contribution to squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data (Hellinger distance, unobserved genes only) - Setting 3 (10x downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data (Contribution of unobserved genes to squared Hellinger distance) - Setting 3 (10x downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot_unobserved_3
+sq_hellinger_plot_unobserved_3
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/all_genes/hellinger_unobserved_box_3.png"), hellinger_plot_unobserved_3, height = 10, width = 20)
+ggsave(paste0(project_path, "/plots/cta_seq/all_genes/sq_hellinger_unobserved_box_3.png"), sq_hellinger_plot_unobserved_3, height = 10, width = 20)
 ```
 

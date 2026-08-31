@@ -42,46 +42,40 @@ KL_div <- function(P, Q) {
   }
 }
 
-# TV distance (over vectors)
-TV_dist_vec <- function(P, Q) {
-  if (length(P) != length(Q)) {
-    stop ("P and Q must be the same length.")
-  }
-  # Make sure both P and Q sum to 1
-  P <- P / sum(P)
-  Q <- Q / sum(Q)
-  # TV distance
-  (1/2) * sum(abs(P - Q))
-}
-
-# Hellinger distance (over vectors)
-hellinger_vec <- function(P, Q) {
-  if (length(P) != length(Q)) {
-    stop ("P and Q must be the same length.")
-  }
-  # Make sure both P and Q sum to 1
-  P <- P / sum(P)
-  Q <- Q / sum(Q)
-  # Hellinger distance
-  sqrt(sum((sqrt(P) - sqrt(Q))^2) / 2)
-}
-
 # TV distance (over matrices)
 TV_dist_mat <- function(PMAT, QMAT) {
-  # Make sure all columns sum to 1
-  PMAT <- cell_props(PMAT)
-  QMAT <- cell_props(QMAT)
+  if (any(colSums(PMAT) != 1)) {
+    warning("Columns of PMAT do not sum to 1")
+  }
+  if (any(colSums(QMAT) != 1)) {
+    warning("Columns of QMAT do not sum to 1")
+  }
   # Cell-wise TV distance
   0.5 * colSums(abs(PMAT - QMAT))
 }
 
 # Hellinger distance (over matrices)
 hellinger_mat <- function(PMAT, QMAT) {
-  # Make sure all columns sum to 1
-  PMAT <- cell_props(PMAT)
-  QMAT <- cell_props(QMAT)
+  if (any(colSums(PMAT) != 1)) {
+    warning("Columns of PMAT do not sum to 1")
+  }
+  if (any(colSums(QMAT) != 1)) {
+    warning("Columns of QMAT do not sum to 1")
+  }
   # Cell-wise Hellinger distance
   sqrt(0.5 * colSums((sqrt(PMAT) - sqrt(QMAT))^2))
+}
+
+# H^2 distance (over matrices)
+hellinger_sq_mat <- function(PMAT, QMAT) {
+  if (any(colSums(PMAT) != 1)) {
+    warning("Columns of PMAT do not sum to 1")
+  }
+  if (any(colSums(QMAT) != 1)) {
+    warning("Columns of QMAT do not sum to 1")
+  }
+  # Cell-wise Hellinger^2 distance
+  0.5 * colSums((sqrt(PMAT) - sqrt(QMAT))^2)
 }
 
 # Return the frequency of each count
