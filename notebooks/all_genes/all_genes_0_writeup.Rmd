@@ -92,8 +92,6 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                     "sq_hellinger_unobserved_box_1.png")))
 ```
 
-\newpage
-
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
@@ -151,8 +149,6 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_observed_box_1.png",
                                     "sq_hellinger_observed_box_1.png")))
 ```
-
-\newpage
 
 *Setting 2: observed data is down-sampled CTA-seq data*
 

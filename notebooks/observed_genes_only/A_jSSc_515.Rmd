@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization notebook A: jSSc 515"
+title: "SC Normalization notebook A: jSSc 515 (observed genes only)"
 output: html_notebook
 ---
 
@@ -59,7 +59,6 @@ Now, we load in the data. We consider cells from a single sample, (NRCOS 515, 6 
 # set.seed(1000)
 # # Get random sample of 200 cells
 # rna_515_6_200 <- rna_515_6[, sample(1:ncol(rna_515_6), 200)]
-# cc
 # # Save as RDS
 # saveRDS(rna_515_6_200, paste0(project_path, "/data/jSSc_515/orig_data/rna_515_6_200.RDS"))
 
@@ -158,7 +157,7 @@ estimates_by_prop <- mapply(get_estimates,
 saveRDS(estimates_by_prop, paste0(project_path, "/data/jSSc_515/RDS_files/observed_genes_only/estimates_by_prop.RDS"))
 ```
 
-Now, we calculate total variation distance and Hellinger distance for each downsampling proportion / estimator / cell combination.
+Now, we calculate total variation distance and squared Hellinger distance for each downsampling proportion / estimator / cell combination.
 
 ```{r}
 # Calculate TV distance
@@ -168,10 +167,10 @@ TV_dist_list <- mapply(function(est_list, gp) {
   })
 }, estimates_by_prop, ground_proportions_by_prop, SIMPLIFY = FALSE)
 
-# Calculate Hellinger distance
-HELLINGER_dist_list <- mapply(function(est_list, gp) {
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list <- mapply(function(est_list, gp) {
   lapply(est_list, function(est_mat) {
-    hellinger_mat(est_mat, gp)
+    hellinger_sq_mat(est_mat, gp)
   })
 }, estimates_by_prop, ground_proportions_by_prop, SIMPLIFY = FALSE)
 ```
@@ -196,7 +195,7 @@ flatten_dist <- function(x, value_name) {
 # Observed genes
 df <- full_join(
   flatten_dist(TV_dist_list, "tv_dist"),
-  flatten_dist(HELLINGER_dist_list, "hellinger_dist"),
+  flatten_dist(sq_HELLINGER_dist_list, "sq_hellinger_dist"),
   by = c("cell_id", "prop", "estimator")
 ) |>
   mutate(prop = as.numeric(prop)) |>
@@ -232,29 +231,29 @@ tv_plot
 ggsave(paste0(project_path, "/plots/jSSc_515/observed_genes_only/TV_box.png"), tv_plot, height = 10, width = 20)
 ```
 
-(2) Hellinger distance
+(2) Squared Hellinger distance
 
 ```{r}
 # Plot it
-hellinger_plot <- ggplot(df, aes(
-    x = reorder_within(estimator, hellinger_dist, prop, fun = median),
-    y = hellinger_dist,
+sq_hellinger_plot <- ggplot(df, aes(
+    x = reorder_within(estimator, sq_hellinger_dist, prop, fun = median),
+    y = sq_hellinger_dist,
     fill = estimator)) +
   geom_boxplot() +
   facet_wrap(~ prop, nrow = 1, scales = "free_x") +
   scale_x_reordered() +
   scale_fill_manual(values = estimator_colors) +
   xlab("Estimator") +
-  ylab("Hellinger distance") +
+  ylab("Squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Hellinger distance)") +
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Squared Hellinger distance)") +
   theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
 
 # Take a look
-hellinger_plot
+sq_hellinger_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/jSSc_515/observed_genes_only/hellinger_box.png"), hellinger_plot, height = 10, width = 20)
+ggsave(paste0(project_path, "/plots/jSSc_515/observed_genes_only/sq_hellinger_box.png"), sq_hellinger_plot, height = 10, width = 20)
 ```

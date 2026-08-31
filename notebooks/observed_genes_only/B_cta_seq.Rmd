@@ -1,0 +1,466 @@
+---
+title: "SC Normalization notebook B: CTA-seq (observed genes only)"
+output: html_notebook
+---
+
+In this project, we compare several single-cell normalization methods. 
+
+Each notebook tests the methods on a different data set. In this second notebook, 
+we consider CTA-seq data from Fahrenberger et al. (2025). 
+
+To evaluate these methods, we consider two different settings:
+
+1.    We treat the ultra-deep sequenced cells as the "true counts." We
+then extract these same 18 cells from the typical sequencing counts as our "measured counts".  
+2.    We treat the ultra-deep sequenced cells as the "true counts." We
+then down-sample from these 18 cells to a sparsity matching that of the 10x data for those 18 cells.
+3.    We treat 10x proportions as ground truth. To get "observed data," down-sample from 10x data. This setting is similar to our approach for data sets 1 and 3, so it is useful to see if the results are more similar to the other CTA-seq settings, or to the other 10x data sets we examine.
+
+We want to compare the results from the two settings above. We want to know if 10x capture efficiency 
+is truly random, or if it might differ by gene. If it is truly random, 1. and 2. should provide similar results.
+
+**In this notebook, we consider all measured genes, including those which are not observed in any cell.**
+
+We begin by loading necessary packages, setting the project path, sourcing custom functions,
+and increasing the allowed memory. 
+
+```{r}
+# Load packages
+library(dplyr)
+library(pbapply)
+library(DropletUtils)
+library(tictoc)
+library(GTestimate)
+library(MASS)
+library(tidyverse)
+library(bayesrules)
+library(patchwork)
+
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
+# Source custom functions
+source(paste0(project_path, "/R_functions/npmle_code.R"))
+
+# Increase memory max
+mem.maxVSize(2000000)
+
+# Function that calculates cell-wise sparsity of a counts matrix (rounded to 2 decimal places)
+sparsity <- function(mat) {
+   round((1 - colMeans(mat != 0)), 2)
+}
+```
+
+Now, we load in the CTA-seq data (18 cells) and the typically sequenced data (20,215 cells). 
+
+In setting 1, we extract the 18 cells measured by CTA-seq from the typical 10x run so that we can directly compare the two sequencing runs.
+
+For setting 2, we down-sample the CTA-seq data such that the sparsity of each cell matches its sparsity in the 10x data.
+
+For setting 3, we down-sample the 10x data using the following fixed proportions: 0.1, 0.25, and 0.5.
+
+```{r}
+# Load in ultra-deep sequenced cells (18)
+cta_seq_deep <- readRDS(paste0(project_path, "/data/cta_seq_data/orig_data/GSM8302824_umi_tools_corrected_deep_counts.RDS")) %>%
+  tibble::column_to_rownames(var = names(.)[1]) %>%
+  as.matrix()
+
+######## SETTING 1
+# Load in typically sequenced cells (20,215)
+cta_seq_typical <- data.table::fread(
+  paste0(project_path, "/data/cta_seq_data/orig_data/GSM8302823_cta-seq_typical.csv.gz"),
+  sep = ";",
+  data.table = FALSE  # return a regular data.frame
+) %>%
+  tibble::column_to_rownames(var = names(.)[1]) %>%
+  as.matrix() %>%
+  `colnames<-`(gsub("\\.", "-", colnames(.)))
+
+# Pull 18 cells from CTA-seq experiment out of typical run
+cta_seq_typical_small <- cta_seq_typical %>%
+  .[rownames(cta_seq_deep), colnames(cta_seq_deep)]
+
+########  SETTING 2
+# Check sparsity by cell for ultra-deep sequencing (39-73% sparse)
+deep_sparsity <- sparsity(cta_seq_deep)
+quantile(deep_sparsity)
+
+# Check sparsity by cell for typical sequencing (76-94% sparse)
+typical_sparsity <- sparsity(cta_seq_typical_small)
+quantile(typical_sparsity)
+
+# Are they correlated? Not really
+plot(typical_sparsity ~ deep_sparsity)
+
+# Function that downsamples until we hit a given sparsity
+downsample_to_match_sparsity <- function(counts_vec, sparsity_match, starting_prop = 0.1) {
+  # Initialize prop
+  prop <- starting_prop
+  # Save proportions tried
+  props_tried <- c(prop)
+  # Round sparsity_match
+  sparsity_match <- round(sparsity_match, 2)
+  # Turn into matrix
+  counts_mat <- matrix(counts_vec)
+  # Down-sample using prop
+  mat0 <- downsampleMatrix(counts_mat, prop) 
+  while (sparsity_match != sparsity(mat0)) {
+    # Update prop
+    if (sparsity_match < sparsity(mat0)) {
+      prop <- prop + 0.005
+    } else {
+      prop <- prop - 0.005
+    }
+    # Check if we already tried this prop
+      if (prop %in% props_tried) {
+        print(sparsity(counts_mat))
+        print(sparsity_match)
+        stop(paste0("Already tried prop ", prop))
+      }
+    # Update props_tried
+    props_tried <- c(props_tried, prop)
+    # Down-sample using prop
+    mat0 <- downsampleMatrix(counts_mat, prop) 
+  }
+  # Return down-sampled matrix
+  return(mat0)
+}
+
+# Get downsampled CTA-seq matrices for all 18 cells
+downsampled_cta_seq <- do.call(cbind, Map(downsample_to_match_sparsity, asplit(cta_seq_deep, 2), sparsity(cta_seq_typical_small)))
+# Set row and column names
+dimnames(downsampled_cta_seq) <- dimnames(cta_seq_deep)
+
+# Check sparsity and compare to typical sparsity
+downsampled_sparsity <- sparsity(downsampled_cta_seq)
+
+quantile(downsampled_sparsity)
+quantile(typical_sparsity)
+
+########  SETTING 3
+
+# Get downsampled 10x matrices
+prop_umis_to_keep <- c(0.1, 0.25, 0.5)
+
+# Set seed for reproducability
+set.seed(42)
+
+# Perform down-sampling
+downsampled_10x_mats <- lapply(prop_umis_to_keep, function(p){downsampleMatrix(cta_seq_typical_small,
+                                                                           p,
+                                                                           bycol = TRUE)}) %>%
+  setNames(prop_umis_to_keep)
+
+# We can see how the depth differs for the different proportions
+downsampled_10x_mats %>% lapply(function(x){x %>% colSums() %>% quantile()})
+```
+
+Let's get names of observed genes for each setting. Filter to only include these. Also get version of ground truth with only these genes.
+
+```{r}
+# Setting 1
+observed_genes_1 <- rownames(cta_seq_typical_small)[rowSums(cta_seq_typical_small) != 0]
+setting1_obs <- cta_seq_typical_small[observed_genes_1, ]
+setting1_gp <- cell_props(cta_seq_deep[observed_genes_1, ])
+
+# Setting 2
+observed_genes_2 <- rownames(downsampled_cta_seq)[rowSums(downsampled_cta_seq) != 0]
+setting2_obs <- downsampled_cta_seq[observed_genes_2, ]
+setting2_gp <- cell_props(cta_seq_deep[observed_genes_2, ])
+
+# Setting 3
+observed_genes_3_list <- lapply(downsampled_10x_mats, function(mat){ rownames(mat)[rowSums(mat) != 0]})
+setting3_obs_list <- mapply(function(mat, genes){mat[genes, ]},
+                            downsampled_10x_mats,
+                            observed_genes_3_list)
+setting3_gp_list <- lapply(observed_genes_3_list, function(genes){cell_props(cta_seq_typical_small[genes, ])})
+```
+
+Let's get our estimates for both settings.
+
+```{r}
+estimates_1 <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_1.RDS"))
+estimates_1 <- get_estimates(setting1_obs,
+                             preload = estimates_1,
+                           sanity_counts_path = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/cta_seq_typical_small.txt"),
+                           sanity_out_dir = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/output"))
+saveRDS(estimates_1, paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_1.RDS"))
+
+estimates_2 <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_2.RDS"))
+estimates_2 <- get_estimates(setting2_obs,
+                             preload = estimates_2,
+                           sanity_counts_path = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/downsampled_cta_seq.txt"),
+                           sanity_out_dir = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/downsampled_output"))
+saveRDS(estimates_2, paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_2.RDS"))
+
+estimates_3_by_prop <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_3_by_prop.RDS"))
+estimates_3_by_prop <- mapply(get_estimates,
+                            setting3_obs_list,
+                            preload = estimates_3_by_prop,
+                            sanity_counts_path = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/", prop_umis_to_keep, ".txt"),
+                            sanity_out_dir = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/downsampled_10x_output/", prop_umis_to_keep),
+                            SIMPLIFY = FALSE)
+saveRDS(estimates_3_by_prop, paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_3_by_prop.RDS"))
+```
+
+Now, we calculate total variation distance and squared Hellinger distance for each setting and estimator / cell combination.
+
+```{r}
+# Setting 1
+
+# Calculate TV distance
+TV_dist_list_observed_1 <- lapply(estimates_1, function(est_mat) {
+    TV_dist_mat(est_mat, setting1_gp)
+    })
+
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list_observed_1 <- lapply(estimates_1, function(est_mat) {
+    hellinger_sq_mat(est_mat, setting1_gp)
+    })
+
+# Setting 2
+
+# Calculate TV distance
+TV_dist_list_observed_2 <- lapply(estimates_2, function(est_mat) {
+    TV_dist_mat(est_mat, setting2_gp)
+    })
+
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list_observed_2 <- lapply(estimates_2, function(est_mat) {
+    hellinger_sq_mat(est_mat, setting2_gp)
+    })
+
+# Setting 3 (using 10x as true data instead of cta-seq)
+
+# Calculate TV distance
+TV_dist_list_observed_3 <- mapply(function(est_list, gp_mat) {
+  lapply(est_list, function(est_mat) {
+    TV_dist_mat(est_mat, gp_mat)
+  })
+}, estimates_3_by_prop, setting_3_gp_list, SIMPLIFY = FALSE)
+
+# Calculate squared Hellinger distance
+sq_HELLINGER_dist_list_observed_3 <- mapply(function(est_list, gp_mat) {
+  lapply(est_list, function(est_mat) {
+    hellinger_sq_mat(est_mat, gp_mat)
+  })
+}, estimates_3_by_prop, setting_3_gp_list, SIMPLIFY = FALSE)
+```
+
+Now, we turn these into data frames for plotting
+
+```{r}
+# Function to flatten list into data frame
+flatten_dist <- function(x, value_name) {
+  out <- imap(x, function(v, est) {
+    tibble(cell_id = names(v), estimator = est, value = unname(v))
+  }) |>
+    list_rbind()
+  names(out)[names(out) == "value"] <- value_name
+  out
+}
+
+# Setting 1
+# Observed genes
+df_observed_genes_1 <- full_join(
+  flatten_dist(TV_dist_list_observed_1, "tv_dist"),
+  flatten_dist(sq_HELLINGER_dist_list_observed_1, "sq_hellinger_dist"),
+  by = c("cell_id", "estimator")
+)
+
+# Setting 2
+# Observed genes
+df_observed_genes_2 <- full_join(
+  flatten_dist(TV_dist_list_observed_2, "tv_dist"),
+  flatten_dist(sq_HELLINGER_dist_list_observed_2, "sq_hellinger_dist"),
+  by = c("cell_id", "estimator")
+)
+
+# Setting 3
+# Function to flatten list into data frame
+flatten_dist_3 <- function(x, value_name) {
+  out <- imap(x, function(by_est, prop) {
+    imap(by_est, function(v, est) {
+      tibble(cell_id = names(v), estimator = est, value = unname(v))
+    }) |>
+      list_rbind() |>
+      mutate(prop = prop)
+  }) |>
+    list_rbind()
+  names(out)[names(out) == "value"] <- value_name
+  out
+}
+
+# Observed genes
+df_observed_genes_3 <- full_join(
+  flatten_dist_3(TV_dist_list_observed_3, "tv_dist"),
+  flatten_dist_3(sq_HELLINGER_dist_list_observed_3, "sq_hellinger_dist"),
+  by = c("cell_id", "prop", "estimator")
+) |>
+  mutate(prop = as.numeric(prop)) |>
+  relocate(cell_id, prop, estimator)
+```
+
+Plot it
+
+(1) TV distance
+
+Setting 1
+```{r}
+# Plot it
+tv_plot_observed_1 <- ggplot(df_observed_genes_1, aes(
+    x = reorder(estimator, tv_dist, fun = median),
+    y = tv_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Total variation distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance) - Setting 1 (10x)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+
+# Take a look
+tv_plot_observed_1
+
+# Save as png
+ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/TV_box_1.png"), tv_plot_observed_1, height = 10, width = 20)
+```
+
+Setting 2
+
+```{r}
+# Plot it
+tv_plot_observed_2 <- ggplot(df_observed_genes_2, aes(
+    x = reorder(estimator, tv_dist, fun = median),
+    y = tv_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Total variation distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance) - Setting 2 (downsampling)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+
+# Take a look
+tv_plot_observed_2
+
+# Save as png
+ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/TV_box_2.png"), tv_plot_observed_2, height = 10, width = 20)
+```
+
+Setting 3
+
+```{r}
+# Plot it
+tv_plot_observed_3 <- ggplot(df_observed_genes_3, aes(
+    x = reorder_within(estimator, tv_dist, prop, fun = median),
+    y = tv_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  facet_wrap(~ prop, nrow = 1, scales = "free_x") +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Total variation distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on cta-seq data (TV distance) - Setting 3 (10x downsampling)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+
+# Take a look
+tv_plot_observed_3
+
+# Save as png
+ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/TV_box_3.png"), tv_plot_observed_3, height = 12, width = 28)
+```
+
+(2) Hellinger distance
+
+Setting 1
+
+```{r}
+# Plot it
+sq_hellinger_plot_observed_1 <- ggplot(df_observed_genes_1, aes(
+    x = reorder(estimator, sq_hellinger_dist, fun = median),
+    y = sq_hellinger_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Squared Hellinger distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on cta-seq data \n(squared Hellinger distance) - Setting 1 (10x)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+
+# Take a look
+sq_hellinger_plot_observed_1
+
+# Save as png
+ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/sq_hellinger_box_1.png"), sq_hellinger_plot_observed_1, height = 10, width = 20)
+```
+
+Setting 2
+
+```{r}
+# Plot it
+sq_hellinger_plot_observed_2 <- ggplot(df_observed_genes_2, aes(
+    x = reorder(estimator, sq_hellinger_dist, fun = median),
+    y = sq_hellinger_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Squared Hellinger distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on cta-seq data \n(squared Hellinger distance) - Setting 2 (downsampling)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+
+# Take a look
+sq_hellinger_plot_observed_2
+
+# Save as png
+ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/sq_hellinger_box_2.png"), sq_hellinger_plot_observed_2, height = 10, width = 20)
+```
+
+Setting 3
+
+```{r}
+# Plot it
+sq_hellinger_plot_observed_3 <- ggplot(df_observed_genes_3, aes(
+    x = reorder_within(estimator, sq_hellinger_dist, prop, fun = median),
+    y = sq_hellinger_dist,
+    fill = estimator)) +
+  geom_boxplot() +
+  facet_wrap(~ prop, nrow = 1, scales = "free_x") +
+  scale_x_reordered() +
+  scale_fill_manual(values = estimator_colors) +
+  xlab("Estimator") +
+  ylab("Squared Hellinger distance") +
+  theme_bw() +
+  theme(legend.position = "none",
+        title = element_text(size = 20)) +
+  ggtitle("Comparing normalization methods on cta-seq data (squared Hellinger distance) - Setting 3 (10x downsampling)") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+
+# Take a look
+sq_hellinger_plot_observed_3
+
+# Save as png
+ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/sq_hellinger_box_3.png"), sq_hellinger_plot_observed_3, height = 12, width = 28)
+```
+

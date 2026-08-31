@@ -44,10 +44,10 @@ KL_div <- function(P, Q) {
 
 # TV distance (over matrices)
 TV_dist_mat <- function(PMAT, QMAT) {
-  if (any(colSums(PMAT) != 1)) {
+  if (any(round(colSums(PMAT), 5) != 1)) {
     warning("Columns of PMAT do not sum to 1")
   }
-  if (any(colSums(QMAT) != 1)) {
+  if (any(round(colSums(QMAT), 5) != 1)) {
     warning("Columns of QMAT do not sum to 1")
   }
   # Cell-wise TV distance
@@ -56,10 +56,10 @@ TV_dist_mat <- function(PMAT, QMAT) {
 
 # Hellinger distance (over matrices)
 hellinger_mat <- function(PMAT, QMAT) {
-  if (any(colSums(PMAT) != 1)) {
+  if (any(round(colSums(PMAT), 5) != 1)) {
     warning("Columns of PMAT do not sum to 1")
   }
-  if (any(colSums(QMAT) != 1)) {
+  if (any(round(colSums(QMAT), 5) != 1)) {
     warning("Columns of QMAT do not sum to 1")
   }
   # Cell-wise Hellinger distance
@@ -68,10 +68,10 @@ hellinger_mat <- function(PMAT, QMAT) {
 
 # H^2 distance (over matrices)
 hellinger_sq_mat <- function(PMAT, QMAT) {
-  if (any(colSums(PMAT) != 1)) {
+  if (any(round(colSums(PMAT), 5) != 1)) {
     warning("Columns of PMAT do not sum to 1")
   }
-  if (any(colSums(QMAT) != 1)) {
+  if (any(round(colSums(QMAT), 5) != 1)) {
     warning("Columns of QMAT do not sum to 1")
   }
   # Cell-wise Hellinger^2 distance
@@ -659,7 +659,7 @@ estimate_eb_global_alpha <- function(mat) {
 }
 
 estimate_eb_pb_alpha <- function(mat) {
-  # 1. Pseudobulk the matrix (average)
+  # 1. Pseudobulk the matrix
   pb_vec <- rowSums(mat)
   # 2. ESTIMATE PRIOR
   # Get parameters of negative binomial counts
