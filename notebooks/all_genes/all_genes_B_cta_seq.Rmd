@@ -158,7 +158,11 @@ downsampled_10x_mats %>% lapply(function(x){x %>% colSums() %>% quantile()})
 Now, we calculate the 'ground truth' proportion for each of the 18 cells (using the CTA-seq counts). We use the same ground truth for settings 1 and 2.
 
 ```{r}
+# Ground proportion for CTA-seq
 ground_proportions <- cell_props(cta_seq_deep)
+
+# Ground proportions for 10x
+tenx_proportions <- cell_props(cta_seq_typical_small)
 ```
 
 Let's get names of observed and unobserved genes for both settings.
@@ -327,14 +331,14 @@ sq_HELLINGER_dist_list_unobserved_2 <- lapply(unobserved_estimates_2, function(e
 # Calculate TV distance
 TV_dist_list_observed_3 <- lapply(observed_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    TV_dist_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
+    TV_dist_mat(est_mat, tenx_proportions[rownames(est_mat), ])
   })
 })
 
 # Calculate squared Hellinger distance
 sq_HELLINGER_dist_list_observed_3 <- lapply(observed_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    hellinger_sq_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
+    hellinger_sq_mat(est_mat, tenx_proportions[rownames(est_mat), ])
   })
 })
 
@@ -342,14 +346,14 @@ sq_HELLINGER_dist_list_observed_3 <- lapply(observed_est_by_prop_3, function(est
 # Calculate TV distance
 TV_dist_list_unobserved_3 <- lapply(unobserved_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    TV_dist_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
+    TV_dist_mat(est_mat, tenx_proportions[rownames(est_mat), ])
   }) 
 })
 
 # Calculate squared Hellinger distance
 sq_HELLINGER_dist_list_unobserved_3 <- lapply(unobserved_est_by_prop_3, function(est_list) {
   lapply(est_list, function(est_mat) {
-    hellinger_sq_mat(est_mat, cta_seq_typical_small[rownames(est_mat), ])
+    hellinger_sq_mat(est_mat, tenx_proportions[rownames(est_mat), ])
   }) 
 })
 ```

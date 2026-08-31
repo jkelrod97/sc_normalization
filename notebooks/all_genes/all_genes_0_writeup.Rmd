@@ -10,7 +10,7 @@ knitr::opts_chunk$set(echo = FALSE)
 fig_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/plots"
 ```
 
-In this write-up for our single-cell normalization project, we get estimates for all genes regardless of whether they are observed in any of the cells or not. Then, we split up estimates based on whether the gene was observed or not. We calculate the contribution to total variation distance and Hellinger distance for observed and unobserved genes, respectively. We show that zero is always the best estimate for unobserved genes. In the next notebook, we only get estimates for observed genes (different than what we have here, because even the estimates for the observed genes were calculated with the unobserved genes present. This subtlety should affect some methods more than other). 
+In this write-up for our single-cell normalization project, we get estimates for all genes regardless of whether they are observed in any of the cells or not. Then, we split up estimates based on whether the gene was observed or not. We calculate the contribution to total variation distance and squared Hellinger distance for observed and unobserved genes, respectively. We show that zero is always the best estimate for unobserved genes. In the next notebook, we only get estimates for observed genes (different than what we have here, because even the estimates for the observed genes were calculated with the unobserved genes present. This subtlety should affect some methods more than other). 
 
 Last updated:
 
@@ -50,8 +50,18 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 
 **Distance measures:**
 
-1.	Contribution to total variation distance (penalizes all estimation errors equally). We can decompose the total variation distance as: $TVD = \frac{1}{2}\sum |p_i^{\text{all genes}} - q_i^{\text{all genes}}| = \frac{1}{2}\sum |p_j^{\text{observed genes}} - q_j^{\text{observed genes}}| + \frac{1}{2}\sum |p_k^{\text{unobserved genes}} - q_k^{\text{unobserved genes}}|$
-2.	Contribution to squared Hellinger distance (greater penalty for errors in estimating small probabilities. For example, estimating 0.01 instead of 0 is penalized more heavily than estimating 0.99 instead of 0.98). We can decompose squared Hellinger distance as: $H^2 = {\frac{1}{2}\sum \Bigg(\sqrt{p_i^{\text{all genes}}} - \sqrt{q_i^{\text{all genes}}}\Bigg)^2} = \frac{1}{2}\sum \Bigg(\sqrt{p_j^{\text{observed genes}}} - \sqrt{q_j^{\text{observed genes}}}\Bigg)^2 + \frac{1}{2}\sum \Bigg(\sqrt{p_k^{\text{unobserved genes}}} - \sqrt{q_k^{\text{unobserved genes}}}\Bigg)^2$
+1.	Contribution to total variation distance (penalizes all estimation errors equally). We can decompose the total variation distance as: 
+$$
+\begin{align*}
+TVD & = \frac{1}{2}\sum |p_i^{\text{all genes}} - q_i^{\text{all genes}}|\\ 
+& = \frac{1}{2}\sum |p_j^{\text{observed genes}} - q_j^{\text{observed genes}}| + \frac{1}{2}\sum |p_k^{\text{unobserved genes}} - q_k^{\text{unobserved genes}}|
+\end{align*}$$
+2.	Contribution to squared Hellinger distance (greater penalty for errors in estimating small probabilities. For example, estimating 0.01 instead of 0 is penalized more heavily than estimating 0.99 instead of 0.98). We can decompose squared Hellinger distance as: 
+$$
+\begin{align*}
+H^2 & = {\frac{1}{2}\sum \Bigg(\sqrt{p_i^{\text{all genes}}} - \sqrt{q_i^{\text{all genes}}}\Bigg)^2}\\ & = \frac{1}{2}\sum \Bigg(\sqrt{p_j^{\text{observed genes}}} - \sqrt{q_j^{\text{observed genes}}}\Bigg)^2 + \frac{1}{2}\sum \Bigg(\sqrt{p_k^{\text{unobserved genes}}} - \sqrt{q_k^{\text{unobserved genes}}}\Bigg)^2
+\end{align*}
+$$
 
 **Cases:**
 
@@ -68,7 +78,7 @@ Conclusion: Zero is always the best estimate for genes that are unobserved acros
 
 ```{r, out.width="100%", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/TV_unobserved_box.png"))
-knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/hellinger_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/sq_hellinger_unobserved_box.png"))
 ```
 
 *CTA-seq data*
@@ -78,34 +88,34 @@ knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/hellinger_unobser
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_unobserved_box_1.png",
-                                    "hellinger_unobserved_box_1.png")))
+                                    "sq_hellinger_unobserved_box_1.png")))
 ```
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_unobserved_box_2.png",
-                                    "hellinger_unobserved_box_2.png")))
+                                    "sq_hellinger_unobserved_box_2.png")))
 ```
 
 *Setting 3: observed data is down-sampled 10x data (10x is ground truth)*
 
 ```{r, out.width="100%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/TV_unobserved_box_3.png"))
-knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/hellinger_unobserved_box_3.png"))
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/sq_hellinger_unobserved_box_3.png"))
 ```
 
 *Zheng data*
 
 ```{r, out.width="100%", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/TV_unobserved_box.png"))
-knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/hellinger_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/sq_hellinger_unobserved_box.png"))
 ```
 *Chuang data*
 
 ```{r, out.width="100%", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/TV_unobserved_box.png"))
-knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/hellinger_unobserved_box.png"))
+knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/sq_hellinger_unobserved_box.png"))
 ```
 
 \newpage
@@ -116,7 +126,7 @@ knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/hellinger_unobs
 
 ```{r, out.width="100%", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/TV_observed_box.png"))
-knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/hellinger_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/sq_hellinger_observed_box.png"))
 ```
 
 *CTA-seq data*
@@ -126,7 +136,7 @@ knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/hellinger_observe
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_observed_box_1.png",
-                                    "hellinger_observed_box_1.png")))
+                                    "sq_hellinger_observed_box_1.png")))
 ```
 
 *Setting 2: observed data is down-sampled CTA-seq data*
@@ -134,25 +144,26 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_observed_box_2.png",
-                                    "hellinger_observed_box_2.png")))
+                                    "sq_hellinger_observed_box_2.png")))
 ```
 
 *Setting 3: observed data is down-sampled 10x data (10x is ground truth)*
 
 ```{r, out.width="100%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/TV_observed_box_3.png"))
-knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/hellinger_observed_box_3.png"))
+knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/sq_hellinger_observed_box_3.png"))
 ```
 
 *Zheng data*
 
 ```{r, out.width="100%", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/TV_observed_box.png"))
-knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/hellinger_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/sq_hellinger_observed_box.png"))
 ```
+
 *Chuang data*
 
 ```{r, out.width="100%", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/TV_observed_box.png"))
-knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/hellinger_observed_box.png"))
+knitr::include_graphics(file.path(fig_dir, "chuang_ss3/all_genes/sq_hellinger_observed_box.png"))
 ```
