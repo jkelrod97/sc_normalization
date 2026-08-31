@@ -88,15 +88,22 @@ Conclusion: Zero is always the best estimate for genes that are unobserved acros
 
 
 \begin{center}\includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/TV_unobserved_box_1} \includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_unobserved_box_1} \end{center}
+
+\newpage
+
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 
 \begin{center}\includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/TV_unobserved_box_2} \includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_unobserved_box_2} \end{center}
 
+\newpage
+
 *Setting 3: observed data is down-sampled 10x data (10x is ground truth)*
 
 
 \begin{center}\includegraphics[width=1\linewidth]{../../plots/cta_seq/all_genes/TV_unobserved_box_3} \includegraphics[width=1\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_unobserved_box_3} \end{center}
+
+\newpage
 
 *Zheng data*
 
@@ -106,6 +113,9 @@ Conclusion: Zero is always the best estimate for genes that are unobserved acros
 
 
 \begin{center}\includegraphics[width=1\linewidth]{../../plots/zheng/all_genes/sq_hellinger_unobserved_box} \end{center}
+
+\newpage
+
 *Chuang data*
 
 
@@ -128,6 +138,8 @@ Conclusion: Zero is always the best estimate for genes that are unobserved acros
 
 \begin{center}\includegraphics[width=1\linewidth]{../../plots/jSSc_515/all_genes/sq_hellinger_observed_box} \end{center}
 
+\newpage
+
 *CTA-seq data*
 
 *Setting 1: observed data is 10x*
@@ -135,15 +147,21 @@ Conclusion: Zero is always the best estimate for genes that are unobserved acros
 
 \begin{center}\includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/TV_observed_box_1} \includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_observed_box_1} \end{center}
 
+\newpage
+
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 
 \begin{center}\includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/TV_observed_box_2} \includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_observed_box_2} \end{center}
 
+\newpage
+
 *Setting 3: observed data is down-sampled 10x data (10x is ground truth)*
 
 
 \begin{center}\includegraphics[width=1\linewidth]{../../plots/cta_seq/all_genes/TV_observed_box_3} \includegraphics[width=1\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_observed_box_3} \end{center}
+
+\newpage
 
 *Zheng data*
 

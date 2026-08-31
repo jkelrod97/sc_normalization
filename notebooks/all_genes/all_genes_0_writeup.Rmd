@@ -91,6 +91,9 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                   c("TV_unobserved_box_1.png",
                                     "sq_hellinger_unobserved_box_1.png")))
 ```
+
+\newpage
+
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
@@ -99,6 +102,8 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                     "sq_hellinger_unobserved_box_2.png")))
 ```
 
+\newpage
+
 *Setting 3: observed data is down-sampled 10x data (10x is ground truth)*
 
 ```{r, out.width="100%", fig.show="hold", fig.align="center"}
@@ -106,12 +111,17 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/TV_unobserved_box_
 knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/sq_hellinger_unobserved_box_3.png"))
 ```
 
+\newpage
+
 *Zheng data*
 
 ```{r, out.width="100%", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/TV_unobserved_box.png"))
 knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/sq_hellinger_unobserved_box.png"))
 ```
+
+\newpage
+
 *Chuang data*
 
 ```{r, out.width="100%", fig.align="center"}
@@ -130,6 +140,8 @@ knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/TV_observed_box.p
 knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/sq_hellinger_observed_box.png"))
 ```
 
+\newpage
+
 *CTA-seq data*
 
 *Setting 1: observed data is 10x*
@@ -140,6 +152,8 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                     "sq_hellinger_observed_box_1.png")))
 ```
 
+\newpage
+
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
@@ -148,12 +162,16 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes",
                                     "sq_hellinger_observed_box_2.png")))
 ```
 
+\newpage
+
 *Setting 3: observed data is down-sampled 10x data (10x is ground truth)*
 
 ```{r, out.width="100%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/TV_observed_box_3.png"))
 knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/sq_hellinger_observed_box_3.png"))
 ```
+
+\newpage
 
 *Zheng data*
 
