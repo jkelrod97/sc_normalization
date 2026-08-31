@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization notebook 0: Write-up (examining unobserved genes)"
+title: "SC Normalization notebook 0: Write-up (examining both observed and unobserved genes)"
 output:
   pdf_document: default
   html_notebook: default
@@ -80,6 +80,7 @@ Conclusion: Zero is always the best estimate for genes that are unobserved acros
 knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/TV_unobserved_box.png"))
 knitr::include_graphics(file.path(fig_dir, "jSSc_515/all_genes/sq_hellinger_unobserved_box.png"))
 ```
+\newpage
 
 *CTA-seq data*
 
@@ -160,6 +161,7 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/all_genes/sq_hellinger_obser
 knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/TV_observed_box.png"))
 knitr::include_graphics(file.path(fig_dir, "zheng/all_genes/sq_hellinger_observed_box.png"))
 ```
+\newpage
 
 *Chuang data*
 

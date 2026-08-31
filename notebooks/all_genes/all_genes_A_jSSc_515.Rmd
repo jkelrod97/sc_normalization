@@ -359,7 +359,7 @@ sq_hellinger_plot_unobserved <- ggplot(df_unobserved_genes, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Contribution of unobserved genes to squared Hellinger distance)") +
+  ggtitle("Comparing normalization methods on downsampled jSSc PBMC data (Contribution of unobserved genes to \nsquared Hellinger distance)") +
   theme(axis.text.x = element_text(angle = 70, hjust = 1, size = 20))
 
 # Take a look

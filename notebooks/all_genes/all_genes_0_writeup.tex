@@ -1,0 +1,328 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  pdftitle={SC Normalization notebook 0: Write-up (examining both observed and unobserved genes)},
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\title{SC Normalization notebook 0: Write-up (examining both observed
+and unobserved genes)}
+\author{}
+\date{\vspace{-2.5em}}
+
+\begin{document}
+\maketitle
+
+In this write-up for our single-cell normalization project, we get
+estimates for all genes regardless of whether they are observed in any
+of the cells or not. Then, we split up estimates based on whether the
+gene was observed or not. We calculate the contribution to total
+variation distance and squared Hellinger distance for observed and
+unobserved genes, respectively. We show that zero is always the best
+estimate for unobserved genes. In the next notebook, we only get
+estimates for observed genes (different than what we have here, because
+even the estimates for the observed genes were calculated with the
+unobserved genes present. This subtlety should affect some methods more
+than other).
+
+Last updated:
+
+\begin{verbatim}
+## August 31, 2026
+\end{verbatim}
+
+\textbf{Datasets:}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  NRCOS 515 6 month-post ASCT sample. We take a random sample of 200
+  PBMCs (from an available \textasciitilde6,000 cells). We treat the
+  observed counts per gene and cell as the ``ground truth'' (though we
+  know this is not the case). To simulate data loss that happens in
+  single-cell sequencing, we down-sample this matrix to create a new
+  ``observed'' counts matrix. We try several different down-sampling
+  proportions (0.1, 0.25, and 0.5).
+\item
+  CTA-seq data from Fahrenberger et al.~(2025). This sample is from
+  human cerebral organoids, and contains 18 cells. The dataset includes
+  counts from an ultra-deep sequencing run (cta-seq), as well as a
+  typical sequencing run. GTestimate was developed by these authors (and
+  thus, should work well on their data). We consider three settings
+
+  \begin{enumerate}
+  \def\labelenumii{\arabic{enumii})}
+  \tightlist
+  \item
+    Treat CTA-seq proportions as ground truth and 10x proportions for
+    the same cells as observed data,
+  \item
+    Treat CTA-seq proportions as ground truth. To get ``observed data,''
+    down-sample from CTA-seq data to mimic cellwise sparsity from 10x
+    data, and
+  \item
+    Treat 10x proportions as ground truth. To get ``observed data,''
+    down-sample from 10x data. This setting is similar to our approach
+    for data sets 1 and 3, so it is useful to see if the results are
+    more similar to the other CTA-seq settings, or to the other 10x
+    datasets we examine.
+  \end{enumerate}
+\item
+  B cell data from Zheng et al.~(2017) via DuoClustering2018
+  Bioconductor package. We treat the observed counts per gene and cell
+  as the ``ground truth'' (though we know this is not the case). To
+  simulate data loss that happens in single-cell sequencing, we
+  down-sample this matrix to create a new ``observed'' counts matrix. We
+  try several different down-sampling proportions (0.1, 0.25, and 0.5).
+\item
+  Smart-seq3 CD4+ Tcm/Naive naive T cells (Chuang et al.~2024). We only
+  use cells from donor 1 in the control setting. The dataset includes
+  Smart-seq3 data as well as regular 10x data. They are not for the same
+  cells, so cannot use the same setup from the CTA-seq setting. However,
+  the 10x data is useful to estimate a reasonable sparsity level for
+  downsampling. We perform quality control on both the SS3 and 10x data,
+  take a random sample of 200 cells from the SS3 data, and set
+  downsampling proportions that mimic the sparsity of the 10x data
+  (0.01, 0.02, and 0.04).
+\end{enumerate}
+
+\textbf{Normalization methods:}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  laplace: Laplace normalization with a pseudocount of 1.
+\item
+  gt\_modified: Modified Good-Turing. An extension of the original
+  Good-Turing algorithm in which returns the empirical frequency (rather
+  than the Good-Turing estimate) if the count, t, is greater than the
+  frequency of t+1.
+\item
+  npmle: Non-parametric maximum likelihood estimator (NPMLE) by Han et
+  al.~(2025), who show that it outperforms Good-Turing.
+\item
+  sanity: Algorithm by Breda et al.~(2021), which borrows information
+  across cells. Always estimates 0 for genes that are unobserved across
+  all cells.
+\item
+  GTestimate: Good-Turing-based estimate from Fahrenberger et
+  al.~(2025). Estimates exactly 0 for observed 0s.
+\item
+  eb: ``Empirical Bayes'' estimate, calculated separately for each cell.
+  This is essentially a well-chosen pseudocount that is allowed to
+  differ between cells.
+\item
+  eb\_global\_alpha: Same as \#6, but instead of a separate alpha
+  parameter calculated for each cell, we use the average alpha across
+  cells.
+\item
+  eb\_pb\_alpha: Similar to \#7, but instead of taking the average
+  across alphas, we pseudobulk the data to get a single alpha.
+\item
+  eb\_cluster\_pb: First cluster cells (standard Seurat pipeline), then
+  pseudobulk by cluster and get alpha0.
+\item
+  eb\_cluster\_avg: First cluster cells (standard Seurat pipeline), get
+  individual alpha0 estimates, and average by cluster.
+\item
+  bayNorm\_mean: ``Bayesian gene expression recovery, imputation and
+  normalization for single-cell RNA-sequencing data'' (Tang et
+  al.~2020). Returns modes of posterior estimates.
+\item
+  bayNorm\_mode: Same as above but returns means of posterior estimates.
+\item
+  bayNorm\_mean\_cond: Same as 11, but run separately for different
+  clusters.
+\item
+  npmle\_bayNorm: First estimate NPMLE (multiply by 10,000 and round),
+  then pass to bayNorm
+\item
+  bayNorm\_npmle: First estimate bayNorm (keep as counts), then pass to
+  NPMLE
+\item
+  npmle\_bayNorm\_cond: Same as 14 but with clusters as conditions for
+  bayNorm
+\item
+  bayNorm\_npmle\_cond: Same as 15 but with clusters as conditions for
+  bayNorm
+\end{enumerate}
+
+\textbf{Distance measures:}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Contribution to total variation distance (penalizes all estimation
+  errors equally). We can decompose the total variation distance as:
+  \begin{align*}
+  TVD & = \frac{1}{2}\sum |p_i^{\text{all genes}} - q_i^{\text{all genes}}|\\ 
+  & = \frac{1}{2}\sum |p_j^{\text{observed genes}} - q_j^{\text{observed genes}}| + \frac{1}{2}\sum |p_k^{\text{unobserved genes}} - q_k^{\text{unobserved genes}}|
+  \end{align*}
+\item
+  Contribution to squared Hellinger distance (greater penalty for errors
+  in estimating small probabilities. For example, estimating 0.01
+  instead of 0 is penalized more heavily than estimating 0.99 instead of
+  0.98). We can decompose squared Hellinger distance as:
+  \begin{align*}
+  H^2 & = {\frac{1}{2}\sum \Bigg(\sqrt{p_i^{\text{all genes}}} - \sqrt{q_i^{\text{all genes}}}\Bigg)^2}\\ & = \frac{1}{2}\sum \Bigg(\sqrt{p_j^{\text{observed genes}}} - \sqrt{q_j^{\text{observed genes}}}\Bigg)^2 + \frac{1}{2}\sum \Bigg(\sqrt{p_k^{\text{unobserved genes}}} - \sqrt{q_k^{\text{unobserved genes}}}\Bigg)^2
+  \end{align*}
+\end{enumerate}
+
+\textbf{Cases:}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Unobserved genes: we want to see if the best estimate for unobserved
+  genes is always zero (sanity, GTestimate), or if non-zero estimates
+  can perform better (laplace, gt\_modified, npmle, eb)
+\item
+  Observed genes: we want to see which methods perform the best on genes
+  which are observed in at least one cell
+\end{enumerate}
+
+\newpage
+
+\textbf{Case 1: Unobserved Genes}
+
+Conclusion: Zero is always the best estimate for genes that are
+unobserved across all cells. This is true regardless of dataset or
+distance metric. This observation justifies the common practice of
+filtering out unobserved genes (rather than trying to estimate their
+expression).
+
+\emph{jSSc data}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/jSSc_515/all_genes/TV_unobserved_box} \end{center}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/jSSc_515/all_genes/sq_hellinger_unobserved_box} \end{center}
+\newpage
+
+\emph{CTA-seq data}
+
+\emph{Setting 1: observed data is 10x}
+
+\begin{center}\includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/TV_unobserved_box_1} \includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_unobserved_box_1} \end{center}
+
+\emph{Setting 2: observed data is down-sampled CTA-seq data}
+
+\begin{center}\includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/TV_unobserved_box_2} \includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_unobserved_box_2} \end{center}
+
+\emph{Setting 3: observed data is down-sampled 10x data (10x is ground
+truth)}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/cta_seq/all_genes/TV_unobserved_box_3} \includegraphics[width=1\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_unobserved_box_3} \end{center}
+
+\emph{Zheng data}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/zheng/all_genes/TV_unobserved_box} \end{center}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/zheng/all_genes/sq_hellinger_unobserved_box} \end{center}
+
+\emph{Chuang data}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/chuang_ss3/all_genes/TV_unobserved_box} \end{center}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/chuang_ss3/all_genes/sq_hellinger_unobserved_box} \end{center}
+
+\newpage
+
+\textbf{Case 2: Observed Genes}
+
+\emph{jSSc data}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/jSSc_515/all_genes/TV_observed_box} \end{center}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/jSSc_515/all_genes/sq_hellinger_observed_box} \end{center}
+
+\emph{CTA-seq data}
+
+\emph{Setting 1: observed data is 10x}
+
+\begin{center}\includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/TV_observed_box_1} \includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_observed_box_1} \end{center}
+
+\emph{Setting 2: observed data is down-sampled CTA-seq data}
+
+\begin{center}\includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/TV_observed_box_2} \includegraphics[width=0.49\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_observed_box_2} \end{center}
+
+\emph{Setting 3: observed data is down-sampled 10x data (10x is ground
+truth)}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/cta_seq/all_genes/TV_observed_box_3} \includegraphics[width=1\linewidth]{../../plots/cta_seq/all_genes/sq_hellinger_observed_box_3} \end{center}
+
+\emph{Zheng data}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/zheng/all_genes/TV_observed_box} \end{center}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/zheng/all_genes/sq_hellinger_observed_box} \end{center}
+\newpage
+
+\emph{Chuang data}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/chuang_ss3/all_genes/TV_observed_box} \end{center}
+
+\begin{center}\includegraphics[width=1\linewidth]{../../plots/chuang_ss3/all_genes/sq_hellinger_observed_box} \end{center}
+
+\end{document}

@@ -539,7 +539,7 @@ tv_plot_unobserved_1 <- ggplot(df_unobserved_genes_1, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to TV distance) - Setting 1 (10x)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to TV distance) - Setting 1 \n(10x)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -592,7 +592,7 @@ tv_plot_unobserved_3 <- ggplot(df_unobserved_genes_3, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data (Contribution of unobserved genes to TV distance) - Setting 3 (10x downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data (Contribution of unobserved genes to TV distance) - Setting 3 \n(10x downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -701,7 +701,7 @@ sq_hellinger_plot_unobserved_1 <- ggplot(df_unobserved_genes_1, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to squared Hellinger distance) - Setting 1 (10x)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to squared Hellinger \ndistance) - Setting 1 (10x)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -727,7 +727,7 @@ sq_hellinger_plot_unobserved_2 <- ggplot(df_unobserved_genes_2, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to squared Hellinger distance) - Setting 2 \n(downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data \n(Contribution of unobserved genes to squared Hellinger \ndistance) - Setting 2 (downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -754,7 +754,7 @@ sq_hellinger_plot_unobserved_3 <- ggplot(df_unobserved_genes_3, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on cta-seq data (Contribution of unobserved genes to squared Hellinger distance) - Setting 3 (10x downsampling)") +
+  ggtitle("Comparing normalization methods on cta-seq data (Contribution of unobserved genes to squared Hellinger distance) - Setting 3 \n(10x downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
