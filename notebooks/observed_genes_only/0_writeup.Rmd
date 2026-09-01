@@ -47,6 +47,7 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 15. bayNorm_npmle: First estimate bayNorm (keep as counts), then pass to NPMLE
 16. npmle_bayNorm_cond: Same as 14 but with clusters as conditions for bayNorm
 17. bayNorm_npmle_cond: Same as 15 but with clusters as conditions for bayNorm
+18. npmle_clust_bayNorm: Get NPMLE estimates and cluster. Run bayNorm on raw data, using clusters from NPMLE as conditions.
 
 **Distance measures:**
 

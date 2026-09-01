@@ -232,14 +232,14 @@ TV_dist_list_observed_3 <- mapply(function(est_list, gp_mat) {
   lapply(est_list, function(est_mat) {
     TV_dist_mat(est_mat, gp_mat)
   })
-}, estimates_3_by_prop, setting_3_gp_list, SIMPLIFY = FALSE)
+}, estimates_3_by_prop, setting3_gp_list, SIMPLIFY = FALSE)
 
 # Calculate squared Hellinger distance
 sq_HELLINGER_dist_list_observed_3 <- mapply(function(est_list, gp_mat) {
   lapply(est_list, function(est_mat) {
     hellinger_sq_mat(est_mat, gp_mat)
   })
-}, estimates_3_by_prop, setting_3_gp_list, SIMPLIFY = FALSE)
+}, estimates_3_by_prop, setting3_gp_list, SIMPLIFY = FALSE)
 ```
 
 Now, we turn these into data frames for plotting

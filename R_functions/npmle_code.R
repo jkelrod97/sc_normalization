@@ -540,6 +540,9 @@ get_estimates <- function(mat,
     # 17: bayNorm (mean with conditions)
     add_est("bayNorm_npmle_cond",    estimate_bayNorm_npmle(mat, Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
+    # 18: Cluster with NPMLE + conditional bayNorm
+    add_est("npmle_clust_bayNorm",    estimate_npmle_clust_bayNorm(mat),
+            when = !is.null(bayNorm_conditions)) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -844,6 +847,29 @@ estimate_bayNorm_npmle <- function(mat, Conditions = NULL) {
   mat1
 }
 
+# Perform NPMLE, get clusters, then conditional bayNorm
+estimate_npmle_clust_bayNorm <- function(mat, dims = 1:6, resolution = 0.5, npcs = 50) {
+  # Get NPMLE est 
+  npmle_est <- pbapply(mat, 2, estimate_NPMLE, verbose = FALSE) 
+  # Set seed for reproducability
+  set.seed(15)
+  # Cluster based on NPMLE
+  seurat_obj <-
+    CreateSeuratObject(npmle_est) %>%
+      NormalizeData() %>%
+      FindVariableFeatures() %>%
+      ScaleData() %>%
+      RunPCA(npcs = npcs) %>%
+      FindNeighbors(dims = dims) %>%
+      FindClusters(resolution = resolution) %>%
+      RunUMAP(dims = dims)
+  Conditions <- seurat_obj$seurat_clusters
+  # Run bayNorm
+  bay_mat <- estimate_bayNorm(mat, version = "mean", Conditions = Conditions)
+  # Return output
+  bay_mat
+}
+
 # Get cell-wise proportions
 cell_props <- function(mat) {
   mat0 <- sweep(mat, 2, colSums(mat), "/")
@@ -884,5 +910,6 @@ estimator_colors <- c(
   npmle_bayNorm = "cyan4",
   bayNorm_npmle = "green3",
   npmle_bayNorm_cond = "navy",
-  bayNorm_npmle_cond = "beige"
+  bayNorm_npmle_cond = "beige",
+  npmle_clust_bayNorm = "red3"
 )
