@@ -78,7 +78,7 @@ We also get ground proportions and observed counts for each set of observed gene
 
 ```{r}
 # Observed genes by downsampling proportion
-observed_genes_by_prop <- downsampled_mats %>% lapply(get_genes) %>% setNames(prop_umis_to_keep)
+observed_genes_by_prop <- downsampled_mats %>% lapply(get_observed_genes) %>% setNames(prop_umis_to_keep)
 
 # Ground proportions by downsampling proportion (exclude unobserved genes)
 gp_by_prop <- mapply(function(genes){b_cells_200[genes, ] %>% cell_props()},
