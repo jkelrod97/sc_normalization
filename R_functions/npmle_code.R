@@ -859,6 +859,11 @@ get_observed_genes <- function(mat){rownames(mat)[(rowSums(mat) != 0)]}
 # Get list of unobserved genes given a counts matrix
 get_unobserved_genes <- function(mat){rownames(mat)[(rowSums(mat) == 0)]}
 
+# Function that calculates cell-wise sparsity of a counts matrix (rounded to 2 decimal places)
+sparsity <- function(mat) {
+  round((1 - colMeans(mat != 0)), 2)
+}
+
 # For plotting
 estimator_colors <- c(
   npmle       = "#1b9e77",

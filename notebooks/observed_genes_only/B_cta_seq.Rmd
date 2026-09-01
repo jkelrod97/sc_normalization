@@ -44,11 +44,6 @@ source(paste0(project_path, "/R_functions/npmle_code.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
-
-# Function that calculates cell-wise sparsity of a counts matrix (rounded to 2 decimal places)
-sparsity <- function(mat) {
-   round((1 - colMeans(mat != 0)), 2)
-}
 ```
 
 Now, we load in the CTA-seq data (18 cells) and the typically sequenced data (20,215 cells). 
