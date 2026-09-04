@@ -117,6 +117,8 @@ downsample_to_match_sparsity <- function(counts_vec, sparsity_match, starting_pr
     # Down-sample using prop
     mat0 <- downsampleMatrix(counts_mat, prop) 
   }
+  # Want to see props
+  print(prop)
   # Return down-sampled matrix
   return(mat0)
 }
