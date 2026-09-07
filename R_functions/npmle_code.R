@@ -28,6 +28,7 @@ library(tidyverse)
 library(MASS)
 library(tidytext)
 library(bayNorm)
+library(SAVER)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -543,6 +544,8 @@ get_estimates <- function(mat,
     # 18: Cluster with NPMLE + conditional bayNorm
     add_est("npmle_clust_bayNorm",    estimate_npmle_clust_bayNorm(mat),
             when = !is.null(bayNorm_conditions)) %>%
+    # 19: SAVER
+    add_est("SAVER",    estimate_saver(mat)) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -868,6 +871,13 @@ estimate_npmle_clust_bayNorm <- function(mat, dims = 1:6, resolution = 0.5, npcs
   bay_mat <- estimate_bayNorm(mat, version = "mean", Conditions = Conditions)
   # Return output
   bay_mat
+}
+
+estimate_saver <- function(mat) {
+  CORES <- parallel::detectCores() - 1
+  results <- saver(mat, ncores = CORES)
+  est_norm <- results$estimate %>% cell_props
+  est_norm
 }
 
 # Get cell-wise proportions
