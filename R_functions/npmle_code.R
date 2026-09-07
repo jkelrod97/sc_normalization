@@ -29,6 +29,7 @@ library(MASS)
 library(tidytext)
 library(bayNorm)
 library(SAVER)
+library(Matrix)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -548,7 +549,7 @@ get_estimates <- function(mat,
     add_est("SAVER",    estimate_saver(mat)) %>%
     # 20: SAVER cond
     add_est("SAVER_cond",    estimate_saver(mat, Conditions = bayNorm_conditions),
-            when = !is.null(bayNorm_conditions)) %>%
+          when = !is.null(bayNorm_conditions)) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -877,6 +878,9 @@ estimate_npmle_clust_bayNorm <- function(mat, dims = 1:6, resolution = 0.5, npcs
 }
 
 estimate_saver <- function(mat, Conditions = NULL) {
+  # Turn mat into sparse matrix (avoids SAVER bug caused by regular matrices having two classes--matrix and array)
+  mat <- Matrix(mat)
+  # Get number of cores
   CORES <- parallel::detectCores() - 1
   if (!is.null(Conditions)) {
     # Make sure order is consistent
