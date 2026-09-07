@@ -546,6 +546,9 @@ get_estimates <- function(mat,
             when = !is.null(bayNorm_conditions)) %>%
     # 19: SAVER
     add_est("SAVER",    estimate_saver(mat)) %>%
+    # 20: SAVER cond
+    add_est("SAVER_cond",    estimate_saver(mat, Conditions = bayNorm_conditions),
+            when = !is.null(bayNorm_conditions)) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -873,11 +876,38 @@ estimate_npmle_clust_bayNorm <- function(mat, dims = 1:6, resolution = 0.5, npcs
   bay_mat
 }
 
-estimate_saver <- function(mat) {
+estimate_saver <- function(mat, Conditions = NULL) {
   CORES <- parallel::detectCores() - 1
-  results <- saver(mat, ncores = CORES)
-  est_norm <- results$estimate %>% cell_props
-  est_norm
+  if (!is.null(Conditions)) {
+    # Make sure order is consistent
+    cond <- Conditions[colnames(mat)]
+    # Split matrix into groups
+    cell_groups <- split(colnames(mat), cond)
+    # Run SAVER by group
+    est_list <- lapply(cell_groups, function(cells) {
+      # Run SAVER
+      results <- saver(mat[, cells, drop = FALSE], ncores = CORES)
+      # Get estimate
+      est <- results$estimate
+      # Return
+      est
+    })
+    # Put back into matrix
+    est_mat <- do.call(cbind, est_list)
+    # Put back in original column order
+    est_mat <- est_mat[, colnames(mat), drop = FALSE]  
+    # Normalize
+    est_norm <- cell_props(est_mat)
+    # Return
+    est_norm
+  } else {
+    # Run SAVER
+    results <- saver(mat, ncores = CORES)
+    # Normalize
+    est_norm <- results$estimate %>% cell_props()
+    # Return
+    est_norm
+  }
 }
 
 # Get cell-wise proportions
@@ -921,5 +951,7 @@ estimator_colors <- c(
   bayNorm_npmle = "green3",
   npmle_bayNorm_cond = "navy",
   bayNorm_npmle_cond = "beige",
-  npmle_clust_bayNorm = "red3"
+  npmle_clust_bayNorm = "red3",
+  SAVER = "sienna",
+  SAVER_cond = "bisque2"
 )
