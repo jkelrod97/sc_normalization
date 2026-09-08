@@ -950,17 +950,18 @@ estimate_scImpute <- function(mat, Conditions = NULL, Kcluster = 1) {
   # Get number of cores
   CORES <- parallel::detectCores() - 1
   # Run scImpute
-  # No Conditions
   if (is.null(Conditions)) {
     scimpute(count_path = paste0(temp_path, "/mat.csv"),
              out_dir = paste0(temp_path, "/output/"),
              Kcluster = Kcluster,
              ncores = CORES)
   } else {
+    # Convert Conditions to character vector
+    LABELS <- as.character(Conditions)
     scimpute(count_path = paste0(temp_path, "/mat.csv"),
              out_dir = paste0(temp_path, "/output/"),
              labeled = TRUE,
-             labels = Conditions,
+             labels = LABELS,
              ncores = CORES)
   }
   # Read in output and convert to numeric matrix
