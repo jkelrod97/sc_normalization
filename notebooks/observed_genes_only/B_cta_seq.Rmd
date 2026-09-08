@@ -35,6 +35,7 @@ library(MASS)
 library(tidyverse)
 library(bayesrules)
 library(patchwork)
+library(rstatix)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -459,5 +460,19 @@ sq_hellinger_plot_observed_3
 
 # Save as png
 ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/sq_hellinger_box_3.png"), sq_hellinger_plot_observed_3, height = 12, width = 28)
+```
+
+An additional question: We are curious as to whether 10x capture is truly random, or whether it may differ depending on the gene. To investigate this, we perform a Chi-squared goodness-of-fit test on each pair of CTA-seq and 10x proportions.
+
+```{r}
+chisq_test_output <- 
+  mapply(function(tenx_cell, cta_cell){
+    obs_gen <- cta_cell[cta_cell != 0] %>% names()
+    tenx_cell <- tenx_cell[obs_gen]; cta_cell <- cta_cell[obs_gen]
+    chisq_test(x = tenx_cell, p = cta_cell, rescale.p = T)},
+         asplit(cta_seq_typical_small, 2),
+         asplit(cell_props(cta_seq_deep), 2), SIMPLIFY = F)
+
+chisq_test_output
 ```
 
