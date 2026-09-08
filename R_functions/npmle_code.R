@@ -30,6 +30,7 @@ library(tidytext)
 library(bayNorm)
 library(SAVER)
 library(Matrix)
+library(SCnorm)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -550,6 +551,11 @@ get_estimates <- function(mat,
     # 20: SAVER cond
     add_est("SAVER_cond",    estimate_saver(mat, Conditions = bayNorm_conditions),
           when = !is.null(bayNorm_conditions)) %>%
+    # 21: SCnorm
+    add_est("SCnorm",    estimate_SCnorm(mat)) %>%
+    # 22: SCnorm_cond
+    add_est("SCnorm_cond",    estimate_SCnorm(mat, Conditions = bayNorm_conditions),
+            when = !is.null(bayNorm_conditions)) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -914,6 +920,16 @@ estimate_saver <- function(mat, Conditions = NULL) {
   }
 }
 
+estimate_SCnorm <- function(mat, Conditions = NULL) {
+  # If there are no conditions, set all cells to condition 1
+  if (is.null(Conditions)) {
+    Conditions <- rep(1, ncol(mat)) %>% setNames(colnames(mat))
+  }
+  result <- SCnorm(mat, Conditions = Conditions)
+  out_mat <- result@assays@data$normcounts
+  out_norm <- cell_props(out_mat)
+}
+
 # Get cell-wise proportions
 cell_props <- function(mat) {
   mat0 <- sweep(mat, 2, colSums(mat), "/")
@@ -957,5 +973,7 @@ estimator_colors <- c(
   bayNorm_npmle_cond = "beige",
   npmle_clust_bayNorm = "red3",
   SAVER = "sienna",
-  SAVER_cond = "bisque2"
+  SAVER_cond = "bisque2",
+  SCnorm = "black",
+  SCnorm_cond = "white"
 )

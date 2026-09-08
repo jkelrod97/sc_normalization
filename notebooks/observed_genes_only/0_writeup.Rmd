@@ -50,6 +50,8 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 18. npmle_clust_bayNorm: Get NPMLE estimates and cluster. Run bayNorm on raw data, using clusters from NPMLE as conditions.
 19. SAVER: Single-cell Analysis Via Expression Recovery
 20. SAVER_cond: Same as 19, but run separately for different clusters.
+21. SCnorm: SCnorm groups genes based on their count-depth relationship and within each group applies a quantile regression to estimate scaling factors to remove the effect of sequencing depth from the counts
+22. SCnorm_cond: Same as 21, but run separately for different clusters.
 
 **Distance measures:**
 
