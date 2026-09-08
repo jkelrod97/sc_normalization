@@ -31,6 +31,7 @@ library(bayNorm)
 library(SAVER)
 library(Matrix)
 library(SCnorm)
+library(scImpute)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -556,6 +557,13 @@ get_estimates <- function(mat,
     # 22: SCnorm_cond
     add_est("SCnorm_cond",    estimate_SCnorm(mat, Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
+    # 23: scImpute 
+    # (with conditions)
+    add_est("scImpute",    estimate_scImpute(mat, Conditions = bayNorm_conditions),
+            when = !is.null(bayNorm_conditions)) %>%
+    # (without conditions)
+    add_est("scImpute",    estimate_scImpute(mat),
+            when = is.null(bayNorm_conditions)) %>%    
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -930,6 +938,42 @@ estimate_SCnorm <- function(mat, Conditions = NULL) {
   out_norm <- cell_props(out_mat)
 }
 
+estimate_scImpute <- function(mat, Conditions = NULL, Kcluster = 1) {
+  # Get working directory
+  current_directory <- getwd()
+  # Path to new temp folder
+  temp_path <- paste0(current_directory, "/temp_scimpute")
+  # Create temp folder
+  dir.create(temp_path)
+  # Save matrix as CSV
+  write.csv(mat, paste0(temp_path, "/mat.csv"), row.names = TRUE, col.names = TRUE)
+  # Get number of cores
+  CORES <- parallel::detectCores() - 1
+  # Run scImpute
+  # No Conditions
+  if (is.null(Conditions)) {
+    scimpute(count_path = paste0(temp_path, "/mat.csv"),
+             out_dir = paste0(temp_path, "/output/"),
+             Kcluster = Kcluster,
+             ncores = CORES)
+  } else {
+    scimpute(count_path = paste0(temp_path, "/mat.csv"),
+             out_dir = paste0(temp_path, "/output/"),
+             labeled = TRUE,
+             labels = Conditions,
+             ncores = CORES)
+  }
+  # Read in output and convert to numeric matrix
+  out_counts <- read.table(paste0(temp_path, "/output/scimpute_count.csv"), sep = ",", row.names = 1, header = TRUE) %>%
+    as.matrix()
+  # Normalize
+  out_norm <- out_counts %>% cell_props()
+  # Delete temp folder
+  unlink(temp_path, recursive = TRUE)
+  # Return normalized output
+  out_norm
+}
+
 # Get cell-wise proportions
 cell_props <- function(mat) {
   mat0 <- sweep(mat, 2, colSums(mat), "/")
@@ -975,5 +1019,6 @@ estimator_colors <- c(
   SAVER = "sienna",
   SAVER_cond = "bisque2",
   SCnorm = "black",
-  SCnorm_cond = "white"
+  SCnorm_cond = "white",
+  scImpute = "cadetblue3"
 )
