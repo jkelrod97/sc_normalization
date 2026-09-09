@@ -20,13 +20,10 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 
 **Datasets:**
 
-1.	NRCOS 515 6 month-post ASCT sample. We take a random sample of 200 PBMCs (from an available ~6,000 cells). We treat the observed counts per gene and cell as the “ground truth” (though we know this is not the case). To simulate data loss that happens in single-cell sequencing, we down-sample this matrix to create a new “observed” counts matrix. We try several different down-sampling proportions. 
-2.	CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq), as well as a typical sequencing run. GTestimate was developed by these authors (and thus, should work well on their data). We consider three settings 
+1.	CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq), as well as a typical sequencing run. GTestimate was developed by these authors (and thus, should work well on their data). We consider three settings 
     1) Treat CTA-seq proportions as ground truth and 10x proportions for the same cells as observed data,
     2) Treat CTA-seq proportions as ground truth. To get "observed data," down-sample from CTA-seq data to mimic cellwise sparsity from 10x data, and
-    3) Treat 10x proportions as ground truth. To get "observed data," down-sample from 10x data. This setting is similar to our approach for data sets 1 and 3, so it is useful to see if the results are more similar to the other CTA-seq settings, or to the other 10x datasets we examine.
-3.	B cell data from Zheng et al. (2017) via DuoClustering2018 Bioconductor package. We treat the observed counts per gene and cell as the “ground truth” (though we know this is not the case). To simulate data loss that happens in single-cell sequencing, we down-sample this matrix to create a new “observed” counts matrix. We try several different down-sampling proportions (0.1, 0.25, and 0.5).
-4.  Smart-seq3 CD4+ Tcm/Naive naive T cells (Chuang et al. 2024). We only use cells from donor 1 in the control setting. The dataset includes Smart-seq3 data as well as regular 10x data. They are not for the same cells, so cannot use the same setup from the CTA-seq setting. However, the 10x data is useful to estimate a reasonable sparsity level for downsampling. We perform quality control on both the SS3 and 10x data, and take a random sample of 200 cells from the SS3 data. We consider two different downsampling approaches: 1) uniform downsampling proportions (same proportion applied to all cells) such that the MLE no longer performs well, and 2) Rank cell depths for all 200 SS3 cells as well as 200 randomly sampled 10x cells. Downsample SS3 data such that the new count matches the count for the 10x cell with the same rank. This gives our downsampled counts depths that actually mimic 10x depths.
+2.  Smart-seq3 CD4+ Tcm/Naive naive T cells (Chuang et al. 2024). We only use cells from donor 1 in the control setting. The dataset includes Smart-seq3 data as well as regular 10x data. They are not for the same cells, so cannot use the same setup from the CTA-seq setting. However, the 10x data is useful to estimate reasonable down-sampling proportions . We perform quality control on both the SS3 and 10x data, and take a random sample of 200 cells from the SS3 data. We then rank cell depths for all 200 SS3 cells as well as 200 randomly sampled 10x cells. We down-sample SS3 data such that the new count matches the count for the 10x cell with the same rank. This gives our down-sampled counts depths that actually mimic 10x depths.
 
 **Normalization methods:**
 
@@ -67,17 +64,6 @@ $$
 H^2 = {\frac{1}{2}\sum \Bigg(\sqrt{p_i^{\text{observed}}} - \sqrt{q_i^{\text{estimated}}}\Bigg)^2}\\ 
 $$
 
-\newpage
-
-*jSSc data*
-
-```{r, out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "jSSc_515/observed_genes_only/TV_box.png"))
-knitr::include_graphics(file.path(fig_dir, "jSSc_515/observed_genes_only/sq_hellinger_box.png"))
-```
-
-\newpage
-
 *CTA-seq data*
 
 *Setting 1: observed data is 10x*
@@ -98,36 +84,10 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/observed_genes_only",
 
 \newpage
 
-*Setting 3: observed data is down-sampled 10x data (10x is ground truth)*
-
-```{r, out.width="100%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq/observed_genes_only/TV_box_3.png"))
-knitr::include_graphics(file.path(fig_dir, "cta_seq/observed_genes_only/sq_hellinger_box_3.png"))
-```
-
-\newpage
-
-*Zheng data*
-
-```{r, out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "zheng/observed_genes_only/TV_box.png"))
-knitr::include_graphics(file.path(fig_dir, "zheng/observed_genes_only/sq_hellinger_box.png"))
-```
-\newpage
-
-*Chuang data (trying a few uniform downsampling proportions)*
-
-```{r, out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "chuang_ss3/observed_genes_only/TV_box.png"))
-knitr::include_graphics(file.path(fig_dir, "chuang_ss3/observed_genes_only/sq_hellinger_box.png"))
-```
-
-\newpage
-
 *Chuang data (adaptive downsampling proportions via rank-matching with 10x data)*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "chuang_ss3_E",
+knitr::include_graphics(file.path(fig_dir, "chuang_ss3",
                                   c("TV_box.png",
                                     "sq_hellinger_box.png")))
 ```
