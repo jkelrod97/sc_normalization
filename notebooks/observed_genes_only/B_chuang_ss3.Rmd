@@ -1,18 +1,17 @@
 ---
-title: "SC Normalization notebook E: Chuang et al. (2024) Smart-seq3 (observed genes only)"
+title: "SC Normalization notebook B: Chuang et al. (2024) Smart-seq3 (observed genes only)"
 output: html_notebook
 ---
 
 In this project, we compare several single-cell normalization methods. 
 
-**This notebook explores the same data set as Notebook D, but uses a different downsampling approach.**
-
-Each notebook tests the methods on a different data set. In this fourth notebook, 
+Each notebook tests the methods on a different data set. In this second notebook, 
 we consider smartseq-3 CD4+ T cell data from Chuang et al. (2024). 
 
 To evaluate these methods, we treat the deep sequenced cells as the "true counts." We
-then down-sample the original counts for each cell, keeping a proportion p of the 
-original reads. We experiment with several different values of p between 0 and 1. 
+use the accompanying 10x data to pick realistic downsampling proportions (which we allow to vary by cell).
+Essentially, we are creating fake 10x data by downsampling the smartseq-3 data. The approach is explained
+in more detail below.
 
 We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory. 

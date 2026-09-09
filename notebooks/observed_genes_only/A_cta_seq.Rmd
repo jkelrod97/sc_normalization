@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization notebook B: CTA-seq (observed genes only)"
+title: "SC Normalization notebook A: CTA-seq (observed genes only)"
 output: html_notebook
 ---
 
