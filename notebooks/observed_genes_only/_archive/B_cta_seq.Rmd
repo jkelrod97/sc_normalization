@@ -477,7 +477,14 @@ chisq_test_output <-
          asplit(cta_seq_typical_small, 2),
          asplit(cell_props(cta_seq_deep), 2), SIMPLIFY = F)
 
+# Save as txt
+sink(paste0(project_path, "/data/cta_seq_data/goodness_of_fit/chisq_test.txt"))
+
+# Print
 chisq_test_output
+
+# Close the connection
+sink(NULL)
 ```
 
 
