@@ -462,17 +462,22 @@ sq_hellinger_plot_observed_3
 ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/sq_hellinger_box_3.png"), sq_hellinger_plot_observed_3, height = 12, width = 28)
 ```
 
-An additional question: We are curious as to whether 10x capture is truly random, or whether it may differ depending on the gene. To investigate this, we perform a Chi-squared goodness-of-fit test on each pair of CTA-seq and 10x proportions.
+An additional question: We are curious as to whether 10x capture is truly random, or whether it may differ depending on the gene. 
+
+To investigate this, we perform a Chi-squared goodness-of-fit test on each pair of CTA-seq and 10x proportions.
+
+Since many of our counts are small, the Chi-squared distribution may not be a good fit. To get around this problem, we build our own distribution of Chi-squared statistics (Monte Carlo approach) after sampling from the expected CTA-seq proportions, and then calculate the p-value for the observed counts using this distribution. For all but one cell, we fail to reject the null (that the 10x data is a random sample from the 'ground truth' CTA-seq distribution).
 
 ```{r}
 chisq_test_output <- 
   mapply(function(tenx_cell, cta_cell){
     obs_gen <- cta_cell[cta_cell != 0] %>% names()
     tenx_cell <- tenx_cell[obs_gen]; cta_cell <- cta_cell[obs_gen]
-    chisq_test(x = tenx_cell, p = cta_cell, rescale.p = T)},
+    chisq_test(x = tenx_cell, p = cta_cell, rescale.p = T, simulate.p.value = T)},
          asplit(cta_seq_typical_small, 2),
          asplit(cell_props(cta_seq_deep), 2), SIMPLIFY = F)
 
 chisq_test_output
 ```
+
 
