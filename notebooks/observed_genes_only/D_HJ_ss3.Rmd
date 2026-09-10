@@ -35,101 +35,56 @@ Load in smart-seq3 data.
 path_to_HJ_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/")
 
 # Load in Smart-seq3 data
-ss3 <- readRDS(paste0(path_to_HJ_dat, ))
-```
+ss3 <- read.table(paste0(path_to_HJ_dat, "HCA.readcounts.PBMC.txt"),
+                  header = TRUE,
+                  row.names = 1) %>% 
+  as.matrix()
 
-We will look at all cell types and donors in the control condition (non-stimulated cells).
-
-```{r}
-ss3_Ctrl <- subset(ss3, condition == "Ctrl")
-```
-
-Let's do some basic QC before we move on.
-
-```{r}
-ss3_Ctrl[["percent.mt"]] <- PercentageFeatureSet(ss3_Ctrl, pattern = "^MT-", assay = "RNA")
-
-# Now, look check violin plots for:
-#    - nFeature_RNA: number of unique genes expressed per cell
-#    - nCount_RNA: total number of RNA transcripts detected per cell
-#    - percent.mt: percentage of reads that map to the mitochondrial genome, and
-#    - percent.ribo: percentage of reads that map to the ribosomal genome.
-VlnPlot(ss3_Ctrl, features = c("nFeature_RNA"), pt.size = 0, group.by = "donor")
-VlnPlot(ss3_Ctrl, features = c("nCount_RNA"), pt.size = 0, group.by = "donor")
-VlnPlot(ss3_Ctrl, features = c("percent.mt"), pt.size = 0, group.by = "donor")
-
-# Identify cells as "outliers" if median absolute deviation for these metrics >= 3
-# Adaptive thresholds are calculated separately for each library
-qc.nCount_RNA <- isOutlier(ss3_Ctrl$nCount_RNA, log = TRUE, type = "both", batch = ss3_Ctrl$donor)
-qc.nFeature_RNA  <- isOutlier(ss3_Ctrl$nFeature_RNA, log = TRUE, type="both", batch = ss3_Ctrl$donor)
-qc.percent.mt <- isOutlier(ss3_Ctrl$percent.mt, log = FALSE, type = "higher", batch = ss3_Ctrl$donor)
-
-# Indicator for whether a cell is an outlier by at least one of this metrics
-ss3_Ctrl$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
-
-# How many cells do we have before filtering?
-print(paste0("cells before filtering: ", ncol(ss3_Ctrl))) # 1259
-
-# Remove outliers
-ss3_Ctrl <- subset(ss3_Ctrl,
-                     outlier_status == F)
-# Remove outlier_status variable
-ss3_Ctrl$outlier_status <- NULL
-
-# How many cells do we have after filtering?
-print(paste0("cells after filtering: ", ncol(ss3_Ctrl))) # 1175
-
-# Check plots again
-VlnPlot(ss3_Ctrl, features = c("nFeature_RNA"), pt.size = 0, group.by = "donor")
-VlnPlot(ss3_Ctrl, features = c("nCount_RNA"), pt.size = 0, group.by = "donor")
-VlnPlot(ss3_Ctrl, features = c("percent.mt"), pt.size = 0, group.by = "donor")
+# Load in annotations
+annot <- read.table(paste0(path_to_HJ_dat, "Smart3.PBMC.annotated.txt"),
+                    header = TRUE,
+                    sep = "\t")
+rownames(annot) <- annot$cellID
+annot$cellID <- NULL
 ```
 
 We will sample 200 random cells.
 
 ```{r}
 # Set seed
-set.seed(140)
+set.seed(125)
 
 # Get indices
-ss3_idx <- sample(ncol(ss3_Ctrl), 200)
+ss3_idx <- sample(ncol(ss3), 200)
 
 # Take sample of 200 cells
-ss3_Ctrl_200 <- ss3_Ctrl@assays$RNA@counts[, ss3_idx]
+ss3_200 <- ss3[, ss3_idx]
 
-# Replace white space in column names with underscore
-colnames(ss3_Ctrl_200) <- gsub(" ", "_", colnames(ss3_Ctrl_200))
+# Get annotations for these cells
+annot_200 <- annot[colnames(ss3_200), ]
 ```
 
-Let's take do some QC on the 10x data.
+We also load in a comparable 10x dataset from Mereu et al. (2020): https://www.nature.com/articles/s41587-020-0469-4#data-availability
 
 ```{r}
-tenx <- readRDS(paste0(project_path, "/data/chuang_ss3/orig_data/GSE270917_Seurat_Object_10X.rds"))
-tenx_Ctrl <- subset(tenx, condition == "Ctrl")
+# Path to data
+path_to_mereu_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/Mereu_10x/")
 
-tenx_Ctrl[["percent.mt"]] <- PercentageFeatureSet(tenx_Ctrl, pattern = "^MT-", assay = "RNA")
+# Load in Mereu data
+mereu_10x <- read.table(paste0(path_to_mereu_dat, "GSE133535_10X2x5Kcell250Kreads_human_exp_mat.tsv"),
+                  header = TRUE,
+                  row.names = 1) %>% 
+  as.matrix()
 
-# Identify cells as "outliers" if median absolute deviation for these metrics >= 3
-# Adaptive thresholds are calculated separately for each library
-qc.nCount_RNA <- isOutlier(tenx_Ctrl$nCount_RNA, log = TRUE, type = "both", batch = tenx_Ctrl$donor)
-qc.nFeature_RNA  <- isOutlier(tenx_Ctrl$nFeature_RNA, log = TRUE, type="both", batch = tenx_Ctrl$donor)
-qc.percent.mt <- isOutlier(tenx_Ctrl$percent.mt, log = FALSE, type = "higher", batch = tenx_Ctrl$donor)
+# Load in Mereu metadata
+mereu_10x <- read.table(paste0(path_to_mereu_dat, "GSE133535_10X2x5Kcell250Kreads_human_metada.tsv"),
+                  header = TRUE,
+                  row.names = 1) %>% 
+  as.matrix()
 
-# Indicator for whether a cell is an outlier by at least one of this metrics
-tenx_Ctrl$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
-
-# How many cells do we have before filtering?
-print(paste0("cells before filtering: ", ncol(tenx_Ctrl))) # 4590
-
-# Remove outliers
-tenx_Ctrl <- subset(tenx_Ctrl,
-                     outlier_status == F)
-# Remove outlier_status variable
-tenx_Ctrl$outlier_status <- NULL
-
-# How many cells do we have after filtering?
-print(paste0("cells after filtering: ", ncol(tenx_Ctrl))) # 4232
 ```
+
+
 
 
 Ok, now let's explore the total counts for each cell in both data sets. Our goal is to downsampled the SS3 data in a way that realistically mimics the 10x data.

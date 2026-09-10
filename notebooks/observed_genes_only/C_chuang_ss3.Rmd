@@ -107,7 +107,7 @@ ss3_Ctrl_200 <- ss3_Ctrl@assays$RNA@counts[, ss3_idx]
 colnames(ss3_Ctrl_200) <- gsub(" ", "_", colnames(ss3_Ctrl_200))
 ```
 
-Let's take do some QC on the 10x data.
+Let's do some QC on the 10x data.
 
 ```{r}
 tenx <- readRDS(paste0(project_path, "/data/chuang_ss3/orig_data/GSE270917_Seurat_Object_10X.rds"))
