@@ -290,7 +290,7 @@ sq_hellinger_plot <- ggplot(df, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, all CD4+ T cells, both donors) \n(Hellinger distance)") +  
+  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, all CD4+ T cells, both donors) \n(squared Hellinger distance)") +  
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
