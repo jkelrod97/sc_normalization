@@ -519,45 +519,21 @@ get_estimates <- function(mat,
     add_est("eb",              estimate_eb(mat, ACROSS = "cells")) %>%
     # 7: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
     add_est("eb_global_alpha", estimate_eb_global_alpha(mat)) %>%
-    # 8: Empirical Bayes shrinkage with global alpha via pseudobulk (Gamma-Poisson)
-    add_est("eb_pb_alpha",     estimate_eb_pb_alpha(mat)) %>%
-    # 9-10: Empirical Bayes shrinkage with separate alpha for each cluster (Gamma-Poisson)
-    # (Only works if we have a reasonable number of cells, say, 100)
-    add_est("eb_cluster_pb",   estimate_eb_cluster_pb(mat, dims = dims, resolution = resolution, npcs = npcs),
-            when = ncol(mat) > 100) %>%
-    add_est("eb_cluster_avg",  estimate_eb_cluster_avg(mat, dims = dims, resolution = resolution, npcs = npcs),
-            when = ncol(mat) > 100) %>%
-    # 11: bayNorm (mean)
+    # 8: bayNorm (mean)
     add_est("bayNorm_mean",    estimate_bayNorm(mat, version = "mean")) %>%
-    # 12: bayNorm (mode)
+    # 9: bayNorm (mode)
     add_est("bayNorm_mode",    estimate_bayNorm(mat, version = "mode")) %>%
-    # 13: bayNorm (mean with conditions)
+    # 10: bayNorm (mean with conditions)
     add_est("bayNorm_mean_cond",    estimate_bayNorm(mat, version = "mean", Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
-    # 14: NPMLE, then bayNorm
-    add_est("npmle_bayNorm",    estimate_npmle_bayNorm(mat)) %>%
-    # 15: bayNorm, then NPMLE:
-    add_est("bayNorm_npmle",    estimate_bayNorm_npmle(mat)) %>%
-    # 16: NPMLE, then bayNorm (mean with conditions)
-    add_est("npmle_bayNorm_cond",    estimate_npmle_bayNorm(mat, Conditions = bayNorm_conditions),
-            when = !is.null(bayNorm_conditions)) %>%
-    # 17: bayNorm (mean with conditions)
-    add_est("bayNorm_npmle_cond",    estimate_bayNorm_npmle(mat, Conditions = bayNorm_conditions),
-            when = !is.null(bayNorm_conditions)) %>%
-    # 18: Cluster with NPMLE + conditional bayNorm
-    add_est("npmle_clust_bayNorm",    estimate_npmle_clust_bayNorm(mat),
-            when = !is.null(bayNorm_conditions)) %>%
-    # 19: SAVER
+    # 11: SAVER
     add_est("SAVER",    estimate_saver(mat)) %>%
-    # 20: SAVER cond
+    # 12: SAVER cond
     add_est("SAVER_cond",    estimate_saver(mat, Conditions = bayNorm_conditions),
           when = !is.null(bayNorm_conditions)) %>%
-    # 21: SCnorm
+    # 13: SCnorm
     add_est("SCnorm",    estimate_SCnorm(mat)) %>%
-    # 22: SCnorm_cond
-    add_est("SCnorm_cond",    estimate_SCnorm(mat, Conditions = bayNorm_conditions),
-            when = !is.null(bayNorm_conditions)) %>%
-    # 23: scImpute 
+    # 14: scImpute 
     # (with conditions)
     add_est("scImpute",    estimate_scImpute(mat, Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
@@ -682,156 +658,6 @@ estimate_eb_global_alpha <- function(mat) {
   return (eb_estimates_norm)
 }
 
-estimate_eb_pb_alpha <- function(mat) {
-  # 1. Pseudobulk the matrix
-  pb_vec <- rowSums(mat)
-  # 2. ESTIMATE PRIOR
-  # Get parameters of negative binomial counts
-  nb_param <- fitdistr(pb_vec, "negative binomial")$estimate %>%
-    t() %>%
-    as_tibble(rownames = "cell") %>%
-    transmute(cell, r = size, p = size/(size + mu))
-  # Use above parameters to estimate prior gamma parameters
-  prior_gamma_param <- nb_param %>%
-    transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
-  
-  # 3. Get global alpha
-  global_alpha <- prior_gamma_param$alpha0 
-  
-  # 4. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
-  eb_estimates <- sapply(1:ncol(mat),
-                         function(cell_id){
-                           # Posterior alpha parameter (y + alpha0)
-                           ALPHA <- mat[, cell_id] + global_alpha
-                           ALPHA
-                         }) 
-  # Normalize
-  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
-  # Set column names
-  colnames(eb_estimates_norm) <- colnames(mat)
-  # Return
-  return (eb_estimates_norm)
-}
-
-estimate_eb_cluster_pb <- function(mat, dims = 1:5, resolution = 0.8, npcs = 50) {
-  # 1. Standard Seurat pipeline
-  seurat_obj <- CreateSeuratObject(mat) %>%
-    NormalizeData() %>%
-    FindVariableFeatures() %>%
-    ScaleData() %>%
-    RunPCA(npcs = npcs) %>%
-    FindNeighbors(dims = dims) %>%
-    FindClusters(resolution = resolution) %>%
-    RunUMAP(dims = dims)
-  
-  # 2. Pseudobulk by cluster
-  # Add g to make acceptable variable name
-  seurat_obj$seurat_clusters <- paste0("g", seurat_obj$seurat_clusters)
-  # Make sure order matches up
-  grp <- factor(seurat_obj$seurat_clusters[colnames(mat)])
-  # Get cell membership matrix 
-  ind <- Matrix::sparse.model.matrix(~ 0 + grp)
-  # Name columns
-  colnames(ind) <- levels(grp)
-  # Get sum for each group
-  pb <- mat %*% ind
-  
-  # 3. ESTIMATE PRIOR
-  # Get parameters of negative binomial counts
-  nb_param <- pbapply(pb, 2, function(x)
-    fitdistr(x, "negative binomial")$estimate) %>%
-    t() %>%
-    as_tibble(rownames = "cell") %>%
-    transmute(cell, r = size, p = size/(size + mu))
-  # Use above parameters to estimate prior gamma parameters
-  prior_gamma_param <- nb_param %>%
-    transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
-  
-  # 2. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
-  eb_estimates <- sapply(colnames(mat),
-                         function(cell_id){
-                           # Posterior alpha parameter (y + alpha0)
-                           GRP <- grp[cell_id]
-                           ALPHA <- mat[, cell_id] + prior_gamma_param[prior_gamma_param$cell == GRP, ]$alpha0
-                           ALPHA
-                         }) 
-  # Normalize
-  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
-  # Set column names
-  colnames(eb_estimates_norm) <- colnames(mat)
-  # Return
-  return (eb_estimates_norm)
-}
-
-estimate_eb_cluster_avg <- function(mat, dims = 1:5, resolution = 0.8, npcs = 50) {
-  # 1. Standard Seurat pipeline
-  seurat_obj <- CreateSeuratObject(mat) %>%
-    NormalizeData() %>%
-    FindVariableFeatures() %>%
-    ScaleData() %>%
-    RunPCA(npcs = npcs) %>%
-    FindNeighbors(dims = dims) %>%
-    FindClusters(resolution = resolution) %>%
-    RunUMAP(dims = dims)
-  
-  # 2. Get separate matrix for each cluster
-  clusters <- seurat_obj$seurat_clusters
-  counts   <- LayerData(seurat_obj, layer = "counts") 
-  mat_list <- lapply(split(colnames(counts), clusters), function(cells) counts[, cells, drop = FALSE])
-  
-  # 3. Calcuate separate alpha for each cell, then get average for each separate matrix/cluster
-  # Get parameters of negative binomial counts
-  nb_param <- lapply(mat_list, function(mat){
-    pbapply(mat, 2, function(x)
-    fitdistr(x, "negative binomial")$estimate) %>%
-    t() %>%
-    as_tibble(rownames = "cell") %>%
-    transmute(cell, r = size, p = size/(size + mu))})
-  # Use above parameters to estimate prior gamma parameters
-  prior_gamma_param <- lapply(nb_param, function(params) {
-    transmute(params, cell, alpha0 = r, beta0 = (p/(1 - p)))
-  })
-  # Get mean alpha0 for each cluster
-  alpha0_by_cluster <- lapply(prior_gamma_param,
-                              function(params){
-                                mean(params$alpha0)
-                              })
-  # Alpha to add on to each cell
-  alpha_vec <- unlist(alpha0_by_cluster)[as.character(clusters[colnames(counts)])]
-  # Add alpha onto each count
-  posterior_alpha <- sweep(as.matrix(counts), 2, alpha_vec, "+")
-  # Normalize
-  eb_estimates_norm <- apply(posterior_alpha, 2, function(x) x / sum(x)) 
-  # Return
-  return (eb_estimates_norm)
-}
-
-eb_lognormal <- function() {
-  # 1. ESTIMATE PRIOR
-  # Get parameters of negative binomial counts
-  nb_param <- pbapply(mat, 2, function(x)
-    fitdistr(x, "negative binomial")$estimate) %>%
-    t() %>%
-    as_tibble(rownames = "cell") %>%
-    transmute(cell, r = size, p = size/(size + mu))
-  # Use above parameters to estimate prior gamma parameters
-  prior_gamma_param <- nb_param %>%
-    transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
-  
-  # 2. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
-  eb_estimates <- sapply(1:ncol(mat),
-                         function(cell_id){
-                           # Posterior alpha parameter (y + alpha0)
-                           ALPHA <- mat[, cell_id] + prior_gamma_param[cell_id, ]$alpha0
-                           ALPHA
-                         }) 
-  # Normalize
-  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
-  # Set column names
-  colnames(eb_estimates_norm) <- colnames(mat)
-  # Return
-  return (eb_estimates_norm)
-}
 
 estimate_bayNorm <- function(mat, version, Conditions = NULL, norm = TRUE) {
   if (version == "mean") {
@@ -852,43 +678,6 @@ estimate_bayNorm <- function(mat, version, Conditions = NULL, norm = TRUE) {
       out_norm} else {
         round(out_norm*10000)
       }
-}
-
-# NPMLE, then bayNorm
-estimate_npmle_bayNorm <- function(mat, Conditions = NULL) {
-  mat0 <- round(pbapply(mat, 2, estimate_NPMLE, verbose = FALSE) * 10000)
-  mat1 <- estimate_bayNorm(mat0, version = "mean", Conditions = Conditions)
-  mat1
-}
-
-# bayNorm, then NPMLE
-estimate_bayNorm_npmle <- function(mat, Conditions = NULL) {
-  mat0 <- estimate_bayNorm(mat, version = "mean", norm = FALSE, Conditions = Conditions)
-  mat1 <- pbapply(mat0, 2, estimate_NPMLE, verbose = FALSE)
-  mat1
-}
-
-# Perform NPMLE, get clusters, then conditional bayNorm
-estimate_npmle_clust_bayNorm <- function(mat, dims = 1:6, resolution = 0.5, npcs = 50) {
-  # Get NPMLE est 
-  npmle_est <- pbapply(mat, 2, estimate_NPMLE, verbose = FALSE) 
-  # Set seed for reproducability
-  set.seed(15)
-  # Cluster based on NPMLE
-  seurat_obj <-
-    CreateSeuratObject(npmle_est) %>%
-      NormalizeData() %>%
-      FindVariableFeatures() %>%
-      ScaleData() %>%
-      RunPCA(npcs = npcs) %>%
-      FindNeighbors(dims = dims) %>%
-      FindClusters(resolution = resolution) %>%
-      RunUMAP(dims = dims)
-  Conditions <- seurat_obj$seurat_clusters
-  # Run bayNorm
-  bay_mat <- estimate_bayNorm(mat, version = "mean", Conditions = Conditions)
-  # Return output
-  bay_mat
 }
 
 estimate_saver <- function(mat, Conditions = NULL, CORES = 4) {
@@ -1002,23 +791,13 @@ estimator_colors <- c(
   sanity      = "#66a61e",
   GTestimate = "lightpink",
   eb = "gold",
-  zero = "darkgrey",
   mle = "indianred1",
   eb_global_alpha = "gold3",
-  eb_pb_alpha = "gold4",
-  eb_cluster_pb = "magenta",
-  eb_cluster_avg = "cyan",
   bayNorm_mean = "lavender",
   bayNorm_mode = "purple2",
   bayNorm_mean_cond = "blue",
-  npmle_bayNorm = "cyan4",
-  bayNorm_npmle = "green3",
-  npmle_bayNorm_cond = "navy",
-  bayNorm_npmle_cond = "beige",
-  npmle_clust_bayNorm = "red3",
   SAVER = "sienna",
   SAVER_cond = "bisque2",
   SCnorm = "black",
-  SCnorm_cond = "white",
   scImpute = "cadetblue3"
 )
