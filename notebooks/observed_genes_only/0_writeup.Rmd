@@ -35,22 +35,13 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 5.	GTestimate: Good-Turing-based estimate from Fahrenberger et al. (2025). Estimates exactly 0 for observed 0s.
 6.	eb: “Empirical Bayes” estimate, calculated separately for each cell. This is essentially a well-chosen pseudocount that is allowed to differ between cells.
 7.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
-8.	eb_pb_alpha: Similar to #7, but instead of taking the average across alphas, we pseudobulk the data to get a single alpha.
-9.  eb_cluster_pb: First cluster cells (standard Seurat pipeline), then pseudobulk by cluster and get alpha0.
-10. eb_cluster_avg: First cluster cells (standard Seurat pipeline), get individual alpha0 estimates, and average by cluster.
-11. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates.
-12. bayNorm_mode: Same as above but returns means of posterior estimates.
-13. bayNorm_mean_cond: Same as 11, but run separately for different clusters.
-14. npmle_bayNorm: First estimate NPMLE (multiply by 10,000 and round), then pass to bayNorm
-15. bayNorm_npmle: First estimate bayNorm (keep as counts), then pass to NPMLE
-16. npmle_bayNorm_cond: Same as 14 but with clusters as conditions for bayNorm
-17. bayNorm_npmle_cond: Same as 15 but with clusters as conditions for bayNorm
-18. npmle_clust_bayNorm: Get NPMLE estimates and cluster. Run bayNorm on raw data, using clusters from NPMLE as conditions.
-19. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
-20. SAVER_cond: Same as 19, but run separately for different clusters.
-21. SCnorm: SCnorm groups genes based on their count-depth relationship and within each group applies a quantile regression to estimate scaling factors to remove the effect of sequencing depth from the counts
-22. SCnorm_cond: Same as 21, but run separately for different clusters.
-23. scImpute (Jessica Li lab): accurate and robust imputation of scRNA-seq data.
+8. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates.
+9. bayNorm_mode: Same as above but returns means of posterior estimates.
+10. bayNorm_mean_cond: Same as 11, but run separately for different clusters.
+11. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
+12. SAVER_cond: Same as 19, but run separately for different clusters.
+13. SCnorm: SCnorm groups genes based on their count-depth relationship and within each group applies a quantile regression to estimate scaling factors to remove the effect of sequencing depth from the counts
+14. scImpute (Jessica Li lab): accurate and robust imputation of scRNA-seq data.
 
 **Distance measures:**
 
