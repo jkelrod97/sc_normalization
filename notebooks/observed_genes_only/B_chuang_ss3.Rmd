@@ -249,7 +249,7 @@ tv_plot <- ggplot(df, aes(
   ylab("Total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
-        title = element_text(size = 20)) +
+        title = element_text(size = 35)) +
   ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, naive/TCM CD4+ T cells, donor 1) \n(TV distance)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
@@ -275,7 +275,7 @@ sq_hellinger_plot <- ggplot(df, aes(
   ylab("Squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
-        title = element_text(size = 20)) +
+        title = element_text(size = 35)) +
   ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, naive/TCM CD4+ T cells, donor 1) \n(squared Hellinger distance)") +  
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 

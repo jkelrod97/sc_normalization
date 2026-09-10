@@ -241,7 +241,7 @@ tv_plot_observed_1 <- ggplot(df_observed_genes_1, aes(
   ylab("Total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
-        title = element_text(size = 20)) +
+        title = element_text(size = 35)) +
   ggtitle("Comparing normalization methods on cta-seq data \n(TV distance) - Setting 1 (10x)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
@@ -267,7 +267,7 @@ tv_plot_observed_2 <- ggplot(df_observed_genes_2, aes(
   ylab("Total variation distance") +
   theme_bw() +
   theme(legend.position = "none",
-        title = element_text(size = 20)) +
+        title = element_text(size = 35)) +
   ggtitle("Comparing normalization methods on cta-seq data \n(TV distance) - Setting 2 (downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
@@ -295,7 +295,7 @@ sq_hellinger_plot_observed_1 <- ggplot(df_observed_genes_1, aes(
   ylab("Squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
-        title = element_text(size = 20)) +
+        title = element_text(size = 35)) +
   ggtitle("Comparing normalization methods on cta-seq data \n(squared Hellinger distance) - Setting 1 (10x)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
@@ -321,7 +321,7 @@ sq_hellinger_plot_observed_2 <- ggplot(df_observed_genes_2, aes(
   ylab("Squared Hellinger distance") +
   theme_bw() +
   theme(legend.position = "none",
-        title = element_text(size = 20)) +
+        title = element_text(size = 35)) +
   ggtitle("Comparing normalization methods on cta-seq data \n(squared Hellinger distance) - Setting 2 (downsampling)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
