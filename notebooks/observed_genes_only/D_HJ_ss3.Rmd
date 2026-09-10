@@ -17,6 +17,7 @@ and increasing the allowed memory.
 library(dplyr)
 library(Seurat)
 library(scater)
+library(org.Hs.eg.db)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -46,22 +47,10 @@ annot <- read.table(paste0(path_to_HJ_dat, "Smart3.PBMC.annotated.txt"),
                     sep = "\t")
 rownames(annot) <- annot$cellID
 annot$cellID <- NULL
-```
 
-We will sample 200 random cells.
-
-```{r}
-# Set seed
-set.seed(125)
-
-# Get indices
-ss3_idx <- sample(ncol(ss3), 200)
-
-# Take sample of 200 cells
-ss3_200 <- ss3[, ss3_idx]
-
-# Get annotations for these cells
-annot_200 <- annot[colnames(ss3_200), ]
+# Create Seurat object
+ss3_obj <- CreateSeuratObject(ss3)
+ss3_obj$original_annotation <- annot$clusterName
 ```
 
 We also load in a comparable 10x dataset from Mereu et al. (2020): https://www.nature.com/articles/s41587-020-0469-4#data-availability
@@ -70,46 +59,218 @@ We also load in a comparable 10x dataset from Mereu et al. (2020): https://www.n
 # Path to data
 path_to_mereu_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/Mereu_10x/")
 
-# Load in Mereu data
-mereu_10x <- read.table(paste0(path_to_mereu_dat, "GSE133535_10X2x5Kcell250Kreads_human_exp_mat.tsv"),
-                  header = TRUE,
-                  row.names = 1) %>% 
-  as.matrix()
+# # Load in Mereu data
+# mereu_10x <- read.table(paste0(path_to_mereu_dat, "GSE133535_10X2x5Kcell250Kreads_human_exp_mat.tsv"),
+#                   header = TRUE,
+#                   row.names = 1) %>%
+#   as.matrix()
+# # Get rid of extra X in column names
+# colnames(mereu_10x) <- substring(colnames(mereu_10x), 2)
+# 
+# # Load in Mereu metadata
+# mereu_meta <- read.table(paste0(path_to_mereu_dat, "GSE133535_10X2x5Kcell250Kreads_human_metada.tsv"),
+#                          sep = "\t",
+#                          header = T,
+#                          row.names = 1)
+# 
+# # Replace Ensembl IDds with gene names
+# gene_symbols <- mapIds(org.Hs.eg.db,
+#                        keys = sub("\\..*$", "", rownames(mereu_10x)),
+#                        column = "SYMBOL",
+#                        keytype = "ENSEMBL",
+#                        multiVals = "first")
+# rownames(mereu_10x) <- gene_symbols
+# 
+# # Collapse duplicate genes
+# mereu_10x <- collapse_duplicate_genes(mereu_10x)
+# 
+# # Remove animal cells
+# mereu_10x <- mereu_10x[, rownames(mereu_meta[mereu_meta$Species == "Human", ])]
+# 
+# # Create Seurat object + perform standard clustering pipeline
+# mereu_obj <- mereu_10x %>%
+#   CreateSeuratObject() %>%
+#     NormalizeData() %>%
+#     FindVariableFeatures() %>%
+#     ScaleData() %>%
+#     RunPCA(npcs = 50) %>%
+#     FindNeighbors(dims = 1:20) %>%
+#     FindClusters(resolution =  1) %>%
+#     RunUMAP(dims = 1:20)
+# 
+# # Function to collapse duplicate genes (by Claude)
+# collapse_duplicate_genes <- function(mat) {
+#   genes <- rownames(mat)
+#   if (is.null(genes)) stop("Matrix has no rownames.")
+#   if (!anyDuplicated(genes)) return(mat)
+# 
+#   # fac2sparse() builds a sparse indicator: rows = unique gene names,
+#   # cols = original rows, with a 1 wherever an original row belongs to that gene.
+#   grp <- Matrix::fac2sparse(factor(genes))
+# 
+#   # Matrix multiply sums the counts of all rows sharing a name.
+#   # Stays sparse throughout -- nothing is densified.
+#   out <- grp %*% mat
+# 
+#   # fac2sparse orders by factor level (alphabetical), so row order changes.
+#   as(out, "CsparseMatrix")
+# }
+# 
+# saveRDS(mereu_obj, paste0(path_to_mereu_dat, "mereu_10x_seurat.RDS"))
 
-# Load in Mereu metadata
-mereu_10x <- read.table(paste0(path_to_mereu_dat, "GSE133535_10X2x5Kcell250Kreads_human_metada.tsv"),
-                  header = TRUE,
-                  row.names = 1) %>% 
-  as.matrix()
-
+mereu_obj <- readRDS(paste0(path_to_mereu_dat, "mereu_10x_seurat.RDS"))
 ```
 
+We annotate the Mereu cells.
 
+```{r}
+mereu_markers <- FindAllMarkers(mereu_obj)
+
+# 0: T cells (CD3E, CD3D)
+mereu_markers %>% filter(cluster == 0) %>% head(20)
+FeaturePlot(mereu_obj, c("CD3D", "CD3E"), label = T)
+
+# 1: CD14+ monocytes (CD14)
+mereu_markers %>% filter(cluster == 1) %>% head(20)
+FeaturePlot(mereu_obj, c("CD14"), label = T)
+
+# 2: T cells (CD3E, CD3D)
+mereu_markers %>% filter(cluster == 2) %>% head(20)
+FeaturePlot(mereu_obj, c("CD3D", "CD3E"), label = T)
+
+# 3: NK cells
+mereu_markers %>% filter(cluster == 3) %>% head(20)
+FeaturePlot(mereu_obj, c("NKG7", "KLRD1"), label = T)
+
+# 4: HEK
+mereu_markers %>% filter(cluster == 4) %>% head(20)
+FeaturePlot(mereu_obj, c("XIST"), label = T)
+
+# 5: HEK
+mereu_markers %>% filter(cluster == 5) %>% head(20)
+FeaturePlot(mereu_obj, c("XIST"), label = T)
+
+# 6: Unknown
+mereu_markers %>% filter(cluster == 6) %>% head(20)
+
+# 7: HEK
+mereu_markers %>% filter(cluster == 7) %>% head(20)
+FeaturePlot(mereu_obj, c("XIST"), label = T)
+
+# 8: B cell
+mereu_markers %>% filter(cluster == 8) %>% head(20)
+FeaturePlot(mereu_obj, c("MS4A1"), label = T)
+
+# 9: Unknown
+mereu_markers %>% filter(cluster == 9) %>% head(20)
+
+# 10: CD16+ monocytes
+mereu_markers %>% filter(cluster == 10) %>% head(20)
+FeaturePlot(mereu_obj, c("FCGR3A"), label = T)
+
+# 11: All ribosomal. Delete
+mereu_markers %>% filter(cluster == 11) %>% head(20)
+
+# 12 Plasma (TNFRSF17). Delete
+mereu_markers %>% filter(cluster == 12) %>% head(20)
+
+# We remove clusters 6, 9, 11, and 12.
+mereu_obj <- subset(mereu_obj, !(seurat_clusters %in% c(6, 9, 11, 12)))
+
+# Now, we add cell types
+mereu_obj@meta.data <- mereu_obj@meta.data %>% mutate(
+  cell_type = case_when(
+    seurat_clusters %in% c(0, 2) ~ "T cell",
+    seurat_clusters == 1 ~ "CD14+ monocyte",
+    seurat_clusters == 3 ~ "NK cell",
+    seurat_clusters %in% c(4, 5, 7) ~ "HEK",
+    seurat_clusters %in% 8 ~ "B cell",
+    seurat_clusters %in% 10 ~ "CD16+ monocyte"
+  )
+)
+
+# We recode ss3 cell types to match, and remove cell types that we don't see in the Mereu data.
+ss3_obj <- subset(ss3_obj, !(original_annotation %in% c("Dendritic cells",
+                                                      "Plasma cells",
+                                                      "plasmacytoid DC")))
+
+ss3_obj@meta.data <- ss3_obj@meta.data %>% mutate(
+  cell_type=case_when(
+    original_annotation %in% c("Naive/Memory CD4 T", 
+                               "Effector CD4 T",
+                               "Cytotoxic T cells",
+                               "Naive/Memory CD8 T",
+                               "Senescent CD4 T",
+                               "Cytotoxic T") ~ "T cell",
+    original_annotation == "CD14 monocytes" ~ "CD14+ monocyte",
+    original_annotation %in% c("NK cells", "FCGR3A NK cells") ~ "NK cell",
+    original_annotation %in% c("HEK", "HEK cells") ~ "HEK",
+    original_annotation %in% c("Naive B", "Memory B") ~ "B cell",
+    original_annotation == "FCGR3A monocytes" ~ "CD16+ monocyte"
+  )
+)
+```
+
+Now we sample 200 random cells from each data set.
+
+```{r}
+# Set seed
+set.seed(125)
+
+# Get indices (ss3)
+ss3_idx <- sample(ncol(ss3_obj), 200)
+
+# Take sample of 200 cells from ss3
+ss3_200 <- ss3_obj[, ss3_idx]
+
+# Get table of counts by cell type
+ss3_200_df <- ss3_200$cell_type %>% table() %>% as.data.frame()
+
+# Vector to store indices of Mereu cells
+mereu_idx <- c()
+# Loops over cell types
+for (i in 1:nrow(ss3_200_df)) {
+  # Get cell type
+  CELL_TYPE <- ss3_200_df$.[i]
+  # Number to sample
+  n <- ss3_200_df$Freq[i]
+  # Sample idx
+  idx_temp <- sample(which((mereu_obj$cell_type == CELL_TYPE)), n)
+  # Add to vector
+  mereu_idx <- c(mereu_idx, idx_temp)
+}
+
+# Now take sample of 200 cells from mereu
+mereu_200 <- mereu_obj[, mereu_idx]
+```
 
 
 Ok, now let's explore the total counts for each cell in both data sets. Our goal is to downsampled the SS3 data in a way that realistically mimics the 10x data.
 
 ```{r}
-ss3_depths <- ss3_Ctrl_200 %>% colSums()
-tenx_depths <- tenx_Ctrl[, ss3_idx]  %>% colSums()
-
-# Take a look
-ss3_depths %>% quantile()
-tenx_depths %>% quantile()
-
-# Sort
-ss3_depths_sorted <- ss3_depths %>% sort()
-tenx_depths_sorted <- tenx_depths %>% sort()
-
-# Get downsampling proportions
-props <- (tenx_depths_sorted / ss3_depths_sorted) %>% setNames(names(ss3_depths_sorted))
+# Vector to store downsampling proportion
+prop_vec <- c()
+# Loop over cell types
+for (CT in unique(mereu_200$cell_type)) {
+  # Get depths for each dataset
+  ss3_depths <- subset(ss3_200, cell_type == CT)@assays$RNA$counts %>% colSums()
+  mereu_depths <- subset(mereu_200, cell_type == CT)@assays$RNA$counts %>% colSums()
+  # Sort
+  ss3_depths_sorted <- ss3_depths %>% sort()
+  mereu_depths_sorted <- mereu_depths %>% sort()
+  # Get downsampling proportions
+  props <- (mereu_depths_sorted / ss3_depths_sorted) %>%
+    setNames(names(ss3_depths_sorted))
+  # Add to vector
+  prop_vec <- c(prop_vec, props)
+}
 
 # Put in order of matrix
-props_in_order <- props[colnames(ss3_Ctrl_200)]
+props_in_order <- prop_vec[colnames(ss3_200)]
 
 # Down-sample
 set.seed(13)
-ss3_downsampled <- downsampleMatrix(ss3_Ctrl_200,
+ss3_downsampled <- downsampleMatrix(ss3_200@assays$RNA$counts,
                                     props_in_order,
                                     bycol = TRUE)
 ```
@@ -119,7 +280,7 @@ Get observed genes, and filter observed counts and ground proportions to only in
 ```{r}
 observed_genes <- get_observed_genes(ss3_downsampled)
 
-gp <- ss3_Ctrl_200[observed_genes, ] %>% cell_props()
+gp <- ss3_200@assays$RNA$counts[observed_genes, ] %>% cell_props()
 
 ss3_downsampled <- ss3_downsampled[observed_genes, ]
 ```
@@ -128,36 +289,19 @@ Get estimates
 
 ```{r}
 # Read in RDS with estimates
-estimates <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/estimates.RDS"))
-
-# # Clustering for bayNorm
-# set.seed(15)
-# seurat_obj <-
-#   CreateSeuratObject(ss3_downsampled) %>%
-#     NormalizeData() %>%
-#     FindVariableFeatures() %>%
-#     ScaleData() %>%
-#     RunPCA(npcs = 50) %>%
-#     FindNeighbors(dims = 1:3) %>%
-#     FindClusters(resolution =  1) %>%
-#     RunUMAP(dims = 1:3)
-# 
-# saveRDS(seurat_obj, paste0(project_path, "/data/chuang_ss3_C/RDS_files/seurat_obj.RDS"))
-
-# Load in RDS generated above containing cluster information
-seurat_obj <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/seurat_obj.RDS"))
+# estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
 
 # Get conditions (clusters) for each downsampling proportion
-CONDITIONS <- seurat_obj$seurat_clusters
+CONDITIONS <- ss3_200$cell_type
 
 estimates <- get_estimates(ss3_downsampled,
-                           preload = estimates,
+                           # preload = estimates,
                            bayNorm_conditions = CONDITIONS,
-                           sanity_counts_path = paste0(project_path, "/data/chuang_ss3_C/sanity/ss3_downsampled.txt"),
-                           sanity_out_dir = paste0(project_path, "/data/chuang_ss3_C/sanity/output/"))
+                           sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity/ss3_downsampled.txt"),
+                           sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity/output/"))
 
 # Save as RDS
-saveRDS(estimates, paste0(project_path, "/data/chuang_ss3_C/RDS_files/estimates.RDS"))
+saveRDS(estimates, paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
 ```
 
 Now, we calculate total variation distance and squared Hellinger distance.
