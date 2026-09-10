@@ -289,13 +289,13 @@ Get estimates
 
 ```{r}
 # Read in RDS with estimates
-# estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
+estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
 
 # Get conditions (clusters) for each downsampling proportion
 CONDITIONS <- ss3_200$cell_type
 
 estimates <- get_estimates(ss3_downsampled,
-                           # preload = estimates,
+                           preload = estimates,
                            bayNorm_conditions = CONDITIONS,
                            sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity/ss3_downsampled.txt"),
                            sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity/output/"))
@@ -357,14 +357,14 @@ tv_plot <- ggplot(df, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, all CD4+ T cells, both donors) \n(TV distance)") +
+  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(HJ et al.) \n(TV distance)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 tv_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/chuang_ss3_C/TV_box.png"), tv_plot, height = 20, width = 20)
+ggsave(paste0(project_path, "/plots/HJ_ss3/TV_box.png"), tv_plot, height = 20, width = 20)
 ```
 
 (3) Squared Hellinger distance
@@ -383,13 +383,13 @@ sq_hellinger_plot <- ggplot(df, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, all CD4+ T cells, both donors) \n(squared Hellinger distance)") +  
+  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(HJ et al.) \n(squared Hellinger distance)") +  
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 sq_hellinger_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/chuang_ss3_C/sq_hellinger_box.png"), sq_hellinger_plot, height = 20, width = 20)
+ggsave(paste0(project_path, "/plots/HJ_ss3/sq_hellinger_box.png"), sq_hellinger_plot, height = 20, width = 20)
 ```
 
