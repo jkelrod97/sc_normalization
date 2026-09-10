@@ -477,7 +477,7 @@ get_estimates <- function(mat,
   
   # Check preload
   if (!is.null(preload)) {
-    if (class(preload) != "list") {
+    if (!is.list(preload)) {
       stop("preload must be a list")
     }
     estimates <- preload
@@ -485,14 +485,39 @@ get_estimates <- function(mat,
     estimates <-  list()
   }
   
-  # Only adds new value if not already in list
+  # Collects error messages from any estimator that fails, so a single failure
+  # doesn't discard the estimators that already ran successfully
+  failures <- list()
+  
+  # Only adds new value if not already in list; skips estimators that error out
   add_est <- function(lst, name, value, when = TRUE) {
     attr(lst, "expected") <- union(attr(lst, "expected"), name)
-    if (when && !name %in% names(lst)) lst[[name]] <- value
+    
+    if (when && !name %in% names(lst)) {
+      message("Running: ", name)
+      
+      # `value` is an unevaluated promise until this point (R's lazy argument
+      # evaluation). Forcing it inside tryCatch() means an error in the
+      # estimator is caught here rather than aborting the whole pipeline.
+      result <- tryCatch(
+        value,
+        error = function(e) {
+          message("  FAILED (", name, "): ", conditionMessage(e))
+          # Record failure in the enclosing get_estimates() environment
+          failures[[name]] <<- conditionMessage(e)
+          NULL
+        }
+      )
+      
+      # Guard against NULL: `lst[[name]] <- NULL` would DELETE the element
+      # rather than store an empty one
+      if (!is.null(result)) lst[[name]] <- result
+    }
+    
     lst
   }
   
-  # Get ride of unexpected estimators (e.g., from a prior run)
+  # Get rid of unexpected estimators (e.g., from a prior run)
   prune_est <- function(lst) {
     stale <- setdiff(names(lst), attr(lst, "expected"))
     if (length(stale)) message("Dropping stale estimators: ", paste(stale, collapse = ", "))
@@ -530,7 +555,7 @@ get_estimates <- function(mat,
     add_est("SAVER",    estimate_saver(mat)) %>%
     # 12: SAVER cond
     add_est("SAVER_cond",    estimate_saver(mat, Conditions = bayNorm_conditions),
-          when = !is.null(bayNorm_conditions)) %>%
+            when = !is.null(bayNorm_conditions)) %>%
     # 13: SCnorm
     add_est("SCnorm",    estimate_SCnorm(mat)) %>%
     # 14: scImpute 
@@ -542,6 +567,13 @@ get_estimates <- function(mat,
             when = is.null(bayNorm_conditions)) %>%    
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
+  
+  # Attach failure log so you can inspect what didn't run
+  if (length(failures)) {
+    message("\n", length(failures), " estimator(s) failed: ",
+            paste(names(failures), collapse = ", "))
+    attr(estimates, "failures") <- failures
+  }
   
   # Return estimates
   return (estimates)
