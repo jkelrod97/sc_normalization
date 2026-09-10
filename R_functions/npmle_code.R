@@ -891,11 +891,17 @@ estimate_npmle_clust_bayNorm <- function(mat, dims = 1:6, resolution = 0.5, npcs
   bay_mat
 }
 
-estimate_saver <- function(mat, Conditions = NULL) {
+estimate_saver <- function(mat, Conditions = NULL, CORES = 4) {
+  # Start from a known-clean parallel state
+  # If a previous run (yours or someone else's) left a dead backend registered,
+  # this unregisters it so SAVER doesn't inherit stale worker sockets.
+  foreach::registerDoSEQ()
+  # Guaranteed cleanup
+  # on.exit() fires on normal return, on error, AND on user interrupt, so the
+  # backend can never be left dangling for the next call.
+  on.exit(foreach::registerDoSEQ(), add = TRUE)
   # Turn mat into sparse matrix (avoids SAVER bug caused by regular matrices having two classes--matrix and array)
   mat <- Matrix(mat)
-  # Get number of cores
-  CORES <- parallel::detectCores() - 1
   if (!is.null(Conditions)) {
     # Make sure order is consistent
     cond <- Conditions[colnames(mat)]
@@ -903,29 +909,22 @@ estimate_saver <- function(mat, Conditions = NULL) {
     cell_groups <- split(colnames(mat), cond)
     # Run SAVER by group
     est_list <- lapply(cell_groups, function(cells) {
-      # Run SAVER
-      results <- saver(mat[, cells, drop = FALSE], ncores = CORES)
-      # Get estimate
-      est <- results$estimate
-      # Return
-      est
+      # Reset between groups too -- each saver() call builds its own cluster,
+      # so a failure in group 2 shouldn't contaminate group 3.
+      on.exit(foreach::registerDoSEQ(), add = TRUE)
+      # Run SAVER and return estimate
+      saver(mat[, cells, drop = FALSE], ncores = CORES)$estimate
     })
     # Put back into matrix
     est_mat <- do.call(cbind, est_list)
     # Put back in original column order
     est_mat <- est_mat[, colnames(mat), drop = FALSE]  
-    # Normalize
-    est_norm <- cell_props(est_mat)
-    # Return
-    est_norm
   } else {
-    # Run SAVER
-    results <- saver(mat, ncores = CORES)
-    # Normalize
-    est_norm <- results$estimate %>% cell_props()
-    # Return
-    est_norm
+    # Run SAVER and return estimate
+    est_mat <- saver(mat, ncores = CORES)$estimate
   }
+  # Normalize and return
+  cell_props(est_mat)
 }
 
 estimate_SCnorm <- function(mat, Conditions = NULL) {
