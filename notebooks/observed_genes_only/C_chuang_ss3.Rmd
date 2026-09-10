@@ -1,12 +1,14 @@
 ---
-title: "SC Normalization notebook C: Chuang et al. (2024) Smart-seq3 (observed genes only)"
+title: "SC Normalization notebook C: Chuang et al. (2024) Smart-seq3, all CD4+ T cells, both donors (observed genes only)"
 output: html_notebook
 ---
 
 In this project, we compare several single-cell normalization methods. 
 
-Each notebook tests the methods on a different data set. In this second notebook, 
+Each notebook tests the methods on a different data set. In this third notebook, 
 we consider smartseq-3 CD4+ T cell data from Chuang et al. (2024). 
+
+In this notebook, we consider all CD4+ T cells from both donors in the control condition.
 
 To evaluate these methods, we treat the deep sequenced cells as the "true counts." We
 use the accompanying 10x data to pick realistic downsampling proportions (which we allow to vary by cell).
@@ -109,30 +111,30 @@ Let's take do some QC on the 10x data.
 
 ```{r}
 tenx <- readRDS(paste0(project_path, "/data/chuang_ss3/orig_data/GSE270917_Seurat_Object_10X.rds"))
-tenx_D1_Ctrl <- subset(tenx, condition == "Ctrl")
+tenx_Ctrl <- subset(tenx, condition == "Ctrl")
 
-tenx_D1_Ctrl[["percent.mt"]] <- PercentageFeatureSet(tenx_D1_Ctrl, pattern = "^MT-", assay = "RNA")
+tenx_Ctrl[["percent.mt"]] <- PercentageFeatureSet(tenx_Ctrl, pattern = "^MT-", assay = "RNA")
 
 # Identify cells as "outliers" if median absolute deviation for these metrics >= 3
 # Adaptive thresholds are calculated separately for each library
-qc.nCount_RNA <- isOutlier(tenx_D1_Ctrl$nCount_RNA, log = TRUE, type = "both", batch = tenx_D1_Ctrl$donor)
-qc.nFeature_RNA  <- isOutlier(tenx_D1_Ctrl$nFeature_RNA, log = TRUE, type="both", batch = tenx_D1_Ctrl$donor)
-qc.percent.mt <- isOutlier(tenx_D1_Ctrl$percent.mt, log = FALSE, type = "higher", batch = tenx_D1_Ctrl$donor)
+qc.nCount_RNA <- isOutlier(tenx_Ctrl$nCount_RNA, log = TRUE, type = "both", batch = tenx_Ctrl$donor)
+qc.nFeature_RNA  <- isOutlier(tenx_Ctrl$nFeature_RNA, log = TRUE, type="both", batch = tenx_Ctrl$donor)
+qc.percent.mt <- isOutlier(tenx_Ctrl$percent.mt, log = FALSE, type = "higher", batch = tenx_Ctrl$donor)
 
 # Indicator for whether a cell is an outlier by at least one of this metrics
-tenx_D1_Ctrl$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
+tenx_Ctrl$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
 
 # How many cells do we have before filtering?
-print(paste0("cells before filtering: ", ncol(tenx_D1_Ctrl))) # 4590
+print(paste0("cells before filtering: ", ncol(tenx_Ctrl))) # 4590
 
 # Remove outliers
-tenx_D1_Ctrl <- subset(tenx_D1_Ctrl,
+tenx_Ctrl <- subset(tenx_Ctrl,
                      outlier_status == F)
 # Remove outlier_status variable
-tenx_D1_Ctrl$outlier_status <- NULL
+tenx_Ctrl$outlier_status <- NULL
 
 # How many cells do we have after filtering?
-print(paste0("cells after filtering: ", ncol(tenx_D1_Ctrl))) # 4232
+print(paste0("cells after filtering: ", ncol(tenx_Ctrl))) # 4232
 ```
 
 
@@ -140,7 +142,7 @@ Ok, now let's explore the total counts for each cell in both data sets. Our goal
 
 ```{r}
 ss3_depths <- ss3_Ctrl_200 %>% colSums()
-tenx_depths <- tenx_D1_Ctrl[, ss3_idx]  %>% colSums()
+tenx_depths <- tenx_Ctrl[, ss3_idx]  %>% colSums()
 
 # Take a look
 ss3_depths %>% quantile()
@@ -177,7 +179,7 @@ Get estimates
 
 ```{r}
 # Read in RDS with estimates
-# estimates <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/estimates.RDS"))
+estimates <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/estimates.RDS"))
 
 # # Clustering for bayNorm
 # set.seed(15)
@@ -200,7 +202,7 @@ seurat_obj <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/seurat_
 CONDITIONS <- seurat_obj$seurat_clusters
 
 estimates <- get_estimates(ss3_downsampled,
-                           #preload = estimates,
+                           preload = estimates,
                            bayNorm_conditions = CONDITIONS,
                            sanity_counts_path = paste0(project_path, "/data/chuang_ss3_C/sanity/ss3_downsampled.txt"),
                            sanity_out_dir = paste0(project_path, "/data/chuang_ss3_C/sanity/output/"))
@@ -262,14 +264,14 @@ tv_plot <- ggplot(df, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024) (TV distance)") +
+  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, all CD4+ T cells, both donors) \n(TV distance)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 tv_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/chuang_ss3/TV_box.png"), tv_plot, height = 20, width = 20)
+ggsave(paste0(project_path, "/plots/chuang_ss3_C/TV_box.png"), tv_plot, height = 20, width = 20)
 ```
 
 (3) Squared Hellinger distance
@@ -288,13 +290,13 @@ sq_hellinger_plot <- ggplot(df, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 20)) +
-  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024) (squared Hellinger distance)") +  
+  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, all CD4+ T cells, both donors) \n(Hellinger distance)") +  
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 sq_hellinger_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/chuang_ss3/sq_hellinger_box.png"), sq_hellinger_plot, height = 20, width = 20)
+ggsave(paste0(project_path, "/plots/chuang_ss3_C/sq_hellinger_box.png"), sq_hellinger_plot, height = 20, width = 20)
 ```
 
