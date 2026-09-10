@@ -23,7 +23,8 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 1.	CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq), as well as a typical sequencing run. GTestimate was developed by these authors (and thus, should work well on their data). We consider three settings 
     1) Treat CTA-seq proportions as ground truth and 10x proportions for the same cells as observed data,
     2) Treat CTA-seq proportions as ground truth. To get "observed data," down-sample from CTA-seq data to mimic cellwise sparsity from 10x data, and
-2.  Smart-seq3 CD4+ Tcm/Naive naive T cells (Chuang et al. 2024). We only use cells from donor 1 in the control setting. The dataset includes Smart-seq3 data as well as regular 10x data. They are not for the same cells, so cannot use the same setup from the CTA-seq setting. However, the 10x data is useful to estimate reasonable down-sampling proportions . We perform quality control on both the SS3 and 10x data, and take a random sample of 200 cells from the SS3 data. We then rank cell depths for all 200 SS3 cells as well as 200 randomly sampled 10x cells. We down-sample SS3 data such that the new count matches the count for the 10x cell with the same rank. This gives our down-sampled counts depths that actually mimic 10x depths.
+2.  Smart-seq3 CD4+ T cells (Chuang et al. 2024). We only use Tcm/Naive T cells from donor 1 in the control setting. The dataset includes Smart-seq3 data as well as regular 10x data. They are not for the same cells, so cannot use the same setup from the CTA-seq setting. However, the 10x data is useful to estimate reasonable down-sampling proportions . We perform quality control on both the SS3 and 10x data, and take a random sample of 200 cells from the SS3 data. We then rank cell depths for all 200 SS3 cells as well as 200 randomly sampled 10x cells. We down-sample SS3 data such that the new count matches the count for the 10x cell with the same rank. This gives our down-sampled counts depths that actually mimic 10x depths.
+3.  Same data set as 2, but we consider all CD4+ T cells from both donors in the control setting. We use the same downsampling technique described in 2. Since there is more heterogeneity in this group of cells than in 2, we try methods that separate cells by cluster.
 
 **Normalization methods:**
 
@@ -63,6 +64,7 @@ TVD = \frac{1}{2}\sum |p_i^{\text{observed}} - q_i^{\text{estimated}}|$$
 $$
 H^2 = {\frac{1}{2}\sum \Bigg(\sqrt{p_i^{\text{observed}}} - \sqrt{q_i^{\text{estimated}}}\Bigg)^2}\\ 
 $$
+\newpage
 
 *CTA-seq data*
 
@@ -86,8 +88,16 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/observed_genes_only",
 
 *Chuang data (adaptive downsampling proportions via rank-matching with 10x data)*
 
+*TCM/naive CD4+ T cells from donor 1 in the control setting*
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "chuang_ss3",
+                                  c("TV_box.png",
+                                    "sq_hellinger_box.png")))
+```
+
+*All CD4+ T cells from both donors in the control setting*
+```{r, out.width="49%", fig.show="hold", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "chuang_ss3_C",
                                   c("TV_box.png",
                                     "sq_hellinger_box.png")))
 ```
