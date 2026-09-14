@@ -733,8 +733,12 @@ estimate_saver <- function(mat, Conditions = NULL, CORES = 4) {
       # Reset between groups too -- each saver() call builds its own cluster,
       # so a failure in group 2 shouldn't contaminate group 3.
       on.exit(foreach::registerDoSEQ(), add = TRUE)
+      # Matrix for this group only
+      group_mat <- mat[, cells, drop = FALSE]
+      # Print out cell group
+      print(cells)
       # Run SAVER and return estimate
-      saver(mat[, cells, drop = FALSE], ncores = CORES)$estimate
+      saver(group_mat, ncores = CORES)$estimate
     })
     # Put back into matrix
     est_mat <- do.call(cbind, est_list)
