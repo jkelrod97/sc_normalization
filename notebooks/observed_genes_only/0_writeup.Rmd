@@ -29,7 +29,7 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 3.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We try three different down-sampling approaches.
     1) Down-sample to match cell depths (by cell type) from example 10x PBMC dataset (this is a high quality data set with fairly high counts for this technology). (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
     2) Down-sample to match cell depths (by cell type) from Torok healthy control PBMC dataset (shallower counts than in setting 1).
-    3) Down-sample to get mean cell depth 2000 and standard deviation of sqrt(2000) (shallowest setting).
+    3) Down-sample to get mean cell depth 1300 and standard deviation of 450 (shallowest setting).
 
 **Normalization methods:**
 
@@ -120,7 +120,7 @@ knitr::include_graphics(file.path(fig_dir, "HJ_ss3",
 
 \newpage
 
-*Setting 3: Downsampling to achieve mean cell depth of 2000, s.d. = sqrt(2000) (shallowest setting)*
+*Setting 3: Downsampling to achieve mean cell depth of 1300, s.d. = 450 (shallowest setting)*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "HJ_ss3",
