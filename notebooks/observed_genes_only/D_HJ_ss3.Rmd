@@ -367,34 +367,34 @@ We do this twice. First with the 10x Genomics data set, and second with the Toro
 ```{r}
 # 1) 10x
 
-# # Vector to store downsampling proportion
-# prop_vec <- c()
-# # Loop over cell types
-# for (CT in unique(tenx_samp$cell_type)) {
-#   # Get depths for each dataset
-#   ss3_depths <- subset(ss3_samp, cell_type == CT)@assays$RNA$counts %>% colSums()
-#   tenx_depths <- subset(tenx_samp, cell_type == CT)@assays$RNA$counts %>% colSums()
-#   # Sort
-#   ss3_depths_sorted <- ss3_depths %>% sort()
-#   tenx_depths_sorted <- tenx_depths %>% sort()
-#   # Get downsampling proportions
-#   props <- (tenx_depths_sorted / ss3_depths_sorted) %>%
-#     setNames(names(ss3_depths_sorted))
-#   # Add to vector
-#   prop_vec <- c(prop_vec, props)
-# }
-# 
-# # Put in order of matrix
-# props_in_order <- prop_vec[colnames(ss3_samp)]
-# 
-# # Down-sample
-# set.seed(13)
-# ss3_downsampled <- downsampleMatrix(ss3_samp@assays$RNA$counts,
-#                                     props_in_order,
-#                                     bycol = TRUE)
-# 
-# # Save as RDS
-# saveRDS(ss3_downsampled, paste0(rds_path, "/ss3_downsampled.RDS"))
+# Vector to store downsampling proportion
+prop_vec <- c()
+# Loop over cell types
+for (CT in unique(tenx_samp$cell_type)) {
+  # Get depths for each dataset
+  ss3_depths <- subset(ss3_samp, cell_type == CT)@assays$RNA$counts %>% colSums()
+  tenx_depths <- subset(tenx_samp, cell_type == CT)@assays$RNA$counts %>% colSums()
+  # Sort
+  ss3_depths_sorted <- ss3_depths %>% sort()
+  tenx_depths_sorted <- tenx_depths %>% sort()
+  # Get downsampling proportions
+  props <- (tenx_depths_sorted / ss3_depths_sorted) %>%
+    setNames(names(ss3_depths_sorted))
+  # Add to vector
+  prop_vec <- c(prop_vec, props)
+}
+
+# Put in order of matrix
+props_in_order <- prop_vec[colnames(ss3_samp)]
+
+# Down-sample
+set.seed(13)
+ss3_downsampled <- downsampleMatrix(ss3_samp@assays$RNA$counts,
+                                    props_in_order,
+                                    bycol = TRUE)
+
+# Save as RDS
+saveRDS(ss3_downsampled, paste0(rds_path, "/ss3_downsampled.RDS"))
 
 # Load in RDS
 ss3_downsampled <- readRDS(paste0(rds_path, "/ss3_downsampled.RDS"))
@@ -444,11 +444,14 @@ ss3_downsampled_2 %>% colSums() %>% quantile()
 
 # 3) Down-sample so all depths are 2000
 
-# # Set desired depth per cell
-# desired_depth <- 2000
+# # Set desired mean depth per cell
+# mu <- 1300
+# var <- 450^2
+# alpha = mu^2 / var
+# beta = mu / var
 # 
 # # Randomize depth (SCNorm does not like it if all cells have the same depth)
-# desired_depths <- rnorm(ncol(ss3_samp), mean = desired_depth, sd = sqrt(desired_depth))
+# desired_depths <- rgamma(ncol(ss3_samp), shape = alpha, rate = beta)
 # 
 # # Get proportions
 # props_in_order_3 <- desired_depths / colSums(ss3_samp@assays$RNA$counts)
@@ -484,7 +487,7 @@ gp_2 <- ss3_samp@assays$RNA$counts[observed_genes_2, ] %>% cell_props()
 
 ss3_downsampled_2 <- ss3_downsampled_2[observed_genes_2, ]
 
-# mean depth = 2000
+# low depth
 observed_genes_3 <- get_observed_genes(ss3_downsampled_3)
 
 gp_3 <- ss3_samp@assays$RNA$counts[observed_genes_3, ] %>% cell_props()
@@ -526,13 +529,13 @@ estimates_2 <- get_estimates(ss3_downsampled_2,
 # Save as RDS
 saveRDS(estimates_2, paste0(project_path, "/data/HJ_ss3/RDS_files/estimates_2.RDS"))
 
-# 3) depth = 2000
+# 3) low depth
 
-# # Read in RDS with estimates
-estimates_3 <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates_3.RDS"))
+# Read in RDS with estimates
+# estimates_3 <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates_3.RDS"))
 
 estimates_3 <- get_estimates(ss3_downsampled_3,
-                             preload = estimates_3,
+                            # preload = estimates_3,
                            bayNorm_conditions = CONDITIONS,
                            sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity_3/ss3_downsampled_3.txt"),
                            sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity_3/output/"))
@@ -668,7 +671,7 @@ tv_plot_2
 ggsave(paste0(project_path, "/plots/HJ_ss3/TV_box_2.png"), tv_plot_2, height = 20, width = 20)
 ```
 
-(3) TV distance (mean depth of 2000)
+(3) TV distance (low mean depth)
 
 ```{r}
 # Plot it
@@ -684,7 +687,7 @@ tv_plot_3 <- ggplot(df_3, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on 2000-downsampled smart-seq3 data \n(HJ et al.) \n(TV distance)") +
+  ggtitle("Comparing normalization methods on low-mean-depth-downsampled smart-seq3 data \n(HJ et al.) \n(TV distance)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
@@ -746,7 +749,7 @@ sq_hellinger_plot_2
 ggsave(paste0(project_path, "/plots/HJ_ss3/sq_hellinger_box_2.png"), sq_hellinger_plot_2, height = 20, width = 20)
 ```
 
-(6) Squared Hellinger distance (mean depth of 2000)
+(6) Squared Hellinger distance (low mean depth)
 
 ```{r}
 # Plot it
@@ -762,7 +765,7 @@ sq_hellinger_plot_3 <- ggplot(df_3, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on 2000-downsampled smart-seq3 data \n(HJ et al.) \n(squared Hellinger distance)") +  
+  ggtitle("Comparing normalization methods on low-mean-depth-downsampled smart-seq3 data \n(HJ et al.) \n(squared Hellinger distance)") +  
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look

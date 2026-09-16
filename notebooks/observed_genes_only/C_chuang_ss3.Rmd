@@ -89,6 +89,9 @@ print(paste0("cells after filtering: ", ncol(ss3_Ctrl))) # 1175
 VlnPlot(ss3_Ctrl, features = c("nFeature_RNA"), pt.size = 0, group.by = "donor")
 VlnPlot(ss3_Ctrl, features = c("nCount_RNA"), pt.size = 0, group.by = "donor")
 VlnPlot(ss3_Ctrl, features = c("percent.mt"), pt.size = 0, group.by = "donor")
+
+# Save RDS
+saveRDS(ss3_Ctrl, paste0(project_path, "/data/chuang_ss3_C/RDS_files/ss3_Ctrl.RDS"))
 ```
 
 We will sample 200 random cells.
@@ -105,6 +108,9 @@ ss3_Ctrl_200 <- ss3_Ctrl@assays$RNA@counts[, ss3_idx]
 
 # Replace white space in column names with underscore
 colnames(ss3_Ctrl_200) <- gsub(" ", "_", colnames(ss3_Ctrl_200))
+
+# Save as RDS
+saveRDS(ss3_Ctrl_200, paste0(project_path, "/data/chuang_ss3_C/RDS_files/ss3_Ctrl_200.RDS"))
 ```
 
 Let's do some QC on the 10x data.
@@ -163,6 +169,9 @@ set.seed(13)
 ss3_downsampled <- downsampleMatrix(ss3_Ctrl_200,
                                     props_in_order,
                                     bycol = TRUE)
+
+# Save as RDS
+saveRDS(ss3_downsampled, paste0(project_path, "/data/chuang_ss3_C/RDS_files/ss3_downsampled.RDS"))
 ```
 
 Get observed genes, and filter observed counts and ground proportions to only include these.
