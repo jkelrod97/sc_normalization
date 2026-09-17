@@ -32,6 +32,7 @@ library(SAVER)
 library(Matrix)
 library(SCnorm)
 library(scImpute)
+library(fastglmpca)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -565,6 +566,21 @@ get_estimates <- function(mat,
     # (without conditions)
     add_est("scImpute",    estimate_scImpute(mat),
             when = is.null(bayNorm_conditions)) %>%    
+    # 15: fastglmpca (rank 1)
+    add_est("glmpca_1",    estimate_glmpca(mat, K = 1)) %>%
+    # 16: fastglmpca (rank 2)
+    add_est("glmpca_2",    estimate_glmpca(mat, K = 2)) %>%
+    # 17: fastglmpca (rank 5)
+    add_est("glmpca_5",    estimate_glmpca(mat, K = 5)) %>%
+    # 18: fastglmpca (rank 50)
+    add_est("glmpca_50",    estimate_glmpca(mat, K = 50),
+            when = ncol(mat) > 50) %>%
+    # 19: fastglmpca (rank 100)
+    add_est("glmpca_100",    estimate_glmpca(mat, K = 100),
+            when = ncol(mat) > 100) %>%
+    # 20: fastglmpca (rank 150)
+    add_est("glmpca_150",    estimate_glmpca(mat, K = 150),
+            when = ncol(mat) > 150) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -799,6 +815,22 @@ estimate_scImpute <- function(mat, Conditions = NULL, Kcluster = 1) {
   out_norm
 }
 
+estimate_glmpca <- function(mat, K) {
+  # Initialize
+  fit0 <- init_glmpca_pois(mat, K = K)
+  # Fit the model
+  fit <- fit_glmpca_pois(mat, fit0 = fit0)
+  # If d is a scalar keep as is. If it is a vector, put into a diagonal matrix
+  if (length(fit$d) > 1) {fit$D <- diag(fit$d)} else {fit$D <- fit$d}
+  # Get fitted counts
+  fitted_counts <- with(fit,
+                        exp(tcrossprod(U %*% D,V) +
+                              tcrossprod(X,B) +
+                              tcrossprod(W,Z)))
+  # Normalize and return
+  fitted_counts %>% cell_props()
+}
+
 # Get cell-wise proportions
 cell_props <- function(mat) {
   mat0 <- sweep(mat, 2, colSums(mat), "/")
@@ -835,5 +867,11 @@ estimator_colors <- c(
   SAVER = "sienna",
   SAVER_cond = "bisque2",
   SCnorm = "black",
-  scImpute = "cadetblue3"
+  scImpute = "cadetblue3",
+  glmpca_1 = "magenta",
+  glmpca_2 = "magenta4",
+  glmpca_5 = "plum",
+  glmpca_50 = "plum4",
+  glmpca_100 = "thistle2",
+  glmpca_150 = "rosybrown"
 )
