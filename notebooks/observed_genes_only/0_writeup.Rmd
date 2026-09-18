@@ -47,6 +47,7 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 12. SAVER_cond: Same as 19, but run separately for different clusters.
 13. SCnorm: SCnorm groups genes based on their count-depth relationship and within each group applies a quantile regression to estimate scaling factors to remove the effect of sequencing depth from the counts
 14. scImpute (Jessica Li lab): accurate and robust imputation of scRNA-seq data.
+15. fastglmpca: We try several values of k (rank).
 
 **Distance measures:**
 
