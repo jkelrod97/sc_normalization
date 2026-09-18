@@ -581,6 +581,12 @@ get_estimates <- function(mat,
     # 20: fastglmpca (rank 150)
     add_est("glmpca_150",    estimate_glmpca(mat, K = 150),
             when = ncol(mat) > 150) %>%
+    # 21 fastglmpca (rank 25)
+    add_est("glmpca_25",    estimate_glmpca(mat, K = 25),
+            when = ncol(mat) > 25) %>%
+    # 21 fastglmpca (rank 75)
+    add_est("glmpca_75",    estimate_glmpca(mat, K = 75),
+            when = ncol(mat) > 75) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -871,7 +877,9 @@ estimator_colors <- c(
   glmpca_1 = "magenta",
   glmpca_2 = "magenta4",
   glmpca_5 = "plum",
+  glmpca_25=  "rosybrown2",
   glmpca_50 = "plum4",
+  glmpca_75 = "thistle4",
   glmpca_100 = "thistle2",
   glmpca_150 = "rosybrown"
 )
