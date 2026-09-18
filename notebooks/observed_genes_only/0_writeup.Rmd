@@ -30,6 +30,7 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
     1) Down-sample to match cell depths (by cell type) from example 10x PBMC dataset (this is a high quality data set with fairly high counts for this technology). (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
     2) Down-sample to match cell depths (by cell type) from Torok healthy control PBMC dataset (shallower counts than in setting 1).
     3) Down-sample to get mean cell depth 1300 and standard deviation of 450 (shallowest setting).
+4.  FLASH-seq retinal organoid cells (Hahaut et al. 2022). There is an accompanying 10x dataset that we use to guide downsampling proportions.
 
 **Normalization methods:**
 
@@ -129,3 +130,12 @@ knitr::include_graphics(file.path(fig_dir, "HJ_ss3",
                                     "sq_hellinger_box_3.png")))
 ```
 
+\newpage
+
+*4. Hahaut FLASH-seq retinal organoid cells*
+
+```{r, out.width="49%", fig.show="hold", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "flash_seq",
+                                  c("TV_box.png",
+                                    "sq_hellinger_box.png")))
+```

@@ -32,190 +32,143 @@ source(paste0(project_path, "/R_functions/npmle_code.R"))
 mem.maxVSize(2000000)
 ```
 
-Load in smart-seq3 data.
+Load in FLASH-seq data.
 
 ```{r}
 # Path to data
-path_to_chuang_dat <- paste0(project_path, "/data/chuang_ss3/orig_data/")
+path_to_FLASH <- paste0(project_path, "/data/flash_seq/orig_data/")
 
 # Load in Smart-seq3 data
-ss3 <- readRDS(paste0(path_to_chuang_dat, "GSE270928_Seurat_Object_HT_SS3.rds"))
+flash <- readRDS(paste0(path_to_FLASH, "FS_w18organoids_umiReads.rds"))
 ```
 
-We will look at all cell types and donors in the control condition (non-stimulated cells).
+We will look at Muller Cells only (there are 250)
 
 ```{r}
-ss3_Ctrl <- subset(ss3, condition == "Ctrl")
+flash_muller <- subset(flash, cell_type == "Müller Cells")
 ```
 
 Let's do some basic QC before we move on.
 
 ```{r}
-ss3_Ctrl[["percent.mt"]] <- PercentageFeatureSet(ss3_Ctrl, pattern = "^MT-", assay = "RNA")
+flash_muller[["percent.mt"]] <- PercentageFeatureSet(flash_muller, pattern = "^MT-", assay = "RNA")
 
 # Now, look check violin plots for:
 #    - nFeature_RNA: number of unique genes expressed per cell
 #    - nCount_RNA: total number of RNA transcripts detected per cell
 #    - percent.mt: percentage of reads that map to the mitochondrial genome, and
 #    - percent.ribo: percentage of reads that map to the ribosomal genome.
-VlnPlot(ss3_Ctrl, features = c("nFeature_RNA"), pt.size = 0, group.by = "donor")
-VlnPlot(ss3_Ctrl, features = c("nCount_RNA"), pt.size = 0, group.by = "donor")
-VlnPlot(ss3_Ctrl, features = c("percent.mt"), pt.size = 0, group.by = "donor")
+VlnPlot(flash_muller, features = c("nFeature_RNA"), pt.size = 0)
+VlnPlot(flash_muller, features = c("nCount_RNA"), pt.size = 0)
+VlnPlot(flash_muller, features = c("percent.mt"), pt.size = 0)
 
 # Identify cells as "outliers" if median absolute deviation for these metrics >= 3
 # Adaptive thresholds are calculated separately for each library
-qc.nCount_RNA <- isOutlier(ss3_Ctrl$nCount_RNA, log = TRUE, type = "both", batch = ss3_Ctrl$donor)
-qc.nFeature_RNA  <- isOutlier(ss3_Ctrl$nFeature_RNA, log = TRUE, type="both", batch = ss3_Ctrl$donor)
-qc.percent.mt <- isOutlier(ss3_Ctrl$percent.mt, log = FALSE, type = "higher", batch = ss3_Ctrl$donor)
+qc.nCount_RNA <- isOutlier(flash_muller$nCount_RNA, log = TRUE, type = "both")
+qc.nFeature_RNA  <- isOutlier(flash_muller$nFeature_RNA, log = TRUE, type="both")
+qc.percent.mt <- isOutlier(flash_muller$percent.mt, log = FALSE, type = "higher")
 
 # Indicator for whether a cell is an outlier by at least one of this metrics
-ss3_Ctrl$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
+flash_muller$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
 
 # How many cells do we have before filtering?
-print(paste0("cells before filtering: ", ncol(ss3_Ctrl))) # 1259
+print(paste0("cells before filtering: ", ncol(flash_muller))) # 250
 
 # Remove outliers
-ss3_Ctrl <- subset(ss3_Ctrl,
+flash_muller <- subset(flash_muller,
                      outlier_status == F)
 # Remove outlier_status variable
-ss3_Ctrl$outlier_status <- NULL
+flash_muller$outlier_status <- NULL
 
 # How many cells do we have after filtering?
-print(paste0("cells after filtering: ", ncol(ss3_Ctrl))) # 1175
+print(paste0("cells after filtering: ", ncol(flash_muller))) # 247
 
 # Check plots again
-VlnPlot(ss3_Ctrl, features = c("nFeature_RNA"), pt.size = 0, group.by = "donor")
-VlnPlot(ss3_Ctrl, features = c("nCount_RNA"), pt.size = 0, group.by = "donor")
-VlnPlot(ss3_Ctrl, features = c("percent.mt"), pt.size = 0, group.by = "donor")
+VlnPlot(flash_muller, features = c("nFeature_RNA"), pt.size = 0)
+VlnPlot(flash_muller, features = c("nCount_RNA"), pt.size = 0)
+VlnPlot(flash_muller, features = c("percent.mt"), pt.size = 0)
 
 # Save RDS
-saveRDS(ss3_Ctrl, paste0(project_path, "/data/chuang_ss3_C/RDS_files/ss3_Ctrl.RDS"))
+saveRDS(flash_muller, paste0(project_path, "/data/flash_seq/RDS_files/flash_muller.RDS"))
 ```
 
-We will sample 200 random cells.
+Let's load in the 10x data, which has already undergone QC.
 
 ```{r}
-# Set seed
-set.seed(140)
+# Read in 10x counts
+tenx <- read.table(paste0(path_to_FLASH, "10x_w18organoids_soupxCounts_lowQualCellsRemoved.txt"), sep = "\t", header = TRUE, row.names = 1)
 
-# Get indices
-ss3_idx <- sample(ncol(ss3_Ctrl), 200)
+# Read in 10x metadata
+tenx_meta <- read.table(paste0(path_to_FLASH, "10x_w18organoids_metadata.txt"), sep = "\t", header = TRUE)
 
-# Take sample of 200 cells
-ss3_Ctrl_200 <- ss3_Ctrl@assays$RNA@counts[, ss3_idx]
+# Turn into Seurat object
+tenx_obj <- CreateSeuratObject(counts = tenx, meta.data = tenx_meta)
 
-# Replace white space in column names with underscore
-colnames(ss3_Ctrl_200) <- gsub(" ", "_", colnames(ss3_Ctrl_200))
-
-# Save as RDS
-saveRDS(ss3_Ctrl_200, paste0(project_path, "/data/chuang_ss3_C/RDS_files/ss3_Ctrl_200.RDS"))
+# Extract Muller cells
+muller_obj <- subset(tenx_obj, cell_type == "Müller Cells")
 ```
 
-Let's do some QC on the 10x data.
+Now, let's take a random sample of the 10x Muller cells so that we have the same number of cells as we do in the FLASH-seq sample.
 
 ```{r}
-tenx <- readRDS(paste0(project_path, "/data/chuang_ss3/orig_data/GSE270917_Seurat_Object_10X.rds"))
-tenx_Ctrl <- subset(tenx, condition == "Ctrl")
-
-tenx_Ctrl[["percent.mt"]] <- PercentageFeatureSet(tenx_Ctrl, pattern = "^MT-", assay = "RNA")
-
-# Identify cells as "outliers" if median absolute deviation for these metrics >= 3
-# Adaptive thresholds are calculated separately for each library
-qc.nCount_RNA <- isOutlier(tenx_Ctrl$nCount_RNA, log = TRUE, type = "both", batch = tenx_Ctrl$donor)
-qc.nFeature_RNA  <- isOutlier(tenx_Ctrl$nFeature_RNA, log = TRUE, type="both", batch = tenx_Ctrl$donor)
-qc.percent.mt <- isOutlier(tenx_Ctrl$percent.mt, log = FALSE, type = "higher", batch = tenx_Ctrl$donor)
-
-# Indicator for whether a cell is an outlier by at least one of this metrics
-tenx_Ctrl$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
-
-# How many cells do we have before filtering?
-print(paste0("cells before filtering: ", ncol(tenx_Ctrl))) # 4590
-
-# Remove outliers
-tenx_Ctrl <- subset(tenx_Ctrl,
-                     outlier_status == F)
-# Remove outlier_status variable
-tenx_Ctrl$outlier_status <- NULL
-
-# How many cells do we have after filtering?
-print(paste0("cells after filtering: ", ncol(tenx_Ctrl))) # 4232
+n <- ncol(flash_muller)
+tenx_idx <- sample(colnames(muller_obj), n)
+tenx_200 <- muller_obj[, tenx_idx]
 ```
-
 
 Ok, now let's explore the total counts for each cell in both data sets. Our goal is to downsampled the SS3 data in a way that realistically mimics the 10x data.
 
 ```{r}
-ss3_depths <- ss3_Ctrl_200 %>% colSums()
-tenx_depths <- tenx_Ctrl[, ss3_idx]  %>% colSums()
+flash_depths <- flash_muller@assays$RNA$counts %>% colSums()
+tenx_depths <- tenx_200@assays$RNA$counts  %>% colSums()
 
 # Take a look
-ss3_depths %>% quantile()
+flash_depths %>% quantile()
 tenx_depths %>% quantile()
 
 # Sort
-ss3_depths_sorted <- ss3_depths %>% sort()
+flash_depths_sorted <- flash_depths %>% sort()
 tenx_depths_sorted <- tenx_depths %>% sort()
 
 # Get downsampling proportions
-props <- (tenx_depths_sorted / ss3_depths_sorted) %>% setNames(names(ss3_depths_sorted))
+props <- (tenx_depths_sorted / flash_depths_sorted) %>% setNames(names(flash_depths_sorted))
 
 # Put in order of matrix
-props_in_order <- props[colnames(ss3_Ctrl_200)]
+props_in_order <- props[colnames(flash_muller)]
 
 # Down-sample
 set.seed(13)
-ss3_downsampled <- downsampleMatrix(ss3_Ctrl_200,
+flash_muller_downsampled <- downsampleMatrix(flash_muller@assays$RNA$counts,
                                     props_in_order,
                                     bycol = TRUE)
 
 # Save as RDS
-saveRDS(ss3_downsampled, paste0(project_path, "/data/chuang_ss3_C/RDS_files/ss3_downsampled.RDS"))
+saveRDS(flash_muller_downsampled, paste0(project_path, "/data/chuang_ss3_C/RDS_files/flash_muller_downsampled.RDS"))
 ```
 
 Get observed genes, and filter observed counts and ground proportions to only include these.
 
 ```{r}
-observed_genes <- get_observed_genes(ss3_downsampled)
+observed_genes <- get_observed_genes(flash_muller_downsampled)
 
-gp <- ss3_Ctrl_200[observed_genes, ] %>% cell_props()
+gp <- flash_muller@assays$RNA$counts[observed_genes, ] %>% cell_props()
 
-ss3_downsampled <- ss3_downsampled[observed_genes, ]
+flash_muller_downsampled <- flash_muller_downsampled[observed_genes, ]
 ```
 
 Get estimates
 
 ```{r}
-# Read in RDS with estimates
-estimates <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/estimates.RDS"))
+# # Read in RDS with estimates
+estimates <- readRDS(paste0(project_path, "/data/flash_seq/RDS_files/estimates.RDS"))
 
-# # Clustering for bayNorm
-# set.seed(15)
-# seurat_obj <-
-#   CreateSeuratObject(ss3_downsampled) %>%
-#     NormalizeData() %>%
-#     FindVariableFeatures() %>%
-#     ScaleData() %>%
-#     RunPCA(npcs = 50) %>%
-#     FindNeighbors(dims = 1:3) %>%
-#     FindClusters(resolution =  1) %>%
-#     RunUMAP(dims = 1:3)
-# 
-# saveRDS(seurat_obj, paste0(project_path, "/data/chuang_ss3_C/RDS_files/seurat_obj.RDS"))
-
-# Load in RDS generated above containing cluster information
-seurat_obj <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/seurat_obj.RDS"))
-
-# Get conditions (clusters) for each downsampling proportion
-CONDITIONS <- seurat_obj$seurat_clusters
-
-estimates <- get_estimates(ss3_downsampled,
+estimates <- get_estimates(flash_muller_downsampled,
                            preload = estimates,
-                           bayNorm_conditions = CONDITIONS,
-                           sanity_counts_path = paste0(project_path, "/data/chuang_ss3_C/sanity/ss3_downsampled.txt"),
+                           sanity_counts_path = paste0(project_path, "/data/chuang_ss3_C/sanity/flash_muller_downsampled.txt"),
                            sanity_out_dir = paste0(project_path, "/data/chuang_ss3_C/sanity/output/"))
 
 # Save as RDS
-saveRDS(estimates, paste0(project_path, "/data/chuang_ss3_C/RDS_files/estimates.RDS"))
+saveRDS(estimates, paste0(project_path, "/data/flash_seq/RDS_files/estimates.RDS"))
 ```
 
 Now, we calculate total variation distance and squared Hellinger distance.
@@ -271,14 +224,14 @@ tv_plot <- ggplot(df, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, all CD4+ T cells, both donors) \n(TV distance)") +
+  ggtitle("Comparing normalization methods on downsampled FLASH-seq data \n(Hahaut et al. 2022, retinal organoids) \n(TV distance)") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 tv_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/chuang_ss3_C/TV_box.png"), tv_plot, height = 20, width = 20)
+ggsave(paste0(project_path, "/plots/flash_seq/TV_box.png"), tv_plot, height = 20, width = 20)
 ```
 
 (3) Squared Hellinger distance
@@ -297,13 +250,13 @@ sq_hellinger_plot <- ggplot(df, aes(
   theme_bw() +
   theme(legend.position = "none",
         title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on downsampled smart-seq3 data \n(Chuang et al. 2024, all CD4+ T cells, both donors) \n(squared Hellinger distance)") +  
+  ggtitle("Comparing normalization methods on downsampled FLASH-seq data \n(Hahaut et al. 2022, retinal organoids) \n(squared Hellinger distance)") +  
   theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
 
 # Take a look
 sq_hellinger_plot
 
 # Save as png
-ggsave(paste0(project_path, "/plots/chuang_ss3_C/sq_hellinger_box.png"), sq_hellinger_plot, height = 20, width = 20)
+ggsave(paste0(project_path, "/plots/flash_seq/sq_hellinger_box.png"), sq_hellinger_plot, height = 20, width = 20)
 ```
 
