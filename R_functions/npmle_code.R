@@ -779,7 +779,9 @@ estimate_SCnorm <- function(mat, Conditions = NULL) {
   if (is.null(Conditions)) {
     Conditions <- rep(1, ncol(mat)) %>% setNames(colnames(mat))
   }
-  result <- SCnorm(mat, Conditions = Conditions)
+  # ditherCounts = T prevents it from getting hung up
+  # Issue documented here: https://github.com/rhondabacher/SCnorm/issues/14
+  result <- SCnorm(mat, Conditions = Conditions, ditherCounts = T)
   out_mat <- result@assays@data$normcounts
   out_norm <- cell_props(out_mat)
 }
