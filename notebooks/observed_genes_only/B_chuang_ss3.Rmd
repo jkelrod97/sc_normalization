@@ -330,45 +330,36 @@ ggplot(data = gene_df, aes(x = sqrt(sqrt(var_expression)), y = rmse, label = lab
   geom_text_repel()
 ```
 
-What about by bayNorm?
+For each gene, pick the method with the lowest RMSE.
+Also store mean and variance of the gene
 
 ```{r}
-# Sort by RMSE
-rmse_sorted <- (estimates$bayNorm_mean - gp)^2 %>% rowMeans() %>% sqrt() %>% sort(decreasing = T)
-rmse_sorted %>% head(20)
+# Genes to evaluate (keeps row order consistent across all matrices)
+genes <- rownames(gp)
 
-# Get average expression of each gene
-avg_expression <- gp %>% rowMeans()
-avg_expression %>% sort(decreasing = T) %>% head()
+# Step 1: For each method, compute RMSE for every gene in one vectorized call.
+# (x[genes, ] - gp) is the full error matrix; rowMeans averages across columns.
+# This gives one numeric vector (length = number of genes) per method.
+rmse_mat <- sapply(estimates, function(x) {
+  sqrt(rowMeans((x[genes, , drop = FALSE] - gp)^2))
+})
+# rmse_mat is now a genes x methods matrix
 
-# Get variance in expression of each gene
-var_expression <- gp %>% rowVars()
-var_expression %>% sort(decreasing = T) %>% head()
+# Step 2: Replace NAs with Inf so they are never selected as the best method
+# (matches the original behavior, where sort() dropped NAs)
+rmse_mat[is.na(rmse_mat)] <- Inf
 
-# Create data frame
-gene_df <- data.frame(rmse = rmse_sorted,
-                      mean_expression = avg_expression[names(rmse_sorted)],
-                      var_expression = var_expression[names(rmse_sorted)],
-                      label = c(head(names(rmse_sorted), 10), rep("", (length(rmse_sorted) - 10))))
+# Step 3: For each gene (row), find the column with the lowest RMSE.
+# max.col on the negated matrix finds the row-wise minimum.
+# ties.method = "first" matches the original, which kept the first method on ties.
+best_methods <- colnames(rmse_mat)[max.col(-rmse_mat, ties.method = "first")]
+names(best_methods) <- genes
 
-# Plot mean vs. sqrt(variance)
-ggplot(data = gene_df, aes(x = sqrt(var_expression), y = mean_expression, label = label)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = FALSE) +
-  theme_bw() +
-  geom_text_repel()
+best_methods %>% table() %>% sort(decreasing = T)
 
-# Plot RMSE vs. mean
-ggplot(data = gene_df, aes(x = sqrt(mean_expression), y = rmse, label = label)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = FALSE) +
-  theme_bw() +
-  geom_text_repel()
+method_genes <- split(names(best_methods), best_methods)
 
-# Plot RMSE vs. sqrt(variance)
-ggplot(data = gene_df, aes(x = sqrt(sqrt(var_expression)), y = rmse, label = label)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = FALSE) +
-  theme_bw() +
-  geom_text_repel()
+lapply(method_genes, function(genes){gp[genes, ] %>% mean()}) %>% unlist() %>% sort()
+lapply(method_genes, function(genes){gp[genes, ] %>% rowVars() %>% mean()}) %>% unlist() %>% sort()
 ```
+
