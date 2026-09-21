@@ -35,6 +35,7 @@ library(tidyverse)
 library(bayesrules)
 library(patchwork)
 library(rstatix)
+library(ggrepel)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -175,9 +176,19 @@ TV_dist_list_observed_1 <- lapply(estimates_1, function(est_mat) {
     TV_dist_mat(est_mat, setting1_gp)
     })
 
+# Contribution to TV distance
+total_TV_contribution_1 <- lapply(estimates_1, function(est_mat) {
+    sapply(seq_len(nrow(est_mat)), function(i) TV_dist_mat(t(matrix(est_mat[i, ])), t(matrix(setting1_gp[i, ])), WARNING = F)) %>% colSums() %>% setNames(rownames(est_mat))
+    })
+
 # Calculate squared Hellinger distance
 sq_HELLINGER_dist_list_observed_1 <- lapply(estimates_1, function(est_mat) {
     hellinger_sq_mat(est_mat, setting1_gp)
+    })
+
+# Contribution to squared Hellinger distance
+total_sq_H_contribution_1 <- lapply(estimates_1, function(est_mat) {
+    sapply(seq_len(nrow(est_mat)), function(i) hellinger_sq_mat(t(matrix(est_mat[i, ])), t(matrix(setting1_gp[i, ])), WARNING = F)) %>% colSums() %>% setNames(rownames(est_mat))
     })
 
 # Setting 2
@@ -357,4 +368,47 @@ Since many of our counts are small, the Chi-squared distribution may not be a go
 # sink(NULL)
 ```
 
+
+Let's see which genes are approximated the most poorly by MSE.
+
+```{r}
+# Sort by RMSE
+rmse_sorted <- (estimates_1$mle - setting1_gp)^2 %>% rowMeans() %>% sqrt() %>% sort(decreasing = T)
+rmse_sorted %>% head(20)
+
+# Get average expression of each gene
+avg_expression <- setting1_gp %>% rowMeans()
+avg_expression %>% sort(decreasing = T) %>% head()
+
+# Get variance in expression of each gene
+var_expression <- setting1_gp %>% rowVars()
+var_expression %>% sort(decreasing = T) %>% head()
+
+# Create data frame
+gene_df <- data.frame(rmse = rmse_sorted,
+                      mean_expression = avg_expression[names(rmse_sorted)],
+                      var_expression = var_expression[names(rmse_sorted)],
+                      label = c(head(names(rmse_sorted), 10), rep("", (length(rmse_sorted) - 10))))
+
+# Plot mean vs. sqrt(variance)
+ggplot(data = gene_df, aes(x = sqrt(var_expression), y = mean_expression, label = label)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  geom_text_repel()
+
+# Plot RMSE vs. mean
+ggplot(data = gene_df, aes(x = mean_expression, y = rmse, label = label)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  geom_text_repel()
+
+# Plot RMSE vs. sqrt(variance)
+ggplot(data = gene_df, aes(x = sqrt(var_expression), y = rmse, label = label)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  geom_text_repel()
+```
 

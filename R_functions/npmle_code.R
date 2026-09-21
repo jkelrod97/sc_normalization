@@ -48,12 +48,14 @@ KL_div <- function(P, Q) {
 }
 
 # TV distance (over matrices)
-TV_dist_mat <- function(PMAT, QMAT) {
-  if (any(round(colSums(PMAT), 5) != 1)) {
-    warning("Columns of PMAT do not sum to 1")
-  }
-  if (any(round(colSums(QMAT), 5) != 1)) {
-    warning("Columns of QMAT do not sum to 1")
+TV_dist_mat <- function(PMAT, QMAT, WARNING = T) {
+  if (WARNING) {
+    if (any(round(colSums(PMAT), 5) != 1)) {
+      warning("Columns of PMAT do not sum to 1")
+    }
+    if (any(round(colSums(QMAT), 5) != 1)) {
+      warning("Columns of QMAT do not sum to 1")
+    }
   }
   # Cell-wise TV distance
   0.5 * colSums(abs(PMAT - QMAT))
@@ -72,13 +74,14 @@ hellinger_mat <- function(PMAT, QMAT) {
 }
 
 # H^2 distance (over matrices)
-hellinger_sq_mat <- function(PMAT, QMAT) {
-  if (any(round(colSums(PMAT), 5) != 1)) {
-    warning("Columns of PMAT do not sum to 1")
-  }
-  if (any(round(colSums(QMAT), 5) != 1)) {
-    warning("Columns of QMAT do not sum to 1")
-  }
+hellinger_sq_mat <- function(PMAT, QMAT, WARNING = T) {
+  if (WARNING) {
+    if (any(round(colSums(PMAT), 5) != 1)) {
+      warning("Columns of PMAT do not sum to 1")
+    }
+    if (any(round(colSums(QMAT), 5) != 1)) {
+      warning("Columns of QMAT do not sum to 1")
+    }}
   # Cell-wise Hellinger^2 distance
   0.5 * colSums((sqrt(PMAT) - sqrt(QMAT))^2)
 }
