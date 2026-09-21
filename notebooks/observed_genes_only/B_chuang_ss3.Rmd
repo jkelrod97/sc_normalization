@@ -23,6 +23,7 @@ and increasing the allowed memory.
 library(dplyr)
 library(Seurat)
 library(scater)
+library(ggrepel)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -286,3 +287,88 @@ sq_hellinger_plot
 ggsave(paste0(project_path, "/plots/chuang_ss3/sq_hellinger_box.png"), sq_hellinger_plot, height = 20, width = 20)
 ```
 
+Let's see which genes are approximated the most poorly by MSE.
+
+```{r}
+# Sort by RMSE
+rmse_sorted <- (estimates$mle - gp)^2 %>% rowMeans() %>% sqrt() %>% sort(decreasing = T)
+rmse_sorted %>% head(20)
+
+# Get average expression of each gene
+avg_expression <- gp %>% rowMeans()
+avg_expression %>% sort(decreasing = T) %>% head()
+
+# Get variance in expression of each gene
+var_expression <- gp %>% rowVars()
+var_expression %>% sort(decreasing = T) %>% head()
+
+# Create data frame
+gene_df <- data.frame(rmse = rmse_sorted,
+                      mean_expression = avg_expression[names(rmse_sorted)],
+                      var_expression = var_expression[names(rmse_sorted)],
+                      label = c(head(names(rmse_sorted), 10), rep("", (length(rmse_sorted) - 10))))
+
+# Plot mean vs. sqrt(variance)
+ggplot(data = gene_df, aes(x = sqrt(var_expression), y = mean_expression, label = label)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  geom_text_repel()
+
+# Plot RMSE vs. mean
+ggplot(data = gene_df, aes(x = sqrt(mean_expression), y = rmse, label = label)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  geom_text_repel()
+
+# Plot RMSE vs. sqrt(variance)
+ggplot(data = gene_df, aes(x = sqrt(sqrt(var_expression)), y = rmse, label = label)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  geom_text_repel()
+```
+
+What about by bayNorm?
+
+```{r}
+# Sort by RMSE
+rmse_sorted <- (estimates$bayNorm_mean - gp)^2 %>% rowMeans() %>% sqrt() %>% sort(decreasing = T)
+rmse_sorted %>% head(20)
+
+# Get average expression of each gene
+avg_expression <- gp %>% rowMeans()
+avg_expression %>% sort(decreasing = T) %>% head()
+
+# Get variance in expression of each gene
+var_expression <- gp %>% rowVars()
+var_expression %>% sort(decreasing = T) %>% head()
+
+# Create data frame
+gene_df <- data.frame(rmse = rmse_sorted,
+                      mean_expression = avg_expression[names(rmse_sorted)],
+                      var_expression = var_expression[names(rmse_sorted)],
+                      label = c(head(names(rmse_sorted), 10), rep("", (length(rmse_sorted) - 10))))
+
+# Plot mean vs. sqrt(variance)
+ggplot(data = gene_df, aes(x = sqrt(var_expression), y = mean_expression, label = label)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  geom_text_repel()
+
+# Plot RMSE vs. mean
+ggplot(data = gene_df, aes(x = sqrt(mean_expression), y = rmse, label = label)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  geom_text_repel()
+
+# Plot RMSE vs. sqrt(variance)
+ggplot(data = gene_df, aes(x = sqrt(sqrt(var_expression)), y = rmse, label = label)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_bw() +
+  geom_text_repel()
+```
