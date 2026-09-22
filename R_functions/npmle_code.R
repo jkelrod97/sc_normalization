@@ -581,7 +581,7 @@ get_estimates <- function(mat,
   
   # Check to see if any estimators return exact zeros. 
   # If so, return message and remove estimator.
-  for (estimator in names(methods)) {
+  for (estimator in names(estimates)) {
     if (any(estimates[[estimator]] == 0)) {
       message("\n", estimator, " returned exact zeros and has been excluded.")
       estimates[[estimator]] <- NULL
