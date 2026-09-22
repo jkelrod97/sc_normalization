@@ -23,16 +23,14 @@ library(Seurat)
 library(SeuratDisk)
 library(DropletUtils)
 library(tictoc)
-library(GTestimate)
 library(tidyverse)
 library(MASS)
 library(tidytext)
 library(bayNorm)
 library(SAVER)
 library(Matrix)
-library(SCnorm)
-library(scImpute)
 library(fastglmpca)
+library(NewWave)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -576,6 +574,8 @@ get_estimates <- function(mat,
     # (rank 75)
     add_est("glmpca_75",    estimate_glmpca(mat, K = 75),
             when = ncol(mat) > 75) %>%
+    # NewWave
+    add_est("NewWave",    estimate_newWave(mat, K = 2)) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -787,6 +787,19 @@ estimate_glmpca <- function(mat, K) {
                               tcrossprod(W,Z)))
   # Normalize and return
   fitted_counts %>% cell_props()
+}
+
+estimate_newWave <- function(mat, K = 2) {
+  # Fit the model
+  fit <- newFit(mat, K = K, children = 1)
+  # Get fitted means
+  mu <- t(newMu(fit))
+  # Add back dimension names
+  dimnames(mu) <- dimnames(mat)
+  # Normalize
+  mu_norm <- sweep(mu, 2, colSums(mu), "/")
+  # Return
+  mu_norm
 }
 
 # Get cell-wise proportions
