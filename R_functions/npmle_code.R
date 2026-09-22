@@ -470,12 +470,15 @@ get_estimates <- function(mat,
                           dims = 1:5, 
                           resolution = 0.8,
                           npcs = 50,
-                          bayNorm_conditions = NULL) {
+                          bayNorm_conditions = NULL,
+                          excluded = character(0)) {
   # Arguments:
   # - mat: matrix of observed counts
   # - sanity_bin: path to sanity bin
   # - sanity_counts_path: path to save counts (including .txt extension) for sanity
   # - sanity_out_dir: path to sanity output folder
+  # - excluded: character vector of estimator names to skip,
+  #   e.g. c("glmpca_50", "glmpca_100")
   
   # Check preload
   if (!is.null(preload)) {
@@ -494,6 +497,13 @@ get_estimates <- function(mat,
   # Only adds new value if not already in list; skips estimators that error out
   add_est <- function(lst, name, value, when = TRUE) {
     attr(lst, "expected") <- union(attr(lst, "expected"), name)
+    
+    # Skip manually excluded estimators. `value` is a lazy promise that is
+    # never forced here, so the estimator is not computed at all.
+    if (name %in% excluded) {
+      message("Skipping: ", name, " (in `excluded`)")
+      return(lst)
+    }
     
     if (when && !name %in% names(lst)) {
       message("Running: ", name)
@@ -521,9 +531,21 @@ get_estimates <- function(mat,
   
   # Get rid of unexpected estimators (e.g., from a prior run)
   prune_est <- function(lst) {
+    # Catch typos: warn about names in `excluded` that match no estimator
+    unknown <- setdiff(excluded, attr(lst, "expected"))
+    if (length(unknown)) {
+      warning("Names in `excluded` that match no estimator: ",
+              paste(unknown, collapse = ", "))
+    }
+    
     stale <- setdiff(names(lst), attr(lst, "expected"))
     if (length(stale)) message("Dropping stale estimators: ", paste(stale, collapse = ", "))
     lst[stale] <- NULL
+    
+    # If an excluded estimator is already in the preloaded list, drop it too,
+    # so the output never contains anything you asked to skip
+    lst[intersect(names(lst), excluded)] <- NULL
+    
     attr(lst, "expected") <- NULL
     lst
   }
@@ -553,42 +575,38 @@ get_estimates <- function(mat,
     add_est("SAVER_cond",    estimate_saver(mat, Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
     # 11: fastglmpca 
-    # (rank 1)
     add_est("glmpca_1",    estimate_glmpca(mat, K = 1)) %>%
-    # (rank 2)
     add_est("glmpca_2",    estimate_glmpca(mat, K = 2)) %>%
-    # (rank 5)
     add_est("glmpca_5",    estimate_glmpca(mat, K = 5)) %>%
-    # (rank 50)
-    add_est("glmpca_50",    estimate_glmpca(mat, K = 50),
-            when = ncol(mat) > 50) %>%
-    # (rank 100)
-    add_est("glmpca_100",    estimate_glmpca(mat, K = 100),
-            when = ncol(mat) > 100) %>%
-    # (rank 150)
-    add_est("glmpca_150",    estimate_glmpca(mat, K = 150),
-            when = ncol(mat) > 150) %>%
-    # (rank 25)
-    add_est("glmpca_25",    estimate_glmpca(mat, K = 25),
-            when = ncol(mat) > 25) %>%
-    # (rank 75)
-    add_est("glmpca_75",    estimate_glmpca(mat, K = 75),
-            when = ncol(mat) > 75) %>%
+    add_est("glmpca_50",   estimate_glmpca(mat, K = 50),  when = ncol(mat) > 50) %>%
+    add_est("glmpca_100",  estimate_glmpca(mat, K = 100), when = ncol(mat) > 100) %>%
+    add_est("glmpca_150",  estimate_glmpca(mat, K = 150), when = ncol(mat) > 150) %>%
+    add_est("glmpca_25",   estimate_glmpca(mat, K = 25),  when = ncol(mat) > 25) %>%
+    add_est("glmpca_75",   estimate_glmpca(mat, K = 75),  when = ncol(mat) > 75) %>%
     # NewWave
     add_est("NewWave_1",    estimate_newWave(mat, K = 1)) %>%
     add_est("NewWave_2",    estimate_newWave(mat, K = 2)) %>%
     add_est("NewWave_3",    estimate_newWave(mat, K = 3)) %>%
     add_est("NewWave_6",    estimate_newWave(mat, K = 6)) %>%
-    # Drop any estimators from earlier runs that no longer match these names
+    # Drop stale and excluded estimators
     prune_est()
   
   # Check to see if any estimators return exact zeros. 
   # If so, return message and remove estimator.
+  zero_ests <- character(0)
   for (estimator in names(estimates)) {
-    if (any(estimates[[estimator]] == 0)) {
+    # na.rm = TRUE so an NA in the output doesn't make `if()` error out
+    if (any(estimates[[estimator]] == 0, na.rm = TRUE)) {
       message("\n", estimator, " returned exact zeros and has been excluded.")
       estimates[[estimator]] <- NULL
+      zero_ests <- c(zero_ests, estimator)
     }
+  }
+  
+  # Print a ready-to-paste `excluded` vector for the next run
+  if (length(zero_ests)) {
+    message("\nTo skip these next time, use:\n  excluded = c(",
+            paste0('"', union(excluded, zero_ests), '"', collapse = ", "), ")")
   }
   
   # Attach failure log so you can inspect what didn't run
