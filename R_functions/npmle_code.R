@@ -540,39 +540,40 @@ get_estimates <- function(mat,
     add_est("npmle",           pbapply(mat, 2, estimate_NPMLE, verbose = FALSE)) %>%
     # 4: sanity
     add_est("sanity",          estimate_sanity(mat, sanity_bin, sanity_counts_path, sanity_out_dir)) %>%
-    # 6: Empirical Bayes shrinkage (Gamma-Poisson)
+    # 5: Empirical Bayes shrinkage (Gamma-Poisson)
     add_est("eb",              estimate_eb(mat, ACROSS = "cells")) %>%
-    # 7: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
+    # 6: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
     add_est("eb_global_alpha", estimate_eb_global_alpha(mat)) %>%
-    # 8: bayNorm (mean)
+    # 7: bayNorm (mean)
     add_est("bayNorm_mean",    estimate_bayNorm(mat, version = "mean")) %>%
-    # 10: bayNorm (mean with conditions)
+    # 8: bayNorm (mean with conditions)
     add_est("bayNorm_mean_cond",    estimate_bayNorm(mat, version = "mean", Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
-    # 11: SAVER
+    # 9: SAVER
     add_est("SAVER",    estimate_saver(mat)) %>%
-    # 12: SAVER cond
+    # 10: SAVER cond
     add_est("SAVER_cond",    estimate_saver(mat, Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
-    # 15: fastglmpca (rank 1)
+    # 11: fastglmpca 
+    # (rank 1)
     add_est("glmpca_1",    estimate_glmpca(mat, K = 1)) %>%
-    # 16: fastglmpca (rank 2)
+    # (rank 2)
     add_est("glmpca_2",    estimate_glmpca(mat, K = 2)) %>%
-    # 17: fastglmpca (rank 5)
+    # (rank 5)
     add_est("glmpca_5",    estimate_glmpca(mat, K = 5)) %>%
-    # 18: fastglmpca (rank 50)
+    # (rank 50)
     add_est("glmpca_50",    estimate_glmpca(mat, K = 50),
             when = ncol(mat) > 50) %>%
-    # 19: fastglmpca (rank 100)
+    # (rank 100)
     add_est("glmpca_100",    estimate_glmpca(mat, K = 100),
             when = ncol(mat) > 100) %>%
-    # 20: fastglmpca (rank 150)
+    # (rank 150)
     add_est("glmpca_150",    estimate_glmpca(mat, K = 150),
             when = ncol(mat) > 150) %>%
-    # 21 fastglmpca (rank 25)
+    # (rank 25)
     add_est("glmpca_25",    estimate_glmpca(mat, K = 25),
             when = ncol(mat) > 25) %>%
-    # 21 fastglmpca (rank 75)
+    # (rank 75)
     add_est("glmpca_75",    estimate_glmpca(mat, K = 75),
             when = ncol(mat) > 75) %>%
     # Drop any estimators from earlier runs that no longer match these names

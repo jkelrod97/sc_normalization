@@ -38,17 +38,13 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 2.	gt_modified: Modified Good-Turing. An extension of the original Good-Turing algorithm in which returns the empirical frequency (rather than the Good-Turing estimate) if the count, t, is greater than the frequency of t+1. 
 3.	npmle (Yandi Shen): Non-parametric maximum likelihood estimator (NPMLE) by Han et al. (2025), who show that it outperforms Good-Turing. 
 4.	sanity: Algorithm by Breda et al. (2021), which borrows information across cells. Always estimates 0 for genes that are unobserved across all cells.
-5.	GTestimate: Good-Turing-based estimate from Fahrenberger et al. (2025). Estimates exactly 0 for observed 0s.
-6.	eb: “Empirical Bayes” estimate, calculated separately for each cell. This is essentially a well-chosen pseudocount that is allowed to differ between cells.
-7.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
-8. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates.
-9. bayNorm_mode: Same as above but returns means of posterior estimates.
-10. bayNorm_mean_cond: Same as 11, but run separately for different clusters.
-11. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
-12. SAVER_cond: Same as 19, but run separately for different clusters.
-13. SCnorm: SCnorm groups genes based on their count-depth relationship and within each group applies a quantile regression to estimate scaling factors to remove the effect of sequencing depth from the counts
-14. scImpute (Jessica Li lab): accurate and robust imputation of scRNA-seq data.
-15. fastglmpca: We try several values of k (rank).
+5.	eb: “Empirical Bayes” estimate, calculated separately for each cell. This is essentially a well-chosen pseudocount that is allowed to differ between cells.
+6.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
+7. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates.
+8. bayNorm_mean_cond: Same as 11, but run separately for different clusters.
+9. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
+10. SAVER_cond: Same as 19, but run separately for different clusters.
+11. fastglmpca: We try several values of k (rank).
 
 **Distance measures:**
 
