@@ -166,10 +166,10 @@ Get estimates
 
 ```{r}
 # # Read in RDS with estimates
-# estimates <- readRDS(paste0(project_path, "/data/flash_seq/RDS_files/estimates.RDS"))
+estimates <- readRDS(paste0(project_path, "/data/flash_seq/RDS_files/estimates.RDS"))
 
 estimates <- get_estimates(flash_muller_downsampled,
-#                           preload = estimates,
+                           preload = estimates,
                            sanity_counts_path = paste0(project_path, "/data/flash_seq/sanity/flash_muller_downsampled.txt"),
                            sanity_out_dir = paste0(project_path, "/data/flash_seq/sanity/output/"))
 

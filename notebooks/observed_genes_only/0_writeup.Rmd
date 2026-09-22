@@ -34,6 +34,8 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 
 **Normalization methods:**
 
+Note that we only consider methods that do NOT return exact zeros, as this presents problems for the popular log transformation.
+
 1.	laplace: Laplace normalization with a pseudocount of 1.
 2.	gt_modified: Modified Good-Turing. An extension of the original Good-Turing algorithm in which returns the empirical frequency (rather than the Good-Turing estimate) if the count, t, is greater than the frequency of t+1. 
 3.	npmle (Yandi Shen): Non-parametric maximum likelihood estimator (NPMLE) by Han et al. (2025), who show that it outperforms Good-Turing. 
