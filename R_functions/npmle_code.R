@@ -575,7 +575,10 @@ get_estimates <- function(mat,
     add_est("glmpca_75",    estimate_glmpca(mat, K = 75),
             when = ncol(mat) > 75) %>%
     # NewWave
-    add_est("NewWave",    estimate_newWave(mat, K = 2)) %>%
+    add_est("NewWave_1",    estimate_newWave(mat, K = 1)) %>%
+    add_est("NewWave_2",    estimate_newWave(mat, K = 2)) %>%
+    add_est("NewWave_3",    estimate_newWave(mat, K = 3)) %>%
+    add_est("NewWave_6",    estimate_newWave(mat, K = 6)) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
   
@@ -849,5 +852,9 @@ estimator_colors <- c(
   glmpca_50 = "plum4",
   glmpca_75 = "thistle4",
   glmpca_100 = "thistle2",
-  glmpca_150 = "rosybrown"
+  glmpca_150 = "rosybrown",
+  NewWave_1 = "cadetblue1",
+  NewWave_2 = "cadetblue3",
+  NewWave_3 = "cadetblue4",
+  NewWave_6 = "cyan3"
 )
