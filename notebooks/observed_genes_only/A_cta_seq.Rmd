@@ -369,46 +369,4 @@ Since many of our counts are small, the Chi-squared distribution may not be a go
 ```
 
 
-Let's see which genes are approximated the most poorly by MSE.
-
-```{r}
-# Sort by RMSE
-rmse_sorted <- (estimates_1$mle - setting1_gp)^2 %>% rowMeans() %>% sqrt() %>% sort(decreasing = T)
-rmse_sorted %>% head(20)
-
-# Get average expression of each gene
-avg_expression <- setting1_gp %>% rowMeans()
-avg_expression %>% sort(decreasing = T) %>% head()
-
-# Get variance in expression of each gene
-var_expression <- setting1_gp %>% rowVars()
-var_expression %>% sort(decreasing = T) %>% head()
-
-# Create data frame
-gene_df <- data.frame(rmse = rmse_sorted,
-                      mean_expression = avg_expression[names(rmse_sorted)],
-                      var_expression = var_expression[names(rmse_sorted)],
-                      label = c(head(names(rmse_sorted), 10), rep("", (length(rmse_sorted) - 10))))
-
-# Plot mean vs. sqrt(variance)
-ggplot(data = gene_df, aes(x = sqrt(var_expression), y = mean_expression, label = label)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = FALSE) +
-  theme_bw() +
-  geom_text_repel()
-
-# Plot RMSE vs. mean
-ggplot(data = gene_df, aes(x = mean_expression, y = rmse, label = label)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = FALSE) +
-  theme_bw() +
-  geom_text_repel()
-
-# Plot RMSE vs. sqrt(variance)
-ggplot(data = gene_df, aes(x = sqrt(var_expression), y = rmse, label = label)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = FALSE) +
-  theme_bw() +
-  geom_text_repel()
-```
 

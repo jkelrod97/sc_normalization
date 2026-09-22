@@ -532,8 +532,6 @@ get_estimates <- function(mat,
   
   # Calculate estimates and store in list (skipping any already present)
   estimates <- estimates %>%
-    # 0: mle
-    add_est("mle",             sweep(mat, 2, colSums(mat), "/")) %>%
     # 1: laplace
     add_est("laplace",         pbapply(mat, 2, estimate_addc, 1)) %>%
     # 2: modified GT
@@ -542,16 +540,12 @@ get_estimates <- function(mat,
     add_est("npmle",           pbapply(mat, 2, estimate_NPMLE, verbose = FALSE)) %>%
     # 4: sanity
     add_est("sanity",          estimate_sanity(mat, sanity_bin, sanity_counts_path, sanity_out_dir)) %>%
-    # 5: GTestimate
-    add_est("GTestimate",      GTestimate(mat, log1p.transform = F, rescale = T, size.factor = 1)) %>%
     # 6: Empirical Bayes shrinkage (Gamma-Poisson)
     add_est("eb",              estimate_eb(mat, ACROSS = "cells")) %>%
     # 7: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
     add_est("eb_global_alpha", estimate_eb_global_alpha(mat)) %>%
     # 8: bayNorm (mean)
     add_est("bayNorm_mean",    estimate_bayNorm(mat, version = "mean")) %>%
-    # 9: bayNorm (mode)
-    add_est("bayNorm_mode",    estimate_bayNorm(mat, version = "mode")) %>%
     # 10: bayNorm (mean with conditions)
     add_est("bayNorm_mean_cond",    estimate_bayNorm(mat, version = "mean", Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
@@ -560,15 +554,6 @@ get_estimates <- function(mat,
     # 12: SAVER cond
     add_est("SAVER_cond",    estimate_saver(mat, Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
-    # 13: SCnorm
-    add_est("SCnorm",    estimate_SCnorm(mat)) %>%
-    # 14: scImpute 
-    # (with conditions)
-    add_est("scImpute",    estimate_scImpute(mat, Conditions = bayNorm_conditions),
-            when = !is.null(bayNorm_conditions)) %>%
-    # (without conditions)
-    add_est("scImpute",    estimate_scImpute(mat),
-            when = is.null(bayNorm_conditions)) %>%    
     # 15: fastglmpca (rank 1)
     add_est("glmpca_1",    estimate_glmpca(mat, K = 1)) %>%
     # 16: fastglmpca (rank 2)
@@ -592,6 +577,15 @@ get_estimates <- function(mat,
             when = ncol(mat) > 75) %>%
     # Drop any estimators from earlier runs that no longer match these names
     prune_est()
+  
+  # Check to see if any estimators return exact zeros. 
+  # If so, return message and remove estimator.
+  for (estimator in names(methods)) {
+    if (any(estimates[[estimator]] == 0)) {
+      message("\n", estimator, " returned exact zeros and has been excluded.")
+      estimates[[estimator]] <- NULL
+    }
+  }
   
   # Attach failure log so you can inspect what didn't run
   if (length(failures)) {
@@ -777,54 +771,6 @@ estimate_saver <- function(mat, Conditions = NULL, CORES = 4) {
   cell_props(est_mat)
 }
 
-estimate_SCnorm <- function(mat, Conditions = NULL) {
-  # If there are no conditions, set all cells to condition 1
-  if (is.null(Conditions)) {
-    Conditions <- rep(1, ncol(mat)) %>% setNames(colnames(mat))
-  }
-  # ditherCounts = T prevents it from getting hung up
-  # Issue documented here: https://github.com/rhondabacher/SCnorm/issues/14
-  result <- SCnorm(mat, Conditions = Conditions, ditherCounts = T)
-  out_mat <- result@assays@data$normcounts
-  out_norm <- cell_props(out_mat)
-}
-
-estimate_scImpute <- function(mat, Conditions = NULL, Kcluster = 1) {
-  # Get working directory
-  current_directory <- getwd()
-  # Path to new temp folder
-  temp_path <- paste0(current_directory, "/temp_scimpute")
-  # Create temp folder
-  dir.create(temp_path)
-  # Save matrix as CSV
-  write.csv(mat, paste0(temp_path, "/mat.csv"), row.names = TRUE, col.names = TRUE)
-  # Get number of cores
-  CORES <- parallel::detectCores() - 1
-  # Run scImpute
-  if (is.null(Conditions)) {
-    scimpute(count_path = paste0(temp_path, "/mat.csv"),
-             out_dir = paste0(temp_path, "/output/"),
-             Kcluster = Kcluster,
-             ncores = CORES)
-  } else {
-    # Convert Conditions to character vector
-    LABELS <- as.character(Conditions)
-    scimpute(count_path = paste0(temp_path, "/mat.csv"),
-             out_dir = paste0(temp_path, "/output/"),
-             labeled = TRUE,
-             labels = LABELS,
-             ncores = CORES)
-  }
-  # Read in output and convert to numeric matrix
-  out_counts <- read.table(paste0(temp_path, "/output/scimpute_count.csv"), sep = ",", row.names = 1, header = TRUE) %>%
-    as.matrix()
-  # Normalize
-  out_norm <- out_counts %>% cell_props()
-  # Delete temp folder
-  unlink(temp_path, recursive = TRUE)
-  # Return normalized output
-  out_norm
-}
 
 estimate_glmpca <- function(mat, K) {
   # Initialize
@@ -863,6 +809,13 @@ sparsity <- function(mat) {
 }
 
 # For plotting
+
+# More colors I can use:
+# "indianred1"
+# "purple2"
+# "black"
+# "cadetblue3"
+
 estimator_colors <- c(
   npmle       = "#1b9e77",
   laplace     = "#d95f02",
@@ -870,15 +823,11 @@ estimator_colors <- c(
   sanity      = "#66a61e",
   GTestimate = "lightpink",
   eb = "gold",
-  mle = "indianred1",
   eb_global_alpha = "gold3",
   bayNorm_mean = "lavender",
-  bayNorm_mode = "purple2",
   bayNorm_mean_cond = "blue",
   SAVER = "sienna",
   SAVER_cond = "bisque2",
-  SCnorm = "black",
-  scImpute = "cadetblue3",
   glmpca_1 = "magenta",
   glmpca_2 = "magenta4",
   glmpca_5 = "plum",
