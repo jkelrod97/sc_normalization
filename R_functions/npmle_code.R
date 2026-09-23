@@ -811,6 +811,8 @@ estimate_glmpca <- function(mat, K) {
 }
 
 estimate_newWave <- function(mat, K = 2) {
+  # Start timer
+  tic()
   # Fit the model
   fit <- newFit(mat, K = K, children = 1)
   # Get fitted means
@@ -819,6 +821,10 @@ estimate_newWave <- function(mat, K = 2) {
   dimnames(mu) <- dimnames(mat)
   # Normalize
   mu_norm <- sweep(mu, 2, colSums(mu), "/")
+  # Stop timer
+  time_msg <- toc(quiet = T)$callback_msg
+  # Message
+  message(paste0(time_msg, " during NewWave run with K = ", K))
   # Return
   mu_norm
 }

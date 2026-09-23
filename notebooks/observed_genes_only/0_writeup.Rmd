@@ -47,6 +47,9 @@ Note that we only consider methods that do NOT return exact zeros, as this prese
 9. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
 10. SAVER_cond: Same as 19, but run separately for different clusters.
 11. fastglmpca: We try several values of k (rank).
+12. NewWave: A model designed for dimensionality reduction and batch effect removal for scRNA-seq data. Assumes a negative binomial distribution for the data.
+
+
 
 **Distance measures:**
 
