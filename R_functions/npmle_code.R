@@ -588,6 +588,7 @@ get_estimates <- function(mat,
     add_est("NewWave_2",    estimate_newWave(mat, K = 2)) %>%
     add_est("NewWave_3",    estimate_newWave(mat, K = 3)) %>%
     add_est("NewWave_6",    estimate_newWave(mat, K = 6)) %>%
+    add_est("NewWave_10",    estimate_newWave(mat, K = 6)) %>%
     # Drop stale and excluded estimators
     prune_est()
   
@@ -880,5 +881,6 @@ estimator_colors <- c(
   NewWave_1 = "cadetblue1",
   NewWave_2 = "cadetblue3",
   NewWave_3 = "cadetblue4",
-  NewWave_6 = "cyan3"
+  NewWave_6 = "cyan3",
+  NewWave_10 = "cyan"
 )
