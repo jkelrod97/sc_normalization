@@ -743,12 +743,25 @@ estimate_bayNorm <- function(mat, Conditions = NULL) {
   } else {
     # If there are conditions we 1) Run bayNorm mode with conditions (returns integer values)
     # and 2) Run bayNorm mean without conditions (ensures we do not have any predicted zeros).
-    bay_out <- bayNorm(mat, mode_version = TRUE, Conditions = Conditions)
+    bay_out <- bayNorm(mat, mean_version = TRUE, Conditions = Conditions)
     out_counts <- bay_out$Bay_out_list %>%
       reduce(cbind) %>%
-      `[`(, colnames(mat), drop = FALSE) %>%
-      bayNorm(mean_version = TRUE) %>%
-      pluck("Bay_out")
+      `[`(, colnames(mat), drop = FALSE)
+    # Deal with zeros
+    if (any(out_counts == 0)) {
+      out_counts <- out_counts %>% 
+        apply(2, function(x){
+          # pc is a pseudocount to replace zeros
+          # It is the minimum nonzero value in that cell divided by 2
+          pc <- x %>% 
+            unique() %>% 
+            sort() %>% 
+            nth(2) %>% 
+            `/`(2)
+          x[x == 0] <- pc
+          x
+        })
+    }
   }
   # Renormalize so all columns sum to 1
   out_norm <- sweep(out_counts, 2, colSums(out_counts), "/")
