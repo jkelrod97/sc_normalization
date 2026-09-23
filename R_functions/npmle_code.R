@@ -752,13 +752,13 @@ estimate_bayNorm <- function(mat, Conditions = NULL) {
       out_counts <- out_counts %>% 
         apply(2, function(x){
           # pc is a pseudocount to replace zeros
-          # It is the minimum nonzero value in that cell divided by 2
+          # It is the minimum nonzero value in that cell.
+          # We then divide it by the total number of zeros in that cell.
           pc <- x %>% 
             unique() %>% 
             sort() %>% 
-            nth(2) %>% 
-            `/`(5)
-          x[x == 0] <- pc
+            nth(2)
+          x[x == 0] <- pc / sum(x == 0)
           x
         })
     }

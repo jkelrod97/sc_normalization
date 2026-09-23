@@ -511,8 +511,7 @@ estimates <- get_estimates(ss3_downsampled,
                            bayNorm_conditions = CONDITIONS,
                            sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity/ss3_downsampled.txt"),
                            sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity/output/"),
-                           excluded = c("bayNorm_mean_cond",
-                                        "SAVER_cond",
+                           excluded = c("SAVER_cond",
                                         "glmpca_100"))
 
 # Save as RDS
@@ -528,8 +527,7 @@ estimates_2 <- get_estimates(ss3_downsampled_2,
                            bayNorm_conditions = CONDITIONS,
                            sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity_2/ss3_downsampled_2.txt"),
                            sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity_2/output/"),
-                           excluded = c("bayNorm_mean_cond",
-                                        "SAVER_cond",
+                           excluded = c("SAVER_cond",
                                         "glmpca_75"))
 
 # Save as RDS
@@ -545,8 +543,7 @@ estimates_3 <- get_estimates(ss3_downsampled_3,
                            bayNorm_conditions = CONDITIONS,
                            sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity_3/ss3_downsampled_3.txt"),
                            sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity_3/output/"),
-                           excluded = c("bayNorm_mean_cond",
-                                        "SAVER_cond",
+                           excluded = c("SAVER_cond",
                                         "glmpca_50",
                                         "glmpca_75"))
 
