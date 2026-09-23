@@ -565,9 +565,9 @@ get_estimates <- function(mat,
     # 6: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
     add_est("eb_global_alpha", estimate_eb_global_alpha(mat)) %>%
     # 7: bayNorm (mean)
-    add_est("bayNorm_mean",    estimate_bayNorm(mat, version = "mean")) %>%
+    add_est("bayNorm_mean",    estimate_bayNorm(mat)) %>%
     # 8: bayNorm (mean with conditions)
-    add_est("bayNorm_mean_cond",    estimate_bayNorm(mat, version = "mean", Conditions = bayNorm_conditions),
+    add_est("bayNorm_mean_cond",    estimate_bayNorm(mat, Conditions = bayNorm_conditions),
             when = !is.null(bayNorm_conditions)) %>%
     # 9: SAVER
     add_est("SAVER",    estimate_saver(mat)) %>%
@@ -734,25 +734,26 @@ estimate_eb_global_alpha <- function(mat) {
 }
 
 
-estimate_bayNorm <- function(mat, version, Conditions = NULL, norm = TRUE) {
-  if (version == "mean") {
-    bay_out <- bayNorm(mat, mean_version = TRUE, Conditions = Conditions)
-  } else if (version == "mode") {
-    bay_out <- bayNorm(mat, mode_version = TRUE, Conditions = Conditions)
-  } else {
-    stop("version must be mean or mode.")
-  }
+estimate_bayNorm <- function(mat, Conditions = NULL) {
+  # If there are no conditions, we just run bayNorm mean and extract the fitted
+  # counts matrix.
   if (is.null(Conditions)) {
-  out_counts <- bay_out$Bay_out
+    bay_out <- bayNorm(mat, mean_version = TRUE)
+    out_counts <- bay_out$Bay_out
   } else {
+    # If there are conditions we 1) Run bayNorm mode with conditions (returns integer values)
+    # and 2) Run bayNorm mean without conditions (ensures we do not have any predicted zeros).
+    bay_out <- bayNorm(mat, mode_version = TRUE, Conditions = Conditions)
     out_counts <- bay_out$Bay_out_list %>%
       reduce(cbind) %>%
-      `[`(, colnames(mat), drop = FALSE)  }
-    out_norm <- sweep(out_counts, 2, colSums(out_counts), "/")
-    if (norm) {
-      out_norm} else {
-        round(out_norm*10000)
-      }
+      `[`(, colnames(mat), drop = FALSE) %>%
+      bayNorm(mean_version = TRUE) %>%
+      pluck("Bay_out")
+  }
+  # Renormalize so all columns sum to 1
+  out_norm <- sweep(out_counts, 2, colSums(out_counts), "/")
+  # Return output
+  out_norm
 }
 
 estimate_saver <- function(mat, Conditions = NULL, CORES = 4) {
