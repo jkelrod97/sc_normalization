@@ -757,7 +757,7 @@ estimate_bayNorm <- function(mat, Conditions = NULL) {
             unique() %>% 
             sort() %>% 
             nth(2) %>% 
-            `/`(2)
+            `/`(5)
           x[x == 0] <- pc
           x
         })
