@@ -567,15 +567,9 @@ get_estimates <- function(mat,
     add_est("eb_global_alpha", estimate_eb_global_alpha(mat)) %>%
     # 7: bayNorm (mean)
     add_est("bayNorm_mean",    estimate_bayNorm(mat)) %>%
-    # 8: bayNorm (mean with conditions)
-    add_est("bayNorm_mean_cond",    estimate_bayNorm(mat, Conditions = bayNorm_conditions),
-            when = !is.null(bayNorm_conditions)) %>%
-    # 9: SAVER
+    # 8: SAVER
     add_est("SAVER",    estimate_saver(mat)) %>%
-    # 10: SAVER cond
-    add_est("SAVER_cond",    estimate_saver(mat, Conditions = bayNorm_conditions),
-            when = !is.null(bayNorm_conditions)) %>%
-    # 11: fastglmpca 
+    # 9: fastglmpca 
     add_est("glmpca_1",    estimate_glmpca(mat, K = 1)) %>%
     add_est("glmpca_2",    estimate_glmpca(mat, K = 2)) %>%
     add_est("glmpca_5",    estimate_glmpca(mat, K = 5)) %>%
@@ -584,21 +578,13 @@ get_estimates <- function(mat,
     add_est("glmpca_150",  estimate_glmpca(mat, K = 150), when = ncol(mat) > 150) %>%
     add_est("glmpca_25",   estimate_glmpca(mat, K = 25),  when = ncol(mat) > 25) %>%
     add_est("glmpca_75",   estimate_glmpca(mat, K = 75),  when = ncol(mat) > 75) %>%
-    # NewWave
+    # 10. NewWave
     add_est("NewWave_1",    estimate_newWave(mat, K = 1)) %>%
     add_est("NewWave_2",    estimate_newWave(mat, K = 2)) %>%
     add_est("NewWave_3",    estimate_newWave(mat, K = 3)) %>%
     add_est("NewWave_6",    estimate_newWave(mat, K = 6)) %>%
     add_est("NewWave_12",    estimate_newWave(mat, K = 12)) %>%
     add_est("NewWave_20",    estimate_newWave(mat, K = 20),  when = ncol(mat) > 20) %>%
-    add_est("bayNorm_0.03",    estimate_bayNorm(mat, capture = 0.03)) %>%
-    add_est("bayNorm_0.1",    estimate_bayNorm(mat, capture = 0.1)) %>%
-    add_est("bayNorm_0.01",    estimate_bayNorm(mat, capture = 0.01)) %>%
-    add_est("bayNorm_0.005",    estimate_bayNorm(mat, capture = 0.005)) %>%
-    add_est("bayNorm_sqCapture",    estimate_bayNorm(mat, sqCapture = T)) %>%
-    add_est("bayNorm_flatCapture",    estimate_bayNorm(mat, flatCapture = T)) %>%
-    add_est("bayNorm_flatCapture_0.03",    estimate_bayNorm(mat, flatCapture = T, capture = 0.03)) %>%
-    add_est("resid_trans",    estimate_resid_trans(mat)) %>%
     # Drop stale and excluded estimators
     prune_est()
   
