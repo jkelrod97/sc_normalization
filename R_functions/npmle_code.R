@@ -590,6 +590,8 @@ get_estimates <- function(mat,
     add_est("NewWave_6",    estimate_newWave(mat, K = 6)) %>%
     add_est("NewWave_12",    estimate_newWave(mat, K = 12)) %>%
     add_est("NewWave_20",    estimate_newWave(mat, K = 20),  when = ncol(mat) > 20) %>%
+    add_est("bayNorm_0.03",    estimate_bayNorm(mat, capture = 0.03)) %>%
+    add_est("baynorm_0.1",    estimate_bayNorm(mat, capture = 0.1)) %>%
     # Drop stale and excluded estimators
     prune_est()
   
@@ -734,16 +736,18 @@ estimate_eb_global_alpha <- function(mat) {
 }
 
 
-estimate_bayNorm <- function(mat, Conditions = NULL) {
+estimate_bayNorm <- function(mat, Conditions = NULL, capture = 0.06) {
+  # First calculate vector of B_js
+  beta_V <- colSums(mat) / mean(colSums(mat)) * capture
   # If there are no conditions, we just run bayNorm mean and extract the fitted
   # counts matrix.
   if (is.null(Conditions)) {
-    bay_out <- bayNorm(mat, mean_version = TRUE)
+    bay_out <- bayNorm(mat, mean_version = TRUE, BETA_vec = beta_V)
     out_counts <- bay_out$Bay_out
   } else {
     # If there are conditions we 1) Run bayNorm mode with conditions (returns integer values)
     # and 2) Run bayNorm mean without conditions (ensures we do not have any predicted zeros).
-    bay_out <- bayNorm(mat, mean_version = TRUE, Conditions = Conditions)
+    bay_out <- bayNorm(mat, mean_version = TRUE, Conditions = Conditions, BETA_vec = beta_V)
     out_counts <- bay_out$Bay_out_list %>%
       reduce(cbind) %>%
       `[`(, colnames(mat), drop = FALSE)
