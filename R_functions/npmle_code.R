@@ -31,6 +31,7 @@ library(SAVER)
 library(Matrix)
 library(fastglmpca)
 library(NewWave)
+library(transformGamPoi)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -591,7 +592,13 @@ get_estimates <- function(mat,
     add_est("NewWave_12",    estimate_newWave(mat, K = 12)) %>%
     add_est("NewWave_20",    estimate_newWave(mat, K = 20),  when = ncol(mat) > 20) %>%
     add_est("bayNorm_0.03",    estimate_bayNorm(mat, capture = 0.03)) %>%
-    add_est("baynorm_0.1",    estimate_bayNorm(mat, capture = 0.1)) %>%
+    add_est("bayNorm_0.1",    estimate_bayNorm(mat, capture = 0.1)) %>%
+    add_est("bayNorm_0.01",    estimate_bayNorm(mat, capture = 0.01)) %>%
+    add_est("bayNorm_0.005",    estimate_bayNorm(mat, capture = 0.005)) %>%
+    add_est("bayNorm_sqCapture",    estimate_bayNorm(mat, sqCapture = T)) %>%
+    add_est("bayNorm_flatCapture",    estimate_bayNorm(mat, flatCapture = T)) %>%
+    add_est("bayNorm_flatCapture_0.03",    estimate_bayNorm(mat, flatCapture = T, capture = 0.03)) %>%
+    add_est("resid_trans",    estimate_resid_trans(mat)) %>%
     # Drop stale and excluded estimators
     prune_est()
   
@@ -736,9 +743,15 @@ estimate_eb_global_alpha <- function(mat) {
 }
 
 
-estimate_bayNorm <- function(mat, Conditions = NULL, capture = 0.06) {
+estimate_bayNorm <- function(mat, Conditions = NULL, capture = 0.06, sqCapture = F, flatCapture = F) {
   # First calculate vector of B_js
-  beta_V <- colSums(mat) / mean(colSums(mat)) * capture
+  if (!sqCapture & !flatCapture) {
+    beta_V <- colSums(mat) / mean(colSums(mat)) * capture 
+  } else if (flatCapture) {
+    beta_V <- rep(capture, ncol(mat))
+    } else {
+    beta_V <- (colSums(mat) / mean(colSums(mat)))^2 * capture
+  }
   # If there are no conditions, we just run bayNorm mean and extract the fitted
   # counts matrix.
   if (is.null(Conditions)) {
@@ -849,6 +862,13 @@ estimate_newWave <- function(mat, K = 2) {
   mu_norm
 }
 
+estimate_resid_trans <- function(mat) {
+  out <- residual_transform(as.matrix(mat))
+  out_exp <- out %>% exp()
+  out_norm <- out_exp %>% sweep(2, colSums(out_exp), "/")
+  out_norm
+}
+
 # Get cell-wise proportions
 cell_props <- function(mat) {
   mat0 <- sweep(mat, 2, colSums(mat), "/")
@@ -902,5 +922,13 @@ estimator_colors <- c(
   NewWave_3 = "cadetblue4",
   NewWave_6 = "cyan3",
   NewWave_12 = "cyan",
-  NewWave_20 = "slategray2"
+  NewWave_20 = "slategray2",
+  bayNorm_0.03 = "indianred",
+  bayNorm_0.1 = "indianred1",
+  bayNorm_0.01 = "indianred4",
+  bayNorm_0.005 = "salmon2",
+  bayNorm_sqCapture = "salmon3",
+  bayNorm_flatCapture = "salmon4",
+  bayNorm_flatCapture_0.03 = "rosybrown3",
+  resid_trans = "black"
 )
