@@ -42,12 +42,10 @@ Note that we only consider methods that do NOT return exact zeros, as this prese
 4.	sanity: Algorithm by Breda et al. (2021), which borrows information across cells. Always estimates 0 for genes that are unobserved across all cells.
 5.	eb: “Empirical Bayes” estimate, calculated separately for each cell. This is essentially a well-chosen pseudocount that is allowed to differ between cells.
 6.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
-7. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates. We try a few different methods for estimating the capture efficiency for each cell, $\beta_j$.
-8. bayNorm_mean_cond: Same as 11, but run separately for different clusters. It can return zeros for genes that are completely unexpressed in that cluster. Since we want to avoid zeros, we replace these with a pseudocount equal to the minimum nonzero value in that cell divided by the number of zeros in that cell. 
-9. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
-10. SAVER_cond: Same as 19, but run separately for different clusters.
-11. fastglmpca: We try several values of k (rank).
-12. NewWave: A model designed for dimensionality reduction and batch effect removal for scRNA-seq data. Assumes a negative binomial distribution for the data.
+7. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates. 
+8. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
+9. fastglmpca: We try several values of k (rank).
+10. NewWave: A model designed for dimensionality reduction and batch effect removal for scRNA-seq data. Assumes a negative binomial distribution for the data.
 
 
 
