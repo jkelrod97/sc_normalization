@@ -32,6 +32,7 @@ library(Matrix)
 library(fastglmpca)
 library(NewWave)
 library(transformGamPoi)
+library(fido)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -854,6 +855,30 @@ estimate_resid_trans <- function(mat) {
   out_norm <- out_exp %>% sweep(2, colSums(out_exp), "/")
   out_norm
 }
+
+# estimate_pibble <- function(mat) {
+#   # Design matrix
+#   X <- t(model.matrix(~1, data = as.data.frame(mat)))
+#   
+#   # Sparse counts matrix
+#   Y <- Matrix(mat)
+#   
+#   # Specify a prior on the covariance between log-ratios  
+#   n_genes <- nrow(Y)
+#   upsilon <- n_genes+3 
+#   Omega <- Diagonal(n_genes)
+#   G <- cbind(Diagonal(n_genes-1), -1)
+#   Xi <- (upsilon-n_genes)*G%*%Omega%*%t(G)
+#   
+#   # Specify prior parameters
+#   Theta <- matrix(0, nrow(Y)-1, 1)
+#   Gamma <- Diagonal(1)
+#   
+#   # Set priors
+#   priors <- pibble(NULL, X, upsilon, Theta, Gamma, Xi)  
+#   
+#   # 
+# }
 
 # Get cell-wise proportions
 cell_props <- function(mat) {
