@@ -36,12 +36,12 @@ library(fido)
 
 # KL divergence
 KL_div <- function(P, Q) {
-  # This scenario shouldn't happen. In our set-up, P[i] = 0 -> Q[i] = 0
-  if (any((Q == 0 ) & (P != 0))) {
-    return (Inf)
+  if (any(Q == 0)) {
+    stop("Q contains zeros. Our intention is to only consider nonzero estimates.")
   } else {
-    # We only consider cells that are observed as non-zero
-    mask <- (P > 0) & (Q > 0)
+    # We only consider cells that are true non-zeros 
+    # (True zeros contribute ~0 to KL divergence)
+    mask <- (P > 0)
     # Return KL divergence
     return (P[mask] %*%  log2(P[mask] / Q[mask]))
   }
