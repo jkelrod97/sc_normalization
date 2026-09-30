@@ -586,6 +586,7 @@ get_estimates <- function(mat,
     add_est("NewWave_6",    estimate_newWave(mat, K = 6)) %>%
     add_est("NewWave_12",    estimate_newWave(mat, K = 12)) %>%
     add_est("NewWave_20",    estimate_newWave(mat, K = 20),  when = ncol(mat) > 20) %>%
+    add_est("bayNorm_NW",    estimate_bayNorm_NW(mat)) %>%
     # Drop stale and excluded estimators
     prune_est()
   
@@ -880,6 +881,48 @@ estimate_resid_trans <- function(mat) {
 #   # 
 # }
 
+estimate_bayNorm_NW <- function (mat) 
+{
+    # Fit NewWave model
+    message("Fitting NewWave prior")
+    tic()
+    NW_1_fit <- newFit(mat, K = 1, children = 1)
+    toc()
+    # Get fitted means
+    NW_1_mu <- t(newMu(NW_1_fit))
+    # Add back dimension names
+    dimnames(NW_1_mu) <- dimnames(mat)
+    # Get inversion dispersion parameter theta 
+    theta <- newTheta(NW_1_fit)  
+    # Add back names
+    names(theta) <- rownames(mat)
+    
+    # Get BETA vec
+    BETA_vec <- BetaFun(Data = NW_1_mu, MeanBETA = 0.06)$BETA
+    
+    # Rescale from observation scale to true population scale
+    MU_input <-  sweep(NW_1_mu, MARGIN = 2, STATS = BETA_vec, FUN = "/")
+    
+    # Beta by cell
+    BETA_mat <- matrix(BETA_vec, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = T)
+    
+    # Size by gene
+    SIZE_mat <- matrix(theta, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = F)
+    
+    r         <- SIZE_mat / MU_input + BETA_mat        
+    post_size <- SIZE_mat + mat                
+    post_prob <- r / (r + (1 - BETA_mat))       
+    
+    # Posterior mean of the true count
+    x_mean <- mat + post_size * (1 - BETA_mat) / r
+    
+    # Convert to per-cell probabilities 
+    p_mean <- sweep(x_mean, 2, colSums(x_mean), "/")
+    
+    # Return
+    p_mean
+  }
+
 # Get cell-wise proportions
 cell_props <- function(mat) {
   mat0 <- sweep(mat, 2, colSums(mat), "/")
@@ -888,6 +931,7 @@ cell_props <- function(mat) {
   # Return
   mat0
 }
+
 
 # Get list of observed genes given a counts matrix
 get_observed_genes <- function(mat){rownames(mat)[(rowSums(mat) != 0)]}
@@ -941,5 +985,5 @@ estimator_colors <- c(
   bayNorm_sqCapture = "salmon3",
   bayNorm_flatCapture = "salmon4",
   bayNorm_flatCapture_0.03 = "rosybrown3",
-  resid_trans = "black"
+  bayNorm_NW = "black"
 )
