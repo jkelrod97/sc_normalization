@@ -898,7 +898,7 @@ estimate_bayNorm_NW <- function (mat)
     names(theta) <- rownames(mat)
     
     # Get BETA vec
-    BETA_vec <- BetaFun(Data = NW_1_mu, MeanBETA = 0.06)$BETA
+    BETA_vec <- BetaFun(Data = mat, MeanBETA = 0.06)$BETA
     
     # Rescale from observation scale to true population scale
     MU_input <-  sweep(NW_1_mu, MARGIN = 2, STATS = BETA_vec, FUN = "/")
@@ -911,8 +911,7 @@ estimate_bayNorm_NW <- function (mat)
     
     r         <- SIZE_mat / MU_input + BETA_mat        
     post_size <- SIZE_mat + mat                
-    post_prob <- r / (r + (1 - BETA_mat))       
-    
+
     # Posterior mean of the true count
     x_mean <- mat + post_size * (1 - BETA_mat) / r
     
