@@ -47,6 +47,11 @@ KL_div <- function(P, Q) {
   }
 }
 
+# KL divergence for matrix
+KL_div_mat <- function(PMAT, QMAT) {
+  sapply(seq_len(ncol(PMAT)), function(j) KL_div(PMAT[, j], QMAT[, j]))
+}
+
 # TV distance (over matrices)
 TV_dist_mat <- function(PMAT, QMAT, WARNING = T) {
   if (WARNING) {
