@@ -49,7 +49,12 @@ KL_div <- function(P, Q) {
 
 # KL divergence for matrix
 KL_div_mat <- function(PMAT, QMAT) {
-  sapply(seq_len(ncol(PMAT)), function(j) KL_div(PMAT[, j], QMAT[, j]))
+  # Get KL divergence for each cell
+  out_vec <- sapply(seq_len(ncol(PMAT)), function(j) KL_div(PMAT[, j], QMAT[, j]))
+  # Restore cell IDs
+  names(out_vec) <- colnames(PMAT)
+  # Return
+  out_vec
 }
 
 # TV distance (over matrices)
@@ -946,6 +951,102 @@ get_unobserved_genes <- function(mat){rownames(mat)[(rowSums(mat) == 0)]}
 # Function that calculates cell-wise sparsity of a counts matrix (rounded to 2 decimal places)
 sparsity <- function(mat) {
   round((1 - colMeans(mat != 0)), 2)
+}
+
+# Function to get distances
+get_distances <- function(ground_proportions, estimates_list) {
+  # ground_proportions is a g x n matrix of true proportions for each gene/cell
+  # estimates_list is a list where each element is a g x n matrix containing estimates for ground_proportions
+  if (!grepl("matrix", class(Matrix(ground_proportions)), ignore.case = T)) {
+    stop("ground_proportions must be a matrix or sparse Matrix object.")
+  }
+  if (!is.list(estimates_list)) {
+    stop("estimates_list must be a list.")
+  }
+  
+  # Calculate TV distance
+  TV_dist_list <- lapply(estimates_list, function(est_mat) {
+    TV_dist_mat(est_mat, ground_proportions)
+  })
+  
+  # Calculate squared Hellinger distance
+  sq_HELLINGER_dist_list <- lapply(estimates_list, function(est_mat) {
+    hellinger_sq_mat(est_mat, ground_proportions)
+  })
+  
+  # Calculate KL divergence
+  KL_div_list <- lapply(estimates_list, function(est_mat) {
+    KL_div_mat(ground_proportions, est_mat)
+  })
+  
+  # Put into data frame
+  df <- list(
+    flatten_dist(TV_dist_list, "tv_dist"),
+    flatten_dist(sq_HELLINGER_dist_list, "sq_hellinger_dist"),
+    flatten_dist(KL_div_list, "KL_div")
+  ) |>
+    reduce(full_join, by = c("cell_id", "estimator"))
+}
+
+plot_distances <- function(df, add_to_title = NULL) {
+  # Input is the output from get_distances
+  
+  # TV Distance
+  tv_plot <- plot_helper(df,
+                         estimator_string = "tv_dist",
+                         ylabel = "Total variation distance",
+                         add_to_title = add_to_title)
+  
+  # Squared Hellinger distance
+  sq_hellinger_plot <- plot_helper(df,
+                                   estimator_string = "sq_hellinger_dist",
+                                   ylabel = "Squared Hellinger distance",
+                                   add_to_title = add_to_title)
+  
+  # KL divergence
+  KL_plot <- plot_helper(df,
+                         estimator_string = "KL_div",
+                         ylabel = "KL divergence",
+                         add_to_title = add_to_title)
+  
+  # Return list of plots
+  list("tv_plot" = tv_plot,
+       "sq_hellinger_plot" = sq_hellinger_plot,
+       "KL_plot" = KL_plot)
+}
+
+plot_helper <- function(df, 
+                        estimator_string,
+                        ylabel,
+                        add_to_title = NULL) {
+  df_plot <- ggplot(df, aes(
+    x = reorder(estimator, .data[[estimator_string]], FUN = median),
+    y = .data[[estimator_string]],
+    fill = estimator)) +
+    geom_boxplot() +
+    scale_x_reordered() +
+    scale_fill_manual(values = estimator_colors) +
+    xlab("Estimator") +
+    ylab(ylabel) +
+    theme_bw() +
+    theme(legend.position = "none",
+          title = element_text(size = 35)) +
+    ggtitle(paste0("Comparing normalization methods (", ylabel, ") \n", add_to_title)) +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+}
+
+save_plot <- function(PLOT, NAME, path, suffix = NULL, height = 10, width = 20){
+  ggsave(paste0(path, NAME, suffix, ".png"), PLOT, height = height, width = width)
+}
+
+# Function to flatten list into data frame
+flatten_dist <- function(x, value_name) {
+  out <- imap(x, function(v, est) {
+    tibble(cell_id = names(v), estimator = est, value = unname(v))
+  }) |>
+    list_rbind()
+  names(out)[names(out) == "value"] <- value_name
+  out
 }
 
 # For plotting

@@ -166,181 +166,35 @@ estimates_2 <- get_estimates(setting2_obs,
 saveRDS(estimates_2, paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_2.RDS"))
 ```
 
-Now, we calculate total variation distance and squared Hellinger distance for each setting and estimator / cell combination.
+Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each setting and estimator / cell combination.
 
 ```{r}
 # Setting 1
-
-# Calculate TV distance
-TV_dist_list_observed_1 <- lapply(estimates_1, function(est_mat) {
-    TV_dist_mat(est_mat, setting1_gp)
-    })
-
-# Contribution to TV distance
-total_TV_contribution_1 <- lapply(estimates_1, function(est_mat) {
-    sapply(seq_len(nrow(est_mat)), function(i) TV_dist_mat(t(matrix(est_mat[i, ])), t(matrix(setting1_gp[i, ])), WARNING = F)) %>% colSums() %>% setNames(rownames(est_mat))
-    })
-
-# Calculate squared Hellinger distance
-sq_HELLINGER_dist_list_observed_1 <- lapply(estimates_1, function(est_mat) {
-    hellinger_sq_mat(est_mat, setting1_gp)
-    })
-
-# Contribution to squared Hellinger distance
-total_sq_H_contribution_1 <- lapply(estimates_1, function(est_mat) {
-    sapply(seq_len(nrow(est_mat)), function(i) hellinger_sq_mat(t(matrix(est_mat[i, ])), t(matrix(setting1_gp[i, ])), WARNING = F)) %>% colSums() %>% setNames(rownames(est_mat))
-    })
+df_1 <- get_distances(setting1_gp, estimates_1)
 
 # Setting 2
-
-# Calculate TV distance
-TV_dist_list_observed_2 <- lapply(estimates_2, function(est_mat) {
-    TV_dist_mat(est_mat, setting2_gp)
-    })
-
-# Calculate squared Hellinger distance
-sq_HELLINGER_dist_list_observed_2 <- lapply(estimates_2, function(est_mat) {
-    hellinger_sq_mat(est_mat, setting2_gp)
-    })
-```
-
-Now, we turn these into data frames for plotting
-
-```{r}
-# Function to flatten list into data frame
-flatten_dist <- function(x, value_name) {
-  out <- imap(x, function(v, est) {
-    tibble(cell_id = names(v), estimator = est, value = unname(v))
-  }) |>
-    list_rbind()
-  names(out)[names(out) == "value"] <- value_name
-  out
-}
-
-# Setting 1
-# Observed genes
-df_observed_genes_1 <- full_join(
-  flatten_dist(TV_dist_list_observed_1, "tv_dist"),
-  flatten_dist(sq_HELLINGER_dist_list_observed_1, "sq_hellinger_dist"),
-  by = c("cell_id", "estimator")
-)
-
-# Setting 2
-# Observed genes
-df_observed_genes_2 <- full_join(
-  flatten_dist(TV_dist_list_observed_2, "tv_dist"),
-  flatten_dist(sq_HELLINGER_dist_list_observed_2, "sq_hellinger_dist"),
-  by = c("cell_id", "estimator")
-)
+df_2 <- get_distances(setting2_gp, estimates_2)
 ```
 
 Plot it
 
-(1) TV distance
-
-Setting 1
 ```{r}
-# Plot it
-tv_plot_observed_1 <- ggplot(df_observed_genes_1, aes(
-    x = reorder(estimator, tv_dist, fun = median),
-    y = tv_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Total variation distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance) - Setting 1 (10x)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+# Setting 1
+setting1_plots <- plot_distances(df_1, add_to_title = "CTA-seq data, setting 1 (10x as observed counts)")
+# Setting 2
+setting2_plots <- plot_distances(df_1, add_to_title = "CTA-seq data, setting 1 (downsampled CTA-seq as \nobserved counts)")
 
 # Take a look
-tv_plot_observed_1
+setting1_plots
+setting2_plots
 
 # Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/TV_box_1.png"), tv_plot_observed_1, height = 10, width = 20)
-```
+png_path <- paste0(project_path, "/plots/cta_seq/observed_genes_only/")
 
-Setting 2
-
-```{r}
-# Plot it
-tv_plot_observed_2 <- ggplot(df_observed_genes_2, aes(
-    x = reorder(estimator, tv_dist, fun = median),
-    y = tv_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Total variation distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(TV distance) - Setting 2 (downsampling)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
-
-# Take a look
-tv_plot_observed_2
-
-# Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/TV_box_2.png"), tv_plot_observed_2, height = 10, width = 20)
-```
-
-(2) Hellinger distance
-
-Setting 1
-
-```{r}
-# Plot it
-sq_hellinger_plot_observed_1 <- ggplot(df_observed_genes_1, aes(
-    x = reorder(estimator, sq_hellinger_dist, fun = median),
-    y = sq_hellinger_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Squared Hellinger distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(squared Hellinger distance) - Setting 1 (10x)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
-
-# Take a look
-sq_hellinger_plot_observed_1
-
-# Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/sq_hellinger_box_1.png"), sq_hellinger_plot_observed_1, height = 10, width = 20)
-```
-
-Setting 2
-
-```{r}
-# Plot it
-sq_hellinger_plot_observed_2 <- ggplot(df_observed_genes_2, aes(
-    x = reorder(estimator, sq_hellinger_dist, fun = median),
-    y = sq_hellinger_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Squared Hellinger distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on cta-seq data \n(squared Hellinger distance) - Setting 2 (downsampling)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
-
-# Take a look
-sq_hellinger_plot_observed_2
-
-# Save as png
-ggsave(paste0(project_path, "/plots/cta_seq/observed_genes_only/sq_hellinger_box_2.png"), sq_hellinger_plot_observed_2, height = 10, width = 20)
+# Setting 1
+mapply(save_plot, PLOT = setting1_plots, NAME = names(setting1_plots), MoreArgs = list(path = png_path, suffix = "_1"), SIMPLIFY = F)
+# Setting 2
+mapply(save_plot, PLOT = setting2_plots, NAME = names(setting2_plots), MoreArgs = list(path = png_path, suffix = "_2"), SIMPLIFY = F)
 ```
 
 An additional question: We are curious as to whether 10x capture is truly random, or whether it may differ depending on the gene. 
