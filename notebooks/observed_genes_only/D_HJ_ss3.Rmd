@@ -551,233 +551,29 @@ estimates_3 <- get_estimates(ss3_downsampled_3,
 saveRDS(estimates_3, paste0(project_path, "/data/HJ_ss3/RDS_files/estimates_3.RDS"))
 ```
 
-Now, we calculate total variation distance and squared Hellinger distance.
+Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each setting and estimator / cell combination.
 
 ```{r}
-# 1) 10x Genomics downsampling
-
-# Calculate TV distance
-TV_dist <- lapply(estimates, function(est_mat) {
-    TV_dist_mat(est_mat, gp)
-  })
-
-  
-# Calculate squared Hellinger distance
-sq_HELLINGER_dist <- lapply(estimates, function(est_mat) {
-    hellinger_sq_mat(est_mat, gp)
-  })
-
-# 2) Torok downsampling
-
-# Calculate TV distance
-TV_dist_2 <- lapply(estimates_2, function(est_mat) {
-    TV_dist_mat(est_mat, gp_2)
-  })
-
-  
-# Calculate squared Hellinger distance
-sq_HELLINGER_dist_2 <- lapply(estimates_2, function(est_mat) {
-    hellinger_sq_mat(est_mat, gp_2)
-  })
-
-# Calculate TV distance
-TV_dist_3 <- lapply(estimates_3, function(est_mat) {
-    TV_dist_mat(est_mat, gp_3)
-  })
-
-  
-# Calculate squared Hellinger distance
-sq_HELLINGER_dist_3 <- lapply(estimates_3, function(est_mat) {
-    hellinger_sq_mat(est_mat, gp_3)
-  })
-```
-
-Now, we turn these into data frames for plotting
-
-```{r}
-# Function to flatten list into data frame
-flatten_dist <- function(x, value_name) {
-  out <- imap(x, function(v, est) {
-    tibble(cell_id = names(v), estimator = est, value = unname(v))
-  }) |>
-    list_rbind()
-  names(out)[names(out) == "value"] <- value_name
-  out
-}
-
-df <- full_join(
-  flatten_dist(TV_dist, "tv_dist"),
-  flatten_dist(sq_HELLINGER_dist, "sq_hellinger_dist"),
-  by = c("cell_id", "estimator")
-)
-
-df_2 <- full_join(
-  flatten_dist(TV_dist_2, "tv_dist"),
-  flatten_dist(sq_HELLINGER_dist_2, "sq_hellinger_dist"),
-  by = c("cell_id", "estimator")
-)
-
-df_3 <- full_join(
-  flatten_dist(TV_dist_3, "tv_dist"),
-  flatten_dist(sq_HELLINGER_dist_3, "sq_hellinger_dist"),
-  by = c("cell_id", "estimator")
-)
+df <- get_distances(gp, estimates)
+df_2 <- get_distances(gp_2, estimates_2)
+df_3 <- get_distances(gp_3, estimates_3)
 ```
 
 Plot it
 
-(1) TV distance (10x downsampling)
-
 ```{r}
-# Plot it
-tv_plot <- ggplot(df, aes(
-    x = reorder(estimator, tv_dist, fun = median),
-    y = tv_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Total variation distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on 10x-downsampled smart-seq3 data \n(HJ et al.) \n(TV distance)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+distance_plots <- plot_distances(df, add_to_title = "HJ et al. Smartseq-3 data \n (downsampled to match 10x proportions)")
+distance_plots_2 <- plot_distances(df_2, add_to_title = "HJ et al. Smartseq-3 data \n (downsampled to match Torok proportions)")
+distance_plots_3 <- plot_distances(df_3, add_to_title = "HJ et al. Smartseq-3 data \n (low-depth downsampling)")
 
 # Take a look
-tv_plot
+distance_plots
+distance_plots_2
+distance_plots_3
 
 # Save as png
-ggsave(paste0(project_path, "/plots/HJ_ss3/TV_box.png"), tv_plot, height = 20, width = 20)
-```
-
-(2) TV distance (Torok downsampling)
-
-```{r}
-# Plot it
-tv_plot_2 <- ggplot(df_2, aes(
-    x = reorder(estimator, tv_dist, fun = median),
-    y = tv_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Total variation distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on Torok-downsampled smart-seq3 data \n(HJ et al.) \n(TV distance)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
-
-# Take a look
-tv_plot_2
-
-# Save as png
-ggsave(paste0(project_path, "/plots/HJ_ss3/TV_box_2.png"), tv_plot_2, height = 20, width = 20)
-```
-
-(3) TV distance (low mean depth)
-
-```{r}
-# Plot it
-tv_plot_3 <- ggplot(df_3, aes(
-    x = reorder(estimator, tv_dist, fun = median),
-    y = tv_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Total variation distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on low-mean-depth-downsampled \nsmart-seq3 data (HJ et al.) (TV distance)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
-
-# Take a look
-tv_plot_3
-
-# Save as png
-ggsave(paste0(project_path, "/plots/HJ_ss3/TV_box_3.png"), tv_plot_3, height = 20, width = 20)
-```
-
-(4) Squared Hellinger distance (10x downsampling)
-
-```{r}
-# Plot it
-sq_hellinger_plot <- ggplot(df, aes(
-    x = reorder(estimator, sq_hellinger_dist, fun = median),
-    y = sq_hellinger_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Squared Hellinger distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on 10x-downsampled smart-seq3 data \n(HJ et al.) \n(squared Hellinger distance)") +  
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
-
-# Take a look
-sq_hellinger_plot
-
-# Save as png
-ggsave(paste0(project_path, "/plots/HJ_ss3/sq_hellinger_box.png"), sq_hellinger_plot, height = 20, width = 20)
-```
-
-(5) Squared Hellinger distance (Torok downsampling)
-
-```{r}
-# Plot it
-sq_hellinger_plot_2 <- ggplot(df_2, aes(
-    x = reorder(estimator, sq_hellinger_dist, fun = median),
-    y = sq_hellinger_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Squared Hellinger distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on Torok-downsampled smart-seq3 data \n(HJ et al.) \n(squared Hellinger distance)") +  
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
-
-# Take a look
-sq_hellinger_plot_2
-
-# Save as png
-ggsave(paste0(project_path, "/plots/HJ_ss3/sq_hellinger_box_2.png"), sq_hellinger_plot_2, height = 20, width = 20)
-```
-
-(6) Squared Hellinger distance (low mean depth)
-
-```{r}
-# Plot it
-sq_hellinger_plot_3 <- ggplot(df_3, aes(
-    x = reorder(estimator, sq_hellinger_dist, fun = median),
-    y = sq_hellinger_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Squared Hellinger distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on low-mean-depth-downsampled \nsmart-seq3 data (HJ et al.) (squared Hellinger distance)") +  
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
-
-# Take a look
-sq_hellinger_plot_3
-
-# Save as png
-ggsave(paste0(project_path, "/plots/HJ_ss3/sq_hellinger_box_3.png"), sq_hellinger_plot_3, height = 20, width = 20)
+png_path <- paste0(project_path, "/plots/HJ_ss3/")
+mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
+mapply(save_plot, PLOT = distance_plots_2, NAME = names(distance_plots_2), MoreArgs = list(path = png_path, suffix = "_2"), SIMPLIFY = F)
+mapply(save_plot, PLOT = distance_plots_3, NAME = names(distance_plots_3), MoreArgs = list(path = png_path, suffix = "_3"), SIMPLIFY = F)
 ```

@@ -178,92 +178,23 @@ estimates <- get_estimates(flash_muller_downsampled,
 saveRDS(estimates, paste0(project_path, "/data/flash_seq/RDS_files/estimates.RDS"))
 ```
 
-Now, we calculate total variation distance and squared Hellinger distance.
+
+Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
 
 ```{r}
-# Calculate TV distance
-TV_dist <- lapply(estimates, function(est_mat) {
-    TV_dist_mat(est_mat, gp)
-  })
-
-  
-# Calculate squared Hellinger distance
-sq_HELLINGER_dist <- lapply(estimates, function(est_mat) {
-    hellinger_sq_mat(est_mat, gp)
-  })
-```
-
-Now, we turn these into data frames for plotting
-
-```{r}
-# Function to flatten list into data frame
-flatten_dist <- function(x, value_name) {
-  out <- imap(x, function(v, est) {
-    tibble(cell_id = names(v), estimator = est, value = unname(v))
-  }) |>
-    list_rbind()
-  names(out)[names(out) == "value"] <- value_name
-  out
-}
-
-df <- full_join(
-  flatten_dist(TV_dist, "tv_dist"),
-  flatten_dist(sq_HELLINGER_dist, "sq_hellinger_dist"),
-  by = c("cell_id", "estimator")
-)
+df <- get_distances(gp, estimates)
 ```
 
 Plot it
 
-(1) TV distance
-
 ```{r}
-# Plot it
-tv_plot <- ggplot(df, aes(
-    x = reorder(estimator, tv_dist, fun = median),
-    y = tv_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Total variation distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on downsampled FLASH-seq data \n(Hahaut et al. 2022, retinal organoids) \n(TV distance)") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+distance_plots <- plot_distances(df, add_to_title = "FLASH-seq data, \nHahaut et al. 2022, retinal organoids")
 
 # Take a look
-tv_plot
+distance_plots
 
 # Save as png
-ggsave(paste0(project_path, "/plots/flash_seq/TV_box.png"), tv_plot, height = 20, width = 20)
-```
-
-(3) Squared Hellinger distance
-
-```{r}
-# Plot it
-sq_hellinger_plot <- ggplot(df, aes(
-    x = reorder(estimator, sq_hellinger_dist, fun = median),
-    y = sq_hellinger_dist,
-    fill = estimator)) +
-  geom_boxplot() +
-  scale_x_reordered() +
-  scale_fill_manual(values = estimator_colors) +
-  xlab("Estimator") +
-  ylab("Squared Hellinger distance") +
-  theme_bw() +
-  theme(legend.position = "none",
-        title = element_text(size = 35)) +
-  ggtitle("Comparing normalization methods on downsampled FLASH-seq data \n(Hahaut et al. 2022, retinal organoids) \n(squared Hellinger distance)") +  
-  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
-
-# Take a look
-sq_hellinger_plot
-
-# Save as png
-ggsave(paste0(project_path, "/plots/flash_seq/sq_hellinger_box.png"), sq_hellinger_plot, height = 20, width = 20)
+png_path <- paste0(project_path, "/plots/flash_seq/")
+mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
 ```
 
