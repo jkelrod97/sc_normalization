@@ -26,10 +26,9 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 2.  Smart-seq3 CD4+ T cells (Chuang et al. 2024). The dataset includes Smart-seq3 data as well as regular 10x data. They are not for the same cells, so cannot use the same setup from the CTA-seq setting. However, the 10x data is useful to estimate reasonable down-sampling proportions . We perform quality control on both the SS3 and 10x data, and take a random sample of 200 cells from the SS3 data. We then rank cell depths for all 200 SS3 cells as well as 200 randomly sampled 10x cells. We down-sample SS3 data such that the new count matches the count for the 10x cell with the same rank. This gives our down-sampled counts depths that actually mimic 10x depths. We consider two settings:
     1) We only use Tcm/Naive T cells from donor 1 in the control setting.
     2) We use all CD4+ T cells from both donors in the control setting. Since there is more heterogeneity in this group of cells than in 2, we try methods that separate cells by cluster.
-3.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We try three different down-sampling approaches.
+3.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We try two different down-sampling approaches.
     1) Down-sample to match cell depths (by cell type) from example 10x PBMC dataset (this is a high quality data set with fairly high counts for this technology). (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
-    2) Down-sample to match cell depths (by cell type) from Torok healthy control PBMC dataset (shallower counts than in setting 1).
-    3) Down-sample to get mean cell depth 1300 and standard deviation of 450 (shallowest setting).
+    2) Down-sample to get mean cell depth 1300 and standard deviation of 450 (shallowest setting).
 4.  FLASH-seq retinal organoid cells (Hahaut et al. 2022). There is an accompanying 10x dataset that we use to guide downsampling proportions.
 
 **Normalization methods:**
@@ -124,18 +123,7 @@ knitr::include_graphics(file.path(fig_dir, "HJ_ss3",
                                     "KL_plot.png")))
 ```
 
-*Setting 2: Downsampling to match healthy Torok lab PBMC data depths (shallower than setting 1)*
-
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "HJ_ss3",
-                                  c("tv_plot_2.png",
-                                    "sq_hellinger_plot_2.png",
-                                    "KL_plot_2.png")))
-```
-
-\newpage
-
-*Setting 3: Downsampling to achieve mean cell depth of 1300, s.d. = 450 (shallowest setting)*
+*Setting 2: Downsampling to achieve mean cell depth of 1300, s.d. = 450*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "HJ_ss3",

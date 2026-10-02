@@ -399,50 +399,7 @@ saveRDS(ss3_downsampled, paste0(rds_path, "/ss3_downsampled.RDS"))
 # Load in RDS
 ss3_downsampled <- readRDS(paste0(rds_path, "/ss3_downsampled.RDS"))
 
-# 2) Torok
-
-# # Vector to store downsampling proportion
-# prop_vec_2 <- c()
-# # Loop over cell types
-# for (CT in unique(healthy_pbmc_samp$cell_type)) {
-#   # Get depths for each dataset
-#   ss3_depths <- subset(ss3_samp, cell_type == CT)@assays$RNA$counts %>% colSums()
-#   torok_depths <- subset(healthy_pbmc_samp, cell_type == CT)@assays$RNA$counts %>% colSums()
-#   # Sort
-#   ss3_depths_sorted <- ss3_depths %>% sort()
-#   torok_depths_sorted <- torok_depths %>% sort()
-#   # Get downsampling proportions
-#   props <- (torok_depths_sorted / ss3_depths_sorted) %>%
-#     setNames(names(ss3_depths_sorted))
-#   # Add to vector
-#   prop_vec_2 <- c(prop_vec_2, props)
-# }
-# 
-# # Put in order of matrix
-# props_in_order_2 <- prop_vec_2[colnames(ss3_samp)]
-# 
-# # Down-sample
-# set.seed(21)
-# ss3_downsampled_2 <- downsampleMatrix(ss3_samp@assays$RNA$counts,
-#                                     props_in_order_2,
-#                                     bycol = TRUE)
-# 
-# # Save as RDS
-# saveRDS(ss3_downsampled_2, paste0(rds_path, "/ss3_downsampled_2.RDS"))
-
-# Load in RDS
-ss3_downsampled_2 <- readRDS(paste0(rds_path, "/ss3_downsampled_2.RDS"))
-
-
-# We compare the depths of our two down-sampled datasets.
-
-# Deeper 10x downsampling (10x website)
-ss3_downsampled %>% colSums() %>% quantile()
-
-# Shallower 10x downsampling (Torok lab)
-ss3_downsampled_2 %>% colSums() %>% quantile()
-
-# 3) Down-sample so all depths are 2000
+# 3) Down-sample so mean depth is 1300
 
 # # Set desired mean depth per cell
 # mu <- 1300
@@ -480,12 +437,6 @@ gp <- ss3_samp@assays$RNA$counts[observed_genes, ] %>% cell_props()
 
 ss3_downsampled <- ss3_downsampled[observed_genes, ]
 
-# Torok
-observed_genes_2 <- get_observed_genes(ss3_downsampled_2)
-
-gp_2 <- ss3_samp@assays$RNA$counts[observed_genes_2, ] %>% cell_props()
-
-ss3_downsampled_2 <- ss3_downsampled_2[observed_genes_2, ]
 
 # low depth
 observed_genes_3 <- get_observed_genes(ss3_downsampled_3)
@@ -517,22 +468,6 @@ estimates <- get_estimates(ss3_downsampled,
 # Save as RDS
 saveRDS(estimates, paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
 
-# 2) Torok downsampling
-
-# # Read in RDS with estimates
-estimates_2 <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates_2.RDS"))
-
-estimates_2 <- get_estimates(ss3_downsampled_2,
-                           preload = estimates_2,
-                           bayNorm_conditions = CONDITIONS,
-                           sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity_2/ss3_downsampled_2.txt"),
-                           sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity_2/output/"),
-                           excluded = c("SAVER_cond",
-                                        "glmpca_75"))
-
-# Save as RDS
-saveRDS(estimates_2, paste0(project_path, "/data/HJ_ss3/RDS_files/estimates_2.RDS"))
-
 # 3) low depth
 
 # Read in RDS with estimates
@@ -555,7 +490,6 @@ Now, we calculate total variation distance, squared Hellinger distance, and KL d
 
 ```{r}
 df <- get_distances(gp, estimates)
-df_2 <- get_distances(gp_2, estimates_2)
 df_3 <- get_distances(gp_3, estimates_3)
 ```
 
@@ -563,17 +497,14 @@ Plot it
 
 ```{r}
 distance_plots <- plot_distances(df, add_to_title = "HJ et al. Smartseq-3 data \n (downsampled to match 10x proportions)")
-distance_plots_2 <- plot_distances(df_2, add_to_title = "HJ et al. Smartseq-3 data \n (downsampled to match Torok proportions)")
 distance_plots_3 <- plot_distances(df_3, add_to_title = "HJ et al. Smartseq-3 data \n (low-depth downsampling)")
 
 # Take a look
 distance_plots
-distance_plots_2
 distance_plots_3
 
 # Save as png
 png_path <- paste0(project_path, "/plots/HJ_ss3/")
 mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
-mapply(save_plot, PLOT = distance_plots_2, NAME = names(distance_plots_2), MoreArgs = list(path = png_path, suffix = "_2"), SIMPLIFY = F)
 mapply(save_plot, PLOT = distance_plots_3, NAME = names(distance_plots_3), MoreArgs = list(path = png_path, suffix = "_3"), SIMPLIFY = F)
 ```
