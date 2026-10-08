@@ -36,16 +36,17 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 Note that we only consider methods that do NOT return exact zeros, as this presents problems for the popular log transformation.
 
 1.	laplace: Laplace normalization with a pseudocount of 1.
-2.	gt_modified: Modified Good-Turing. An extension of the original Good-Turing algorithm in which returns the empirical frequency (rather than the Good-Turing estimate) if the count, t, is greater than the frequency of t+1.
-3.	npmle (Yandi Shen): Non-parametric maximum likelihood estimator (NPMLE) by Han et al. (2025), who show that it outperforms Good-Turing. 
-4.	sanity: Algorithm by Breda et al. (2021), which borrows information across cells. Always estimates 0 for genes that are unobserved across all cells.
-5.	eb: “Empirical Bayes” estimate, calculated separately for each cell. This is essentially a well-chosen pseudocount that is allowed to differ between cells.
-6.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
-7. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates.
-8. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
-9. fastglmpca: We try several values of k (rank).
-10. NewWave: A model designed for dimensionality reduction and batch effect removal for scRNA-seq data. Assumes a negative binomial distribution for the data.
-11. bayNorm_NW: bayNorm mean, but uses estimated mean and dispersion from NewWave with K = 1 as the prior parameters.
+2.  laplace_scaled: Standard Seurat normalization (put back on counts scale using exp(), then rescaled to sum to 1). Divide by total count, multiply by scale factor, and add pseudocount of 1.
+3.	gt_modified: Modified Good-Turing. An extension of the original Good-Turing algorithm in which returns the empirical frequency (rather than the Good-Turing estimate) if the count, t, is greater than the frequency of t+1.
+4.	npmle (Yandi Shen): Non-parametric maximum likelihood estimator (NPMLE) by Han et al. (2025), who show that it outperforms Good-Turing. 
+5.	sanity: Algorithm by Breda et al. (2021), which borrows information across cells. Always estimates 0 for genes that are unobserved across all cells.
+6.	eb: “Empirical Bayes” estimate, calculated separately for each cell. This is essentially a well-chosen pseudocount that is allowed to differ between cells.
+7.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
+8. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates.
+9. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
+10. fastglmpca: We try several values of k (rank).
+11. NewWave: A model designed for dimensionality reduction and batch effect removal for scRNA-seq data. Assumes a negative binomial distribution for the data.
+12. bayNorm_NW: bayNorm mean, but uses estimated mean and dispersion from NewWave with K = 1 as the prior parameters.
 
 
 **Distance measures:**

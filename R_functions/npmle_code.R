@@ -108,6 +108,15 @@ estimate_addc <- function(N_obs, c) {
   return (N_obs_smoothed / sum(N_obs_smoothed))
 }
 
+# laplace_scaled (Seurat)
+estimate_laplace_scaled <- function(mat) {
+  obj <- CreateSeuratObject(mat) %>%
+    NormalizeData()
+  norm_mat <- exp(obj@assays$RNA$data) %>%
+    sweep(2, colSums(exp(obj@assays$RNA$data)), "/")
+  norm_mat  
+}
+
 # # Oracle estimate
 # estimate_oracle <- function(N_obs, n, P_true) {
 #   lambda_true <- P_true * n
@@ -597,6 +606,7 @@ get_estimates <- function(mat,
     add_est("NewWave_12",    estimate_newWave(mat, K = 12)) %>%
     add_est("NewWave_20",    estimate_newWave(mat, K = 20),  when = ncol(mat) > 20) %>%
     add_est("bayNorm_NW",    estimate_bayNorm_NW(mat)) %>%
+    add_est("laplace_scaled",    estimate_laplace_scaled(mat)) %>%
     # Drop stale and excluded estimators
     prune_est()
   
@@ -1090,5 +1100,6 @@ estimator_colors <- c(
   bayNorm_sqCapture = "salmon3",
   bayNorm_flatCapture = "salmon4",
   bayNorm_flatCapture_0.03 = "rosybrown3",
-  bayNorm_NW = "black"
+  bayNorm_NW = "black",
+  laplace_scaled = "orange"
 )
