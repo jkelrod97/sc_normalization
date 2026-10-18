@@ -468,6 +468,25 @@ estimate_GT_modified_fast <- function(N_obs) {
   (regfunc_robbins / sum(regfunc_robbins)) %>% setNames(names(N_obs))
 }
 
+# estimate_npmle_scaled <- function(mat, scale.factor = 10000) {
+#   # Get constants for scaling
+#   s <- 10000 / colSums(mat)
+#   # First, scale
+#   mat_scaled <- sweep(mat, 2, s, "*")
+#   # Round to integers
+#   mat_rounded <- round(mat_scaled)
+#   # Turn into a vector
+#   mat_vec <- as.vector(mat_rounded)
+#   # Apply NPMLE
+#   npmle_vec <- estimate_NPMLE(mat_vec)
+#   # Put back in matrix
+#   npmle_mat <- Matrix(npmle_vec, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat))
+#   # Rescale so columns sum to 1
+#   out_mat <- npmle_mat %>% sweep(2, colSums(npmle_mat), "/")
+#   # Return
+#   out_mat
+# }
+
 # Original GT
 estimate_GT <- function(N_obs) {
   PX <- emp_count(N_obs)
@@ -683,8 +702,7 @@ estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
   return (full_mat)
 }
 
-estimate_eb <- function(mat, ACROSS = "cells") {
-  if (ACROSS == "cells") {
+estimate_eb <- function(mat) {
   # 1. ESTIMATE PRIOR
   # Get parameters of negative binomial counts
   nb_param <- pbapply(mat, 2, function(x)
@@ -703,15 +721,6 @@ estimate_eb <- function(mat, ACROSS = "cells") {
                            ALPHA <- mat[, cell_id] + prior_gamma_param[cell_id, ]$alpha0
                            ALPHA
                          }) 
-  } else if (ACROSS == "genes") {
-    # nb_param <- pbapply(mat, 1, function(x)
-    #   fitdistr(x, "negative binomial")$estimate %>%
-    #     )
-  } else {
-    stop("ACROSS must be ''cells'' or ''genes''")
-  }
-  
-  
   # Normalize
   eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
   # Set column names
@@ -1103,3 +1112,105 @@ estimator_colors <- c(
   bayNorm_NW = "black",
   laplace_scaled = "orange"
 )
+
+# library(Matrix)
+# 
+# # ---------------------------------------------------------------------------
+# # Core: Poisson NPMLE with exposures
+# #   x_i ~ Poisson(e_i * lambda_i),   lambda_i ~ G  (G discrete on a grid)
+# #   x: counts, e: exposures, w: multiplicity of each (x, e) row
+# # ---------------------------------------------------------------------------
+# npmle_pois_exposure <- function(x, e, w = rep(1, length(x)),
+#                                 grid = NULL, K = 100,
+#                                 max_iter = 1000, tol = 1e-8) {
+#   # Step 1: build the support grid for lambda.
+#   # The grid needs 0 plus log-spaced points covering the observed rates x/e.
+#   if (is.null(grid)) {
+#     r  <- x / e
+#     hi <- max(r) * 1.1
+#     lo <- max(min(r[r > 0]) / 10, 1e-8)
+#     grid <- c(0, exp(seq(log(lo), log(hi), length.out = K - 1)))
+#   }
+#   K <- length(grid)
+#   
+#   # Step 2: log-likelihood of each row at each grid point (n x K).
+#   # Each row has its own exposure, which is where depth enters.
+#   logL <- outer(seq_along(x), seq_len(K),
+#                 function(i, k) dpois(x[i], e[i] * grid[k], log = TRUE))
+#   
+#   # Subtract the row max for numerical stability; add it back in the log-lik.
+#   m <- apply(logL, 1, max)
+#   L <- exp(logL - m)
+#   
+#   # Step 3: EM on the mixing weights pi.
+#   #   E-step: posterior over grid points for each row, proportional to pi_k * L_ik
+#   #   M-step: pi_k = weighted average of those posteriors
+#   W      <- sum(w)
+#   pi_k   <- rep(1 / K, K)
+#   ll_old <- -Inf
+#   for (it in seq_len(max_iter)) {
+#     f    <- pmax(as.vector(L %*% pi_k), 1e-300)   # marginal likelihood per row
+#     ll   <- sum(w * (log(f) + m))
+#     pi_k <- pi_k * as.vector(crossprod(L, w / f)) / W
+#     if (abs(ll - ll_old) < tol * abs(ll)) break
+#     ll_old <- ll
+#   }
+#   
+#   # Step 4: posterior mean E[lambda | x, e] for each row.
+#   f         <- as.vector(L %*% pi_k)
+#   post_mean <- as.vector(L %*% (pi_k * grid)) / f
+#   
+#   list(grid = grid, pi = pi_k, post_mean = post_mean,
+#        loglik = ll, iter = it)
+# }
+# 
+# # ---------------------------------------------------------------------------
+# # Matrix wrapper: genes x cells count matrix, size factors as exposures
+# # ---------------------------------------------------------------------------
+# npmle_exposure_matrix <- function(mat, size_factors = NULL, ...) {
+#   mat <- as(mat, "dgCMatrix")
+#   G <- nrow(mat); C <- ncol(mat)
+#   
+#   # Step 1: exposures. Default is library size relative to the median cell,
+#   # so lambda is on the scale of "counts in a typical cell".
+#   if (is.null(size_factors)) {
+#     cs <- colSums(mat)
+#     size_factors <- cs / median(cs)
+#   }
+#   
+#   # Step 2: collapse to unique (count, cell) combinations.
+#   # The posterior mean depends only on (x_ij, s_j), so duplicates are redundant.
+#   trip <- summary(mat)                                   # i, j, x for nonzeros
+#   id   <- trip$x * C + (trip$j - 1)                      # encode (x, j) as one number
+#   u    <- unique(id)
+#   ux   <- u %/% C
+#   uj   <- u %%  C + 1
+#   ucnt <- tabulate(match(id, u), nbins = length(u))
+#   
+#   # Zeros: one row per cell, weighted by how many zeros that cell has.
+#   zcnt <- G - diff(mat@p)
+#   zj   <- which(zcnt > 0)
+#   
+#   # Step 3: fit one prior on everything.
+#   fit <- npmle_pois_exposure(
+#     x = c(ux, rep(0, length(zj))),
+#     e = size_factors[c(uj, zj)],
+#     w = c(ucnt, zcnt[zj]),
+#     ...
+#   )
+#   
+#   # Step 4: map posterior means back into a (dense) genes x cells matrix.
+#   n_nz      <- length(u)
+#   post_nz   <- fit$post_mean[seq_len(n_nz)]
+#   post_zero <- numeric(C)
+#   post_zero[zj] <- fit$post_mean[n_nz + seq_along(zj)]
+#   
+#   out <- matrix(rep(post_zero, each = G), nrow = G, ncol = C,
+#                 dimnames = dimnames(mat))
+#   out[cbind(trip$i, trip$j)] <- post_nz[match(id, u)]
+#   
+#   # Step 5: normalize columns to proportions, as your original did.
+#   out <- sweep(out, 2, colSums(out), "/")
+#   
+#   out
+# }
