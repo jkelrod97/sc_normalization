@@ -1006,26 +1006,29 @@ get_distances <- function(ground_proportions, estimates_list) {
     reduce(full_join, by = c("cell_id", "estimator"))
 }
 
-plot_distances <- function(df, add_to_title = NULL) {
+plot_distances <- function(df, add_to_title = NULL, COLORS = estimator_colors) {
   # Input is the output from get_distances
   
   # TV Distance
   tv_plot <- plot_helper(df,
                          estimator_string = "tv_dist",
                          ylabel = "Total variation distance",
-                         add_to_title = add_to_title)
+                         add_to_title = add_to_title,
+                         COLORS = COLORS)
   
   # Squared Hellinger distance
   sq_hellinger_plot <- plot_helper(df,
                                    estimator_string = "sq_hellinger_dist",
                                    ylabel = "Squared Hellinger distance",
-                                   add_to_title = add_to_title)
+                                   add_to_title = add_to_title,
+                                   COLORS = COLORS)
   
   # KL divergence
   KL_plot <- plot_helper(df,
                          estimator_string = "KL_div",
                          ylabel = "KL divergence",
-                         add_to_title = add_to_title)
+                         add_to_title = add_to_title,
+                         COLORS = COLORS)
   
   # Return list of plots
   list("tv_plot" = tv_plot,
@@ -1036,14 +1039,15 @@ plot_distances <- function(df, add_to_title = NULL) {
 plot_helper <- function(df, 
                         estimator_string,
                         ylabel,
-                        add_to_title = NULL) {
+                        add_to_title = NULL,
+                        COLORS = estimator_colors) {
   df_plot <- ggplot(df, aes(
     x = reorder(estimator, .data[[estimator_string]], FUN = median),
     y = .data[[estimator_string]],
     fill = estimator)) +
     geom_boxplot() +
     scale_x_reordered() +
-    scale_fill_manual(values = estimator_colors) +
+    scale_fill_manual(values = COLORS) +
     xlab("Estimator") +
     ylab(ylabel) +
     theme_bw() +
@@ -1051,6 +1055,9 @@ plot_helper <- function(df,
           title = element_text(size = 35)) +
     ggtitle(paste0("Comparing normalization methods (", ylabel, ") \n", add_to_title)) +
     theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+  if (estimator_string == "KL_div") {
+    df_plot <- df_plot + scale_y_log10() 
+  }
 }
 
 save_plot <- function(PLOT, NAME, path, suffix = NULL, height = 10, width = 20){

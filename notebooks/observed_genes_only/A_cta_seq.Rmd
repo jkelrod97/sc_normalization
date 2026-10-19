@@ -197,6 +197,37 @@ mapply(save_plot, PLOT = setting1_plots, NAME = names(setting1_plots), MoreArgs 
 mapply(save_plot, PLOT = setting2_plots, NAME = names(setting2_plots), MoreArgs = list(path = png_path, suffix = "_2"), SIMPLIFY = F)
 ```
 
+We also make some plots with a smaller subset of esimators (for my Roeder lab presentation).
+
+```{r}
+# Map names of estimators to better names for plotting
+name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
+              eb = "Empirical Bayes", bayNorm_mean = "bayNorm", SAVER = "SAVER",
+              glmpca_1 = "GLM-PCA (L = 1)", glmpca_5 = "GLM-PCA (L = 5)",
+              NewWave_1 = "NewWave (L = 1)", NewWave_12 = "NewWave (L = 12)",
+              laplace = "Laplace")
+
+# Pare down estimators and rename
+df_1_pared <- df_1 %>%
+  filter(estimator %in% names(name_map)) %>%
+  mutate(estimator = factor(name_map[estimator], levels = name_map))
+
+# Recode colors
+estimator_colors_pared <- estimator_colors[names(name_map)]
+names(estimator_colors_pared) <- name_map
+
+# Setting 1
+pared_plots_1 <- plot_distances(df_1_pared, add_to_title = "CTA-seq data (10x as observed counts)", COLORS = estimator_colors_pared)
+
+# Take a look
+pared_plots_1
+
+# Save as png
+mapply(save_plot, PLOT = pared_plots_1, NAME = names(pared_plots_1), MoreArgs = list(path = png_path, suffix = "_pared_1"), SIMPLIFY = F)
+```
+
+
+
 An additional question: We are curious as to whether 10x capture is truly random, or whether it may differ depending on the gene. 
 
 To investigate this, we perform a Chi-squared goodness-of-fit test on each pair of CTA-seq and 10x proportions.
