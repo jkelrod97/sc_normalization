@@ -196,32 +196,11 @@ Get estimates
 # # Read in RDS with estimates
 estimates <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/estimates.RDS"))
 
-# # Clustering for bayNorm
-# set.seed(15)
-# seurat_obj <-
-#   CreateSeuratObject(ss3_downsampled) %>%
-#     NormalizeData() %>%
-#     FindVariableFeatures() %>%
-#     ScaleData() %>%
-#     RunPCA(npcs = 50) %>%
-#     FindNeighbors(dims = 1:3) %>%
-#     FindClusters(resolution =  1) %>%
-#     RunUMAP(dims = 1:3)
-# 
-# saveRDS(seurat_obj, paste0(project_path, "/data/chuang_ss3_C/RDS_files/seurat_obj.RDS"))
-
-# Load in RDS generated above containing cluster information
-seurat_obj <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/seurat_obj.RDS"))
-
-# Get conditions (clusters) for each downsampling proportion
-CONDITIONS <- seurat_obj$seurat_clusters
-
 estimates <- get_estimates(ss3_downsampled,
                            preload = estimates,
-                           bayNorm_conditions = CONDITIONS,
                            sanity_counts_path = paste0(project_path, "/data/chuang_ss3_C/sanity/ss3_downsampled.txt"),
                            sanity_out_dir = paste0(project_path, "/data/chuang_ss3_C/sanity/output/"),
-                           excluded = c("SAVER_cond", "glmpca_50", "glmpca_75"))
+                           excluded = c("glmpca_50", "glmpca_75"))
 
 # Save as RDS
 saveRDS(estimates, paste0(project_path, "/data/chuang_ss3_C/RDS_files/estimates.RDS"))

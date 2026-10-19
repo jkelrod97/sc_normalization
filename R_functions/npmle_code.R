@@ -1108,8 +1108,7 @@ estimator_colors <- c(
   bayNorm_sqCapture = "salmon3",
   bayNorm_flatCapture = "salmon4",
   bayNorm_flatCapture_0.03 = "rosybrown3",
-  bayNorm_NW = "black",
-  laplace_scaled = "orange"
+  bayNorm_NW = "black"
 )
 
 # library(Matrix)
