@@ -204,8 +204,8 @@ We also make some plots with a smaller subset of esimators (for my Roeder lab pr
 # Map names of estimators to better names for plotting
 name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
               eb = "Empirical Bayes", bayNorm_mean = "bayNorm", SAVER = "SAVER",
-              glmpca_1 = "GLM-PCA (L = 1)", glmpca_100 = "GLM-PCA (L = 100)",
-              NewWave_1 = "NewWave (L = 6)", NewWave_12 = "NewWave (L = 20)",
+              glmpca_75 = "GLM-PCA (L = 75)", glmpca_1 = "GLM-PCA (L = 1)",
+              NewWave_20 = "NewWave (L = 20)", NewWave_1 = "NewWave (L = 1)",
               laplace = "Laplace")
 
 # Pare down estimators and rename
@@ -218,7 +218,7 @@ estimator_colors_pared <- estimator_colors[names(name_map)]
 names(estimator_colors_pared) <- name_map
 
 # Setting 1
-pared_plots <- plot_distances(df_pared, add_to_title = "Chuang et al. 2024, naive/TCM CD4+ T cells, donor 1 \n (downsampled smart-seq3 data)", COLORS = estimator_colors_pared)
+pared_plots <- plot_distances(df_pared, add_to_title = "FLASH-seq data, \nHahaut et al. 2022, retinal organoids", COLORS = estimator_colors_pared)
 
 # Take a look
 pared_plots
