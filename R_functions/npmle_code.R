@@ -1058,6 +1058,7 @@ plot_helper <- function(df,
   if (estimator_string == "KL_div") {
     df_plot <- df_plot + scale_y_log10() 
   }
+  df_plot
 }
 
 save_plot <- function(PLOT, NAME, path, suffix = NULL, height = 10, width = 20){
