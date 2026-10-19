@@ -593,7 +593,7 @@ get_estimates <- function(mat,
   # Calculate estimates and store in list (skipping any already present)
   estimates <- estimates %>%
     # 1: laplace
-    add_est("laplace",         pbapply(mat, 2, estimate_addc, 1)) %>%
+    add_est("laplace",    estimate_laplace_scaled(mat)) %>%
     # 2: modified GT
     add_est("gt_modified",     pbapply(mat, 2, estimate_GT_modified_fast)) %>%
     # 3: NPMLE
@@ -625,7 +625,6 @@ get_estimates <- function(mat,
     add_est("NewWave_12",    estimate_newWave(mat, K = 12)) %>%
     add_est("NewWave_20",    estimate_newWave(mat, K = 20),  when = ncol(mat) > 20) %>%
     add_est("bayNorm_NW",    estimate_bayNorm_NW(mat)) %>%
-    add_est("laplace_scaled",    estimate_laplace_scaled(mat)) %>%
     # Drop stale and excluded estimators
     prune_est()
   
