@@ -1040,7 +1040,9 @@ plot_helper <- function(df,
                         estimator_string,
                         ylabel,
                         add_to_title = NULL,
-                        COLORS = estimator_colors) {
+                        COLORS = estimator_colors,
+                        angle = 20,
+                        x_axis_size = 35) {
   df_plot <- ggplot(df, aes(
     x = reorder(estimator, .data[[estimator_string]], FUN = median),
     y = .data[[estimator_string]],
@@ -1054,7 +1056,7 @@ plot_helper <- function(df,
     theme(legend.position = "none",
           title = element_text(size = 35)) +
     ggtitle(paste0("Comparing normalization methods (", ylabel, ") \n", add_to_title)) +
-    theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 20))
+    theme(axis.text.x = element_text(angle = angle, hjust = 1, size = x_axis_size))
   if (estimator_string == "KL_div") {
     df_plot <- df_plot + scale_y_log10() 
   }
