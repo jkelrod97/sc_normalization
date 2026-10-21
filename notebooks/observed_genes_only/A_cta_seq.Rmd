@@ -211,6 +211,9 @@ name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
 df_1_pared <- df_1 %>%
   filter(estimator %in% names(name_map)) %>%
   mutate(estimator = factor(name_map[estimator], levels = name_map))
+df_2_pared <- df_2 %>%
+  filter(estimator %in% names(name_map)) %>%
+  mutate(estimator = factor(name_map[estimator], levels = name_map))
 
 # Recode colors
 estimator_colors_pared <- estimator_colors[names(name_map)]
@@ -218,12 +221,15 @@ names(estimator_colors_pared) <- name_map
 
 # Setting 1
 pared_plots_1 <- plot_distances(df_1_pared, add_to_title = "CTA-seq data (10x as observed counts)", COLORS = estimator_colors_pared)
+pared_plots_2 <- plot_distances(df_2_pared, add_to_title = "CTA-seq data (downsampling)", COLORS = estimator_colors_pared)
 
 # Take a look
 pared_plots_1
+pared_plots_2
 
 # Save as png
 mapply(save_plot, PLOT = pared_plots_1, NAME = names(pared_plots_1), MoreArgs = list(path = png_path, suffix = "_pared_1"), SIMPLIFY = F)
+mapply(save_plot, PLOT = pared_plots_2, NAME = names(pared_plots_2), MoreArgs = list(path = png_path, suffix = "_pared_2"), SIMPLIFY = F)
 ```
 
 
