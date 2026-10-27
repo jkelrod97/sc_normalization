@@ -132,6 +132,10 @@ downsampled_sparsity <- sparsity(downsampled_cta_seq)
 
 quantile(downsampled_sparsity)
 quantile(typical_sparsity)
+
+# Also, let's look at the depth of CTA-seq
+# 16,049-94,440
+cta_seq_deep %>% colSums() %>% sort()
 ```
 
 Let's get names of observed genes for each setting. Filter to only include these. Also get version of ground truth with only these genes.
@@ -197,7 +201,7 @@ mapply(save_plot, PLOT = setting1_plots, NAME = names(setting1_plots), MoreArgs 
 mapply(save_plot, PLOT = setting2_plots, NAME = names(setting2_plots), MoreArgs = list(path = png_path, suffix = "_2"), SIMPLIFY = F)
 ```
 
-We also make some plots with a smaller subset of esimators (for my Roeder lab presentation).
+We also make some plots with a smaller subset of estimators (for my Roeder lab presentation).
 
 ```{r}
 # Map names of estimators to better names for plotting

@@ -153,6 +153,7 @@ ss3_depths <- ss3_D1_Ctrl_Tcm_Naive_200 %>% colSums()
 tenx_depths <- tenx_D1_Ctrl_Tcm_Naive[, ss3_idx]  %>% colSums()
 
 # Take a look
+# Min: 71872, Max: 1,406,413
 ss3_depths %>% quantile()
 tenx_depths %>% quantile()
 
@@ -218,7 +219,7 @@ png_path <- paste0(project_path, "/plots/chuang_ss3/")
 mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
 ```
 
-We also make some plots with a smaller subset of esimators (for my Roeder lab presentation).
+We also make some plots with a smaller subset of estimators (for my Roeder lab presentation).
 
 ```{r}
 # Map names of estimators to better names for plotting
