@@ -38,7 +38,7 @@ Load in FLASH-seq data.
 # Path to data
 path_to_FLASH <- paste0(project_path, "/data/flash_seq/orig_data/")
 
-# # Load in Smart-seq3 data
+# # Load in FLASH-seq data
 # flash <- readRDS(paste0(path_to_FLASH, "FS_w18organoids_umiReads.rds"))
 ```
 

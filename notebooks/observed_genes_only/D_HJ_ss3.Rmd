@@ -38,22 +38,22 @@ Load in smart-seq3 data.
 # Path to data
 path_to_HJ_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/")
 
-# # Load in Smart-seq3 data
-# ss3 <- read.table(paste0(path_to_HJ_dat, "HCA.readcounts.PBMC.txt"),
-#                   header = TRUE,
-#                   row.names = 1) %>% 
-#   as.matrix()
-# 
-# # Load in annotations
-# annot <- read.table(paste0(path_to_HJ_dat, "Smart3.PBMC.annotated.txt"),
-#                     header = TRUE,
-#                     sep = "\t")
-# rownames(annot) <- annot$cellID
-# annot$cellID <- NULL
-# 
-# # Create Seurat object
-# ss3_obj <- CreateSeuratObject(ss3)
-# ss3_obj$original_annotation <- annot$clusterName
+# Load in Smart-seq3 data
+ss3 <- read.table(paste0(path_to_HJ_dat, "HCA.UMIcounts.PBMC.txt"),
+                  header = TRUE,
+                  row.names = 1) %>%
+  as.matrix()
+
+# Load in annotations
+annot <- read.table(paste0(path_to_HJ_dat, "Smart3.PBMC.annotated.txt"),
+                    header = TRUE,
+                    sep = "\t")
+rownames(annot) <- annot$cellID
+annot$cellID <- NULL
+
+# Create Seurat object
+ss3_obj <- CreateSeuratObject(ss3)
+ss3_obj$original_annotation <- annot$clusterName
 ```
 
 We also load in the 10k Peripheral Blood Mononuclear Cells (PBMCs) from a Healthy Donor (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
@@ -209,11 +209,11 @@ tenx_obj <- readRDS(paste0(rds_path, "/tenx_obj_1.RDS"))
 # 
 # ss3_obj@meta.data <- ss3_obj@meta.data %>% mutate(
 #   cell_type=case_when(
-#     original_annotation %in% c("Naive/Memory CD4 T", 
+#     original_annotation %in% c("Naive/Memory CD4 T",
 #                                "Effector CD4 T",
 #                                "Senescent CD4 T") ~ "CD4+ T cell",
-#     original_annotation %in% c("Cytotoxic T cells", 
-#                                "Naive/Memory CD8 T", 
+#     original_annotation %in% c("Cytotoxic T cells",
+#                                "Naive/Memory CD8 T",
 #                                "Cytotoxic T") ~ "CD8+ T cell",
 #     original_annotation == "CD14 monocytes" ~ "CD14+ monocyte",
 #     original_annotation %in% c("NK cells", "FCGR3A NK cells") ~ "NK cell",
@@ -229,168 +229,44 @@ tenx_obj <- readRDS(paste0(rds_path, "/tenx_obj_1.RDS"))
 ss3_obj <- readRDS(paste0(rds_path, "/ss3_obj.RDS"))
 ```
 
-We also consider another 10x dataset, which is the Torok lab's PBMC data. We consider healthy controls only.
+We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells.
 
 ```{r}
-# # Path to jSSc data
-# jSSc_path <- "/Users/juliaelrod/Desktop/cmu/research/scleroderma/jSSc_ASCT_monocytes_manuscript/code_for_manuscript/"
-# 
-# # Load in Seurat object (already processed, filtered, annotated, etc.)
-# scler_pbmc <- LoadH5Seurat(paste0(jSSc_path, "data/h5seurat/scler_pbmc_11.h5seurat"))
-# 
-# # Get healthy cells only
-# healthy_pbmc <- subset(scler_pbmc, health == "healthy")
-# 
-# # Remove cell types not seen in SS3 data
-# healthy_pbmc <- subset(healthy_pbmc, !(cell_type %in% c("HSPC", "natural killer/T cell", "T/B biphenotypic", "platelet")))
-# 
-# # Separate out monocyte types
-# Idents(healthy_pbmc) <- healthy_pbmc$seurat_clusters
-# 
-# # Here, we can see cluster 3 is CD16+ and the other monocytes are CD14+
-# healthy_pbmc %>% FeaturePlot("FCGR3A", label = T)
-# 
-# # Recode cell types to match
-# healthy_pbmc@meta.data <- healthy_pbmc@meta.data %>% mutate(
-#   cell_type = case_when(
-#     cell_type == "monocyte" ~ "CD14+ monocyte",
-#     cell_type == "natural killer" ~ "NK cell",
-#     cell_type == "pDC" ~ "Plasmacytoid dendritic cell",
-#     cell_type == "mDC" ~ "Dendritic cell",
-#     .default = cell_type
-#   )
-# ) %>%
-#   mutate(cell_type = case_when(
-#     seurat_clusters == 3 ~ "CD16+ monocyte",
-#     .default = cell_type
-#   ))
-# 
-# # Save as RDS
-# saveRDS(healthy_pbmc, paste0(rds_path, "/healthy_pbmc.RDS"))
+# Get deeply sequenced cells from ss3_obj
+ss3_idx <- which(colSums(ss3_obj@assays$RNA$counts) > 15000)
 
-healthy_pbmc <- readRDS(paste0(rds_path, "/healthy_pbmc.RDS"))
-```
+# Extract
+ss3_samp <- ss3_obj[, ss3_idx]
 
-
-Now we sample 200 random cells from the SS3 data set.
-
-We then select 200 random cells from the 10x data set, fixing the cell type composition to match the SS3 sample.
-
-We do the same with the healthy Torok PBMCs
-
-```{r}
-# Set seed
-set.seed(120)
-
-# # Loop over cell types & get 50 cells of each type. Exclude cell types with < 50.
-# ss3_idx <- c()
-# for (CT in unique(ss3_obj$cell_type)) {
-#   # Get subset for cell type
-#   sub_ob <- ss3_obj[, ss3_obj$cell_type == CT]
-#   if (ncol(sub_ob) < 50) {
-#     ss3_idx <- ss3_idx
-#   } else {
-#     ss3_idx <- c(ss3_idx, sample(colnames(sub_ob), 50))
-#   }
-# }
-# 
-# # Extract
-# ss3_samp <- ss3_obj[, ss3_idx]
-# 
-# # Save as RDS
-# saveRDS(ss3_samp, paste0(rds_path, "/ss3_samp.RDS"))
+# Save as RDS
+saveRDS(ss3_samp, paste0(rds_path, "/ss3_samp.RDS"))
 
 # Read in RDS
 ss3_samp <- readRDS(paste0(rds_path, "/ss3_samp.RDS"))
 
-# Cell type frequency DF
-ss3_samp_df <- ss3_samp$cell_type %>% table() %>% as.data.frame()
+# Get shallow cells from tenx_obj
+tenx_idx <- which(colSums(tenx_obj@assays$RNA$counts) <= (tenx_obj@assays$RNA$counts %>% colSums() %>% sort() %>% head(length(ss3_idx)) %>% max()))
 
-# # Vector to store indices of tenx cells
-# tenx_idx <- c()
-# 
-# # Loops over cell types
-# for (i in 1:nrow(ss3_samp_df)) {
-#   # Get cell type
-#   CELL_TYPE <- ss3_samp_df$.[i]
-#   # Number to sample
-#   n <- ss3_samp_df$Freq[i]
-#   # Sample idx
-#   idx_temp <- sample(which((tenx_obj$cell_type == CELL_TYPE)), n)
-#   # Add to vector
-#   tenx_idx <- c(tenx_idx, idx_temp)
-# }
-# 
-# # Now take sample cells from tenx
-# tenx_samp <- tenx_obj[, tenx_idx]
-# 
-# # Save RDS
-# saveRDS(tenx_samp, paste0(rds_path, "/tenx_samp.RDS"))
+# Now take sample cells from tenx
+tenx_samp <- tenx_obj[, tenx_idx]
+
+# Save RDS
+saveRDS(tenx_samp, paste0(rds_path, "/tenx_samp.RDS"))
 
 # Read in RDS
 tenx_samp <- readRDS(paste0(rds_path, "/tenx_samp.RDS"))
-
-# # Vector to store indices of Torok cells
-# torok_idx <- c()
-# # Loops over cell types
-# for (i in 1:nrow(ss3_samp_df)) {
-#   # Get cell type
-#   CELL_TYPE <- ss3_samp_df$.[i]
-#   # Number to sample
-#   n <- ss3_samp_df$Freq[i]
-#   # Sample idx
-#   idx_temp <- sample(which((healthy_pbmc$cell_type == CELL_TYPE)), n)
-#   # Add to vector
-#   torok_idx <- c(torok_idx, idx_temp)
-# }
-# 
-# # Now take sample of 200 cells from Torok cells
-# healthy_pbmc_samp <- healthy_pbmc[, torok_idx]
-# 
-# # Save RDS
-# saveRDS(healthy_pbmc_samp, paste0(rds_path, "/healthy_pbmc_samp.RDS"))
-
-# Read in RDS
-healthy_pbmc_samp <- readRDS(paste0(rds_path, "/healthy_pbmc_samp.RDS"))
-
-# Let's make sure cell type proportions match across data sets
-list(ss3_samp, tenx_samp, healthy_pbmc_samp) %>% lapply(function(sobj){
-  sobj$cell_type %>% table()
-})
 ```
 
-
-Ok, now let's explore the total counts for each cell in both data sets. Our goal is to downsampled the SS3 data in a way that realistically mimics the 10x data.
-
-We do this twice. First with the 10x Genomics data set, and second with the Torok data set.
+Now, we downsample.
 
 ```{r}
-# 1) 10x
-
 # Vector to store downsampling proportion
-prop_vec <- c()
-# Loop over cell types
-for (CT in unique(tenx_samp$cell_type)) {
-  # Get depths for each dataset
-  ss3_depths <- subset(ss3_samp, cell_type == CT)@assays$RNA$counts %>% colSums()
-  tenx_depths <- subset(tenx_samp, cell_type == CT)@assays$RNA$counts %>% colSums()
-  # Sort
-  ss3_depths_sorted <- ss3_depths %>% sort()
-  tenx_depths_sorted <- tenx_depths %>% sort()
-  # Get downsampling proportions
-  props <- (tenx_depths_sorted / ss3_depths_sorted) %>%
-    setNames(names(ss3_depths_sorted))
-  # Add to vector
-  prop_vec <- c(prop_vec, props)
-}
-
-# Put in order of matrix
-props_in_order <- prop_vec[colnames(ss3_samp)]
+prop_vec <- colSums(tenx_samp@assays$RNA$counts) / colSums(ss3_samp@assays$RNA$counts)
 
 # Down-sample
 set.seed(13)
 ss3_downsampled <- downsampleMatrix(ss3_samp@assays$RNA$counts,
-                                    props_in_order,
+                                    prop_vec,
                                     bycol = TRUE)
 
 # Save as RDS
@@ -398,59 +274,21 @@ saveRDS(ss3_downsampled, paste0(rds_path, "/ss3_downsampled.RDS"))
 
 # Load in RDS
 ss3_downsampled <- readRDS(paste0(rds_path, "/ss3_downsampled.RDS"))
-
-# 3) Down-sample so mean depth is 1300
-
-# # Set desired mean depth per cell
-# mu <- 1300
-# var <- 450^2
-# alpha = mu^2 / var
-# beta = mu / var
-# 
-# # Randomize depth (SCNorm does not like it if all cells have the same depth)
-# desired_depths <- rgamma(ncol(ss3_samp), shape = alpha, rate = beta)
-# 
-# # Get proportions
-# props_in_order_3 <- desired_depths / colSums(ss3_samp@assays$RNA$counts)
-# 
-# # Down-sample
-# set.seed(11)
-# ss3_downsampled_3 <- downsampleMatrix(ss3_samp@assays$RNA$counts,
-#                                     props_in_order_3,
-#                                     bycol = TRUE)
-# 
-# saveRDS(ss3_downsampled_3, paste0(rds_path, "/ss3_downsampled_3.RDS"))
-
-# Load in RDS
-ss3_downsampled_3 <- readRDS(paste0(rds_path, "/ss3_downsampled_3.RDS"))
 ```
 
 Get observed genes, and filter observed counts and ground proportions to only include these.
 
-We do this for both down-sampled data sets.
-
 ```{r}
-# 10x
 observed_genes <- get_observed_genes(ss3_downsampled)
 
 gp <- ss3_samp@assays$RNA$counts[observed_genes, ] %>% cell_props()
 
 ss3_downsampled <- ss3_downsampled[observed_genes, ]
-
-
-# low depth
-observed_genes_3 <- get_observed_genes(ss3_downsampled_3)
-
-gp_3 <- ss3_samp@assays$RNA$counts[observed_genes_3, ] %>% cell_props()
-
-ss3_downsampled_3 <- ss3_downsampled_3[observed_genes_3, ]
 ```
 
-Get estimates (for all 3 downsampled datasets)
+Get estimates
 
 ```{r}
-# 1) 10x Genomics downsampling
-
 # Read in RDS with estimates
 estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
 
@@ -458,49 +296,29 @@ estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"
 estimates <- get_estimates(ss3_downsampled,
                            preload = estimates,
                            sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity/ss3_downsampled.txt"),
-                           sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity/output/"),
-                           excluded = c("glmpca_100"))
+                           sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity/output/"))
 
 # Save as RDS
 saveRDS(estimates, paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
-
-# 3) low depth
-
-# Read in RDS with estimates
-estimates_3 <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates_3.RDS"))
-
-estimates_3 <- get_estimates(ss3_downsampled_3,
-                            preload = estimates_3,
-                           sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity_3/ss3_downsampled_3.txt"),
-                           sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity_3/output/"),
-                           excluded = c("glmpca_50",
-                                        "glmpca_75"))
-
-# Save as RDS
-saveRDS(estimates_3, paste0(project_path, "/data/HJ_ss3/RDS_files/estimates_3.RDS"))
 ```
 
-Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each setting and estimator / cell combination.
+Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
 
 ```{r}
 df <- get_distances(gp, estimates)
-df_3 <- get_distances(gp_3, estimates_3)
 ```
 
 Plot it
 
 ```{r}
 distance_plots <- plot_distances(df, add_to_title = "HJ et al. Smartseq-3 data \n (downsampled to match 10x proportions)")
-distance_plots_3 <- plot_distances(df_3, add_to_title = "HJ et al. Smartseq-3 data \n (low-depth downsampling)")
 
 # Take a look
 distance_plots
-distance_plots_3
 
 # Save as png
 png_path <- paste0(project_path, "/plots/HJ_ss3/")
 mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
-mapply(save_plot, PLOT = distance_plots_3, NAME = names(distance_plots_3), MoreArgs = list(path = png_path, suffix = "_3"), SIMPLIFY = F)
 ```
 
 We also make some plots with a smaller subset of estimators (for my Roeder lab presentation).
@@ -514,7 +332,7 @@ name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
               laplace = "Laplace")
 
 # Pare down estimators and rename
-df_pared <- df_3 %>%
+df_pared <- df %>%
   filter(estimator %in% names(name_map)) %>%
   mutate(estimator = factor(name_map[estimator], levels = name_map))
 
@@ -529,5 +347,5 @@ pared_plots <- plot_distances(df_pared, add_to_title = "HJ et al. Smartseq-3 dat
 pared_plots
 
 # Save as png
-mapply(save_plot, PLOT = pared_plots, NAME = names(pared_plots), MoreArgs = list(path = png_path, suffix = "_3_pared"), SIMPLIFY = F)
+mapply(save_plot, PLOT = pared_plots, NAME = names(pared_plots), MoreArgs = list(path = png_path, suffix = "_pared"), SIMPLIFY = F)
 ```

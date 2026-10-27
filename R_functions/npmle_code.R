@@ -601,7 +601,7 @@ get_estimates <- function(mat,
     # 4: sanity
     add_est("sanity",          estimate_sanity(mat, sanity_bin, sanity_counts_path, sanity_out_dir)) %>%
     # 5: Empirical Bayes shrinkage (Gamma-Poisson)
-    add_est("eb",              estimate_eb(mat, ACROSS = "cells")) %>%
+    add_est("eb",              estimate_eb(mat)) %>%
     # 6: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
     add_est("eb_global_alpha", estimate_eb_global_alpha(mat)) %>%
     # 7: bayNorm (mean)
