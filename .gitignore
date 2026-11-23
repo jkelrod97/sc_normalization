@@ -18,3 +18,6 @@ writeups/
 slides/
 manuscript/
 
+
+# archive folders at any depth (archive/, _archive/, _archive_MM_DD_YY/)
+*archive*/
