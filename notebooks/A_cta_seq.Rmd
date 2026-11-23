@@ -155,19 +155,19 @@ setting2_gp <- cell_props(cta_seq_deep[observed_genes_2, ])
 Let's get our estimates for both settings.
 
 ```{r}
-estimates_1 <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_1.RDS"))
+estimates_1 <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/estimates_1.RDS"))
 estimates_1 <- get_estimates(setting1_obs,
                              preload = estimates_1,
-                           sanity_counts_path = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/cta_seq_typical_small.txt"),
-                           sanity_out_dir = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/output"))
-saveRDS(estimates_1, paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_1.RDS"))
+                           sanity_counts_path = paste0(project_path, "/data/cta_seq_data/sanity/cta_seq_typical_small.txt"),
+                           sanity_out_dir = paste0(project_path, "/data/cta_seq_data/sanity/output"))
+saveRDS(estimates_1, paste0(project_path, "/data/cta_seq_data/RDS_files/estimates_1.RDS"))
 
-estimates_2 <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_2.RDS"))
+estimates_2 <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/estimates_2.RDS"))
 estimates_2 <- get_estimates(setting2_obs,
                              preload = estimates_2,
-                           sanity_counts_path = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/downsampled_cta_seq.txt"),
-                           sanity_out_dir = paste0(project_path, "/data/cta_seq_data/sanity/observed_genes_only/downsampled_output"))
-saveRDS(estimates_2, paste0(project_path, "/data/cta_seq_data/RDS_files/observed_genes_only/estimates_2.RDS"))
+                           sanity_counts_path = paste0(project_path, "/data/cta_seq_data/sanity/downsampled_cta_seq.txt"),
+                           sanity_out_dir = paste0(project_path, "/data/cta_seq_data/sanity/downsampled_output"))
+saveRDS(estimates_2, paste0(project_path, "/data/cta_seq_data/RDS_files/estimates_2.RDS"))
 ```
 
 Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each setting and estimator / cell combination.
@@ -193,7 +193,7 @@ setting1_plots
 setting2_plots
 
 # Save as png
-png_path <- paste0(project_path, "/plots/cta_seq/observed_genes_only/")
+png_path <- paste0(project_path, "/plots/cta_seq/")
 
 # Setting 1
 mapply(save_plot, PLOT = setting1_plots, NAME = names(setting1_plots), MoreArgs = list(path = png_path, suffix = "_1"), SIMPLIFY = F)

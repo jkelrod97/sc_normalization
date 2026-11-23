@@ -72,7 +72,7 @@ $$
 *Setting 1: observed data is 10x*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq/observed_genes_only",
+knitr::include_graphics(file.path(fig_dir, "cta_seq",
                                   c("tv_plot_1.png",
                                     "sq_hellinger_plot_1.png",
                                     "KL_plot_1.png")))
@@ -81,7 +81,7 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/observed_genes_only",
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq/observed_genes_only",
+knitr::include_graphics(file.path(fig_dir, "cta_seq",
                                   c("tv_plot_2.png",
                                     "sq_hellinger_plot_2.png",
                                     "KL_plot_2.png")))
