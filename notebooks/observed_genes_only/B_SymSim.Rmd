@@ -79,6 +79,6 @@ distance_plots <- plot_distances(df, add_to_title = "SimSymm data")
 distance_plots
 
 # Save as png
-png_path <- paste0(project_path, "/plots/B_SymSim")
+png_path <- paste0(project_path, "/plots/B_SymSim/")
 mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
 ```
