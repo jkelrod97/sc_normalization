@@ -26,7 +26,7 @@ library(scater)
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
 
 # Source custom functions
-source(paste0(project_path, "/R_functions/npmle_code.R"))
+source(paste0(project_path, "/sc_normalization_functions.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
