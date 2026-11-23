@@ -24,3 +24,7 @@ manuscript/
 
 # third-party code, not ours to share
 npmle_original_python_code/
+
+# rendered notebook outputs (*.html also covers *.nb.html)
+*.pdf
+*.html
