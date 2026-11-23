@@ -1,0 +1,84 @@
+---
+title: "B: Simulated data"
+output: html_notebook
+---
+
+```{r}
+# Load packages
+library(dplyr)
+library(SymSim)
+
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
+# Source custom functions
+source(paste0(project_path, "/R_functions/npmle_code.R"))
+
+# Increase memory max
+mem.maxVSize(2000000)
+```
+
+Simulate true and observed data with SymSim. We will keep it simple for now.
+
+```{r}
+ngenes <- 8000
+ncells <- 200
+
+true_counts_res <- SimulateTrueCounts(ncells_total=ncells, ngenes=ngenes, evf_type="one.population", Sigma=0.4, randseed=0)
+
+data(gene_len_pool)
+gene_len <- sample(gene_len_pool, ngenes, replace = FALSE)
+observed_counts <- True2ObservedCounts(true_counts=true_counts_res[[1]], meta_cell=true_counts_res[[3]], protocol="UMI", alpha_mean=0.1, alpha_sd=0.05, gene_len=gene_len, depth_mean=1e5, depth_sd=3e3)
+
+# Let's name our genes and cells
+gene_names <- paste0("gene_", 1:ngenes)
+cell_names <- paste0("cell_", 1:ncells)
+
+rownames(observed_counts$counts) <- gene_names
+colnames(observed_counts$counts) <- cell_names
+rownames(true_counts_res$counts) <- gene_names
+colnames(true_counts_res$counts) <- cell_names
+
+```
+
+Let's get names of observed genes  and filter to only include these. Also get version of ground truth with only these genes.
+
+```{r}
+# Get observed genes
+observed_genes <- rownames(observed_counts$counts)[rowSums(observed_counts$counts) != 0]
+# Subset observed data to only include these genes
+obs <- Matrix(observed_counts$counts[observed_genes, ])
+# Subset ground proportions to only include these genes
+gp <- cell_props(true_counts_res$counts[observed_genes, ])
+```
+
+Let's get our estimates from the observed data.
+
+```{r}
+estimates <- readRDS(paste0(project_path, "/data/B_SymSim/RDS_files/estimates.RDS"))
+estimates <- get_estimates(obs,
+                            # preload = estimates,
+                           sanity_counts_path = paste0(project_path, "/data/B_SymSim/sanity/symsim.txt"),
+                           sanity_out_dir = paste0(project_path, "/data/B_SymSim/sanity/output"))
+saveRDS(estimates, paste0(project_path, "/data/B_SymSim/RDS_files/estimates.RDS"))
+```
+Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
+
+```{r}
+# Setting 1
+df <- get_distances(gp, estimates)
+```
+
+Plot it
+
+```{r}
+# Setting 1
+distance_plots <- plot_distances(df, add_to_title = "SimSymm data")
+
+# Take a look
+distance_plots
+
+# Save as png
+png_path <- paste0(project_path, "/plots/B_SymSim")
+mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
+```
