@@ -23,9 +23,7 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 1.	CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq) with cell-wise depths ranging from 16,049 to 94,440, as well as a typical sequencing run. We consider two settings
     1) Treat CTA-seq proportions as ground truth and 10x proportions for the same cells as observed data.
     2) Treat CTA-seq proportions as ground truth. To get "observed data," down-sample from CTA-seq data to mimic cellwise sparsity from 10x data.
-2.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We try two different down-sampling approaches.
-    1) Down-sample to match cell depths (by cell type) from example 10x PBMC dataset (this is a high quality data set with fairly high counts for this technology). (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
-    2) Down-sample to get mean cell depth 1300 and standard deviation of 450 (shallowest setting).
+2.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells. We then down-sample these cells to match the shallowest depths from an example 10x PBMC dataset (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
 3.  FLASH-seq retinal organoid cells (Hahaut et al. 2022). There is an accompanying 10x dataset that we use to guide downsampling proportions.
 4.  Simulated scRNA-seq data generated with the SymSim package (https://github.com/yoseflab/symsim). We simulate counts for 8000 genes and 200 cells. SymSim separately generates true and observed counts, so we do not need to perform our own downsampling.
 
@@ -93,22 +91,11 @@ knitr::include_graphics(file.path(fig_dir, "cta_seq/observed_genes_only",
 
 *2. Hagemann-Jensen smartseq-3 PBMCs*
 
-*Setting 1: Downsampling to match 10x genomics PBMC example data set depths*
-
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "HJ_ss3",
                                   c("tv_plot.png",
                                     "sq_hellinger_plot.png",
                                     "KL_plot.png")))
-```
-
-*Setting 2: Downsampling to achieve mean cell depth of 1300, s.d. = 450*
-
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "HJ_ss3",
-                                  c("tv_plot_3.png",
-                                    "sq_hellinger_plot_3.png",
-                                    "KL_plot_3.png")))
 ```
 
 \newpage
@@ -122,10 +109,13 @@ knitr::include_graphics(file.path(fig_dir, "flash_seq",
                                     "KL_plot.png")))
 ```
 
+\newpage
+
+
 *4. Simualted data with SymSim*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "flash_seq",
+knitr::include_graphics(file.path(fig_dir, "B_SymSim",
                                   c("tv_plot.png",
                                     "sq_hellinger_plot.png",
                                     "KL_plot.png")))
