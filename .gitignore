@@ -21,3 +21,6 @@ manuscript/
 
 # archive folders at any depth (archive/, _archive/, _archive_MM_DD_YY/)
 *archive*/
+
+# third-party code, not ours to share
+npmle_original_python_code/
