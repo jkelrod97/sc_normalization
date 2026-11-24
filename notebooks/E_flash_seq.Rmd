@@ -42,7 +42,7 @@ path_to_FLASH <- paste0(project_path, "/data/flash_seq/orig_data/")
 # flash <- readRDS(paste0(path_to_FLASH, "FS_w18organoids_umiReads.rds"))
 ```
 
-We will look at Muller Cells only (there are 250)
+We will look at Müller Cells only (there are 250)
 
 ```{r}
 # flash_muller <- subset(flash, cell_type == "Müller Cells")
@@ -53,11 +53,10 @@ Let's do some basic QC before we move on.
 ```{r}
 # flash_muller[["percent.mt"]] <- PercentageFeatureSet(flash_muller, pattern = "^MT-", assay = "RNA")
 # 
-# # Now, look check violin plots for:
+# # Now, check violin plots for:
 # #    - nFeature_RNA: number of unique genes expressed per cell
 # #    - nCount_RNA: total number of RNA transcripts detected per cell
-# #    - percent.mt: percentage of reads that map to the mitochondrial genome, and
-# #    - percent.ribo: percentage of reads that map to the ribosomal genome.
+# #    - percent.mt: percentage of reads that map to the mitochondrial genome.
 # VlnPlot(flash_muller, features = c("nFeature_RNA"), pt.size = 0)
 # VlnPlot(flash_muller, features = c("nCount_RNA"), pt.size = 0)
 # VlnPlot(flash_muller, features = c("percent.mt"), pt.size = 0)
@@ -107,24 +106,24 @@ tenx_meta <- read.table(paste0(path_to_FLASH, "10x_w18organoids_metadata.txt"), 
 # Turn into Seurat object
 tenx_obj <- CreateSeuratObject(counts = tenx, meta.data = tenx_meta)
 
-# Extract Muller cells
+# Extract Müller cells
 muller_obj <- subset(tenx_obj, cell_type == "Müller Cells")
 ```
 
-Now, let's take a random sample of the 10x Muller cells so that we have the same number of cells as we do in the FLASH-seq sample.
+Now, let's take a random sample of the 10x Müller cells so that we have the same number of cells as we do in the FLASH-seq sample.
 
 ```{r}
 n <- ncol(flash_muller)
 set.seed(13)
 tenx_idx <- sample(colnames(muller_obj), n)
-tenx_200 <- muller_obj[, tenx_idx]
+tenx_247 <- muller_obj[, tenx_idx]
 ```
 
-Ok, now let's explore the total counts for each cell in both data sets. Our goal is to downsampled the SS3 data in a way that realistically mimics the 10x data.
+Ok, now let's explore the total counts for each cell in both data sets. Our goal is to downsample the FLASH-seq data in a way that realistically mimics the 10x data.
 
 ```{r}
 flash_depths <- flash_muller@assays$RNA$counts %>% colSums()
-tenx_depths <- tenx_200@assays$RNA$counts  %>% colSums()
+tenx_depths <- tenx_247@assays$RNA$counts  %>% colSums()
 
 # Take a look
 flash_depths %>% quantile()
@@ -218,7 +217,6 @@ df_pared <- df %>%
 estimator_colors_pared <- estimator_colors[names(name_map)]
 names(estimator_colors_pared) <- name_map
 
-# Setting 1
 pared_plots <- plot_distances(df_pared, add_to_title = "FLASH-seq data, \nHahaut et al. 2022, retinal organoids", COLORS = estimator_colors_pared)
 
 # Take a look
