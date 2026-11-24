@@ -290,11 +290,11 @@ Get estimates
 
 ```{r}
 # Read in RDS with estimates
-estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
+# estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
 
 
 estimates <- get_estimates(ss3_downsampled,
-                           preload = estimates,
+                           # preload = estimates,
                            sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity/ss3_downsampled.txt"),
                            sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity/output/"))
 

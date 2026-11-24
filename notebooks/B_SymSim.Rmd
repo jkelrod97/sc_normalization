@@ -58,7 +58,7 @@ gp <- cell_props(true_counts_res$counts[observed_genes, ])
 Let's get our estimates from the observed data.
 
 ```{r}
-estimates <- readRDS(paste0(project_path, "/data/B_SymSim/RDS_files/estimates.RDS"))
+# estimates <- readRDS(paste0(project_path, "/data/B_SymSim/RDS_files/estimates.RDS"))
 estimates <- get_estimates(obs,
                             # preload = estimates,
                            sanity_counts_path = paste0(project_path, "/data/B_SymSim/sanity/symsim.txt"),
