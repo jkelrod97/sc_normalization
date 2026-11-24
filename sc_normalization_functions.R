@@ -511,7 +511,8 @@ get_estimates <- function(mat,
                           resolution = 0.8,
                           npcs = 50,
                           bayNorm_conditions = NULL,
-                          excluded = character(0)) {
+                          excluded = character(0),
+                          seed = 13) {
   # Arguments:
   # - mat: matrix of observed counts
   # - sanity_bin: path to sanity bin
@@ -519,6 +520,8 @@ get_estimates <- function(mat,
   # - sanity_out_dir: path to sanity output folder
   # - excluded: character vector of estimator names to skip,
   #   e.g. c("glmpca_50", "glmpca_100")
+  # - seed: random seed, reset before each estimator runs, so every estimator
+  #   is reproducible regardless of which others were preloaded or skipped
   
   # Check preload
   if (!is.null(preload)) {
@@ -551,6 +554,9 @@ get_estimates <- function(mat,
       # `value` is an unevaluated promise until this point (R's lazy argument
       # evaluation). Forcing it inside tryCatch() means an error in the
       # estimator is caught here rather than aborting the whole pipeline.
+      # Reset the seed right before forcing it, so each estimator's random
+      # draws (e.g., GLM-PCA / NewWave initialization) are reproducible.
+      set.seed(seed)
       result <- tryCatch(
         value,
         error = function(e) {

@@ -27,6 +27,9 @@ ncells <- 200
 true_counts_res <- SimulateTrueCounts(ncells_total=ncells, ngenes=ngenes, evf_type="one.population", Sigma=0.4, randseed=0)
 
 data(gene_len_pool)
+# Set seed explicitly so gene lengths and observed counts are reproducible
+# (rather than relying on SimulateTrueCounts' internal set.seed)
+set.seed(13)
 gene_len <- sample(gene_len_pool, ngenes, replace = FALSE)
 observed_counts <- True2ObservedCounts(true_counts=true_counts_res[[1]], meta_cell=true_counts_res[[3]], protocol="UMI", alpha_mean=0.1, alpha_sd=0.05, gene_len=gene_len, depth_mean=1e5, depth_sd=3e3)
 
