@@ -146,10 +146,10 @@ Ok, now let's explore the total counts for each cell in both data sets. Our goal
 #                                     bycol = TRUE)
 # 
 # # Save as RDS
-# saveRDS(flash_muller_downsampled, paste0(project_path, "/data/chuang_ss3_C/RDS_files/flash_muller_downsampled.RDS"))
+# saveRDS(flash_muller_downsampled, paste0(project_path, "/data/flash_seq/RDS_files/flash_muller_downsampled.RDS"))
 
 # Read in RDS
-flash_muller_downsampled <- readRDS(paste0(project_path, "/data/chuang_ss3_C/RDS_files/flash_muller_downsampled.RDS"))
+flash_muller_downsampled <- readRDS(paste0(project_path, "/data/flash_seq/RDS_files/flash_muller_downsampled.RDS"))
 ```
 
 Get observed genes, and filter observed counts and ground proportions to only include these.

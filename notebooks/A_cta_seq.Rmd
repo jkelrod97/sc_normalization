@@ -186,7 +186,7 @@ Plot it
 # Setting 1
 setting1_plots <- plot_distances(df_1, add_to_title = "CTA-seq data, setting 1 (10x as observed counts)")
 # Setting 2
-setting2_plots <- plot_distances(df_1, add_to_title = "CTA-seq data, setting 1 (downsampled CTA-seq as \nobserved counts)")
+setting2_plots <- plot_distances(df_2, add_to_title = "CTA-seq data, setting 2 (downsampled CTA-seq as \nobserved counts)")
 
 # Take a look
 setting1_plots
