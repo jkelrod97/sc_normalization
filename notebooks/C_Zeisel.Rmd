@@ -1,0 +1,348 @@
+---
+title: "SC Normalization notebook C: "
+output: html_notebook
+---
+
+In this project, we compare several single-cell normalization methods. 
+
+Each notebook tests the methods on a different data set. In this third notebook, 
+we consider mouse cortex and hippocampus scRNA-seq data from Zeisel et al. 2015. 
+
+We begin by loading necessary packages, setting the project path, sourcing custom functions,
+and increasing the allowed memory. 
+
+```{r}
+# Load packages
+library(dplyr)
+library(Seurat)
+library(scater)
+library(org.Hs.eg.db)
+
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
+# Path to RDS files for this notebook
+rds_path <- paste0(project_path, "/data/HJ_ss3/RDS_files")
+
+# Source custom functions
+source(paste0(project_path, "/sc_normalization_functions.R"))
+
+# Increase memory max
+mem.maxVSize(2000000)
+```
+
+Load in data.
+
+```{r}
+# Load package
+library(scRNAseq)
+
+# Get dataset as SingleCellExperiment object
+sce <- ZeiselBrainData()
+
+# Extract counts matrix
+zeisel_counts <- as.matrix(counts(sce))
+
+# Get the top 200 cells (acccording to total RNA count)
+zeisel_top_200_cells <- 
+  zeisel_counts %>%
+    colSums() %>%
+    sort(decreasing = TRUE) %>%
+    head(200) %>%
+    names()
+zeisel_top_200_counts <- zeisel_counts[, zeisel_top_200_cells]
+```
+
+We also load in the 10k Peripheral Blood Mononuclear Cells (PBMCs) from a Healthy Donor (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
+
+We will not use this data set directly, but the library depths will guide our downsampling approach for the smart-seq3 data.
+
+We filter out unexpressed genes and do some basic QC (removing low quality cells). We also perform the standard clustering pipeline.
+
+```{r}
+# Path to data
+path_to_tenx_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/tenx/")
+
+# # Load in 10x data
+# tenx <- Read10X(path_to_tenx_dat)
+# 
+# # Remove unexpressed genes
+# tenx <- tenx[rowSums(tenx) != 0, ]
+# 
+# # Put in Seurat object
+# tenx_obj <- CreateSeuratObject(tenx)
+# 
+# # Set percent.mt
+# tenx_obj[["percent.mt"]] <- PercentageFeatureSet(tenx_obj, pattern = "^MT-")
+# 
+# # Take a look
+# VlnPlot(tenx_obj, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3)
+# 
+# # Identify cells as "outliers" if median absolute deviation for these metrics >= 3
+# # Adaptive thresholds are calculated separately for each library
+# qc.nCount_RNA <- isOutlier(tenx_obj$nCount_RNA, log = TRUE, type = "both")
+# qc.nFeature_RNA  <- isOutlier(tenx_obj$nFeature_RNA, log = TRUE, type="both")
+# qc.percent.mt <- isOutlier(tenx_obj$percent.mt, log = FALSE, type = "higher")
+# 
+# # Indicator for whether a cell is an outlier by at least one of this metrics
+# tenx_obj$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
+# 
+# # How many cells do we have before filtering?
+# print(paste0("cells before filtering: ", ncol(tenx_obj))) # 10985
+# 
+# # Remove outliers
+# tenx_obj <- subset(tenx_obj,
+#                      outlier_status == F)
+# # Remove outlier_status variable
+# tenx_obj$outlier_status <- NULL
+# 
+# # How many cells do we have after filtering?
+# print(paste0("cells after filtering: ", ncol(tenx_obj))) # 9807
+# 
+# # Take a look
+# VlnPlot(tenx_obj, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3)
+# 
+# # Perform standard clustering pipeline
+# tenx_obj <- tenx_obj %>%
+#     NormalizeData() %>%
+#     FindVariableFeatures() %>%
+#     ScaleData() %>%
+#     RunPCA(npcs = 50) %>%
+#     FindNeighbors(dims = 1:20) %>%
+#     FindClusters(resolution =  0.5) %>%
+#     RunUMAP(dims = 1:20)
+# 
+# 
+# saveRDS(tenx_obj, paste0(rds_path, "/tenx_obj.RDS"))
+#
+# tenx_obj <- readRDS(paste0(rds_path, "/tenx_obj.RDS"))
+```
+
+We annotate the 10x cells.
+
+```{r}
+# tenx_markers <- FindAllMarkers(tenx_obj)
+# 
+# # 0: CD14+ monocytes
+# tenx_markers %>% filter(cluster == 0) %>% head(20)
+# FeaturePlot(tenx_obj, c("CD14"), label = T)
+# 
+# # 1: CD14+ monocytes
+# tenx_markers %>% filter(cluster == 1) %>% head(20)
+# FeaturePlot(tenx_obj, c("CD14"), label = T)
+# 
+# # 2: CD4+ T cells
+# tenx_markers %>% filter(cluster == 2) %>% head(20)
+# FeaturePlot(tenx_obj, c("CD4", "CD3E", "CD3D"), label = T)
+# 
+# # 3: CD8+ T cells
+# tenx_markers %>% filter(cluster == 3) %>% head(20)
+# FeaturePlot(tenx_obj, c("CD8B", "CD8A", "CD3E", "CD3D"), label = T)
+# 
+# # 4: CD4+ T cells
+# tenx_markers %>% filter(cluster == 4) %>% head(20)
+# FeaturePlot(tenx_obj, c("CD4", "CD3E", "CD3D"), label = T)
+# 
+# # 5: CD8+ T cells
+# tenx_markers %>% filter(cluster == 5) %>% head(20)
+# FeaturePlot(tenx_obj, c("CD8B", "CD8A", "CD3E", "CD3D"), label = T)
+# 
+# # 6: B cells
+# tenx_markers %>% filter(cluster == 6) %>% head(20)
+# FeaturePlot(tenx_obj, c("MS4A1", "CD79A"), label = T)
+# 
+# # 7: Natural killer
+# tenx_markers %>% filter(cluster == 7) %>% head(20)
+# FeaturePlot(tenx_obj, c("KLRD1", "NKG7", "GNLY", "CD3E", "CD3D", "CD8A"), label = T)
+# 
+# # 8: CD16+ monocytes
+# tenx_markers %>% filter(cluster == 8) %>% head(20)
+# FeaturePlot(tenx_obj, c("FCGR3A"), label = T)
+# 
+# # 9: B cells
+# tenx_markers %>% filter(cluster == 9) %>% head(20)
+# FeaturePlot(tenx_obj, c("MS4A1", "CD79A"), label = T)
+# 
+# # 10: Myeloid dendritic cells (mDCs)
+# tenx_markers %>% filter(cluster == 10) %>% head(20)
+# FeaturePlot(tenx_obj, c("CD1C"), label = T)
+# 
+# # 11: CD8+ T cells
+# tenx_markers %>% filter(cluster == 11) %>% head(20)
+# tenx_markers %>% filter(cluster == 11 & gene == "CD8A") 
+# FeaturePlot(tenx_obj, c("KLRD1", "NKG7", "GNLY", "CD3E", "CD3D", "CD8A"), label = T)
+# 
+# # 12: Plasmacytoid dendritic cells (pDCs)
+# tenx_markers %>% filter(cluster == 12) %>% head(20)
+# FeaturePlot(tenx_obj, "LILRA4", label = T)
+# 
+# # 13: B cells
+# tenx_markers %>% filter(cluster == 13) %>% head(20)
+# FeaturePlot(tenx_obj, c("MS4A1", "CD79A"), label = T)
+# 
+# # Now, we add cell types
+# tenx_obj@meta.data <- tenx_obj@meta.data %>% mutate(
+#   cell_type = case_when(
+#     seurat_clusters %in% c(0, 1) ~ "CD14+ monocyte",
+#     seurat_clusters %in% c(2, 4) ~ "CD4+ T cell",
+#     seurat_clusters %in% c(3, 5, 11) ~ "CD8+ T cell",
+#     seurat_clusters %in% c(6, 9, 13) ~ "B cell",
+#     seurat_clusters == 7 ~ "NK cell",
+#     seurat_clusters == 8 ~ "CD16+ monocyte",
+#     seurat_clusters == 10 ~ "Dendritic cell",
+#     seurat_clusters == 12 ~ "Plasmacytoid dendritic cell"
+#   )
+# )
+# 
+# # Save as RDS
+# saveRDS(tenx_obj, paste0(rds_path, "/tenx_obj_1.RDS"))
+
+tenx_obj <- readRDS(paste0(rds_path, "/tenx_obj_1.RDS"))
+
+# # We recode ss3 cell types to match, and remove cell types that we don't see in the tenx data.
+# ss3_obj <- subset(ss3_obj, !(original_annotation %in% c("HEK",
+#                                                       "Plasma cells",
+#                                                       "HEK cells")))
+# 
+# ss3_obj@meta.data <- ss3_obj@meta.data %>% mutate(
+#   cell_type=case_when(
+#     original_annotation %in% c("Naive/Memory CD4 T",
+#                                "Effector CD4 T",
+#                                "Senescent CD4 T") ~ "CD4+ T cell",
+#     original_annotation %in% c("Cytotoxic T cells",
+#                                "Naive/Memory CD8 T",
+#                                "Cytotoxic T") ~ "CD8+ T cell",
+#     original_annotation == "CD14 monocytes" ~ "CD14+ monocyte",
+#     original_annotation %in% c("NK cells", "FCGR3A NK cells") ~ "NK cell",
+#     original_annotation == "plasmacytoid DC" ~ "Plasmacytoid dendritic cell",
+#     original_annotation == "Dendritic cells" ~ "Dendritic cell",
+#     original_annotation %in% c("Naive B", "Memory B") ~ "B cell",
+#     original_annotation == "FCGR3A monocytes" ~ "CD16+ monocyte"
+#   )
+# )
+# 
+# saveRDS(ss3_obj, paste0(rds_path, "/ss3_obj.RDS"))
+
+ss3_obj <- readRDS(paste0(rds_path, "/ss3_obj.RDS"))
+```
+
+We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells.
+
+```{r}
+# Get deeply sequenced cells from ss3_obj
+ss3_idx <- which(colSums(ss3_obj@assays$RNA$counts) > 15000)
+
+# Extract
+ss3_samp <- ss3_obj[, ss3_idx]
+
+# Save as RDS
+saveRDS(ss3_samp, paste0(rds_path, "/ss3_samp.RDS"))
+
+# Read in RDS
+ss3_samp <- readRDS(paste0(rds_path, "/ss3_samp.RDS"))
+
+# Get shallow cells from tenx_obj
+tenx_idx <- which(colSums(tenx_obj@assays$RNA$counts) <= (tenx_obj@assays$RNA$counts %>% colSums() %>% sort() %>% head(length(ss3_idx)) %>% max()))
+
+# Now take sample cells from tenx
+tenx_samp <- tenx_obj[, tenx_idx]
+
+# Save RDS
+saveRDS(tenx_samp, paste0(rds_path, "/tenx_samp.RDS"))
+
+# Read in RDS
+tenx_samp <- readRDS(paste0(rds_path, "/tenx_samp.RDS"))
+```
+
+Now, we downsample.
+
+```{r}
+# Vector to store downsampling proportion
+prop_vec <- colSums(tenx_samp@assays$RNA$counts) / colSums(ss3_samp@assays$RNA$counts)
+
+# Down-sample
+set.seed(13)
+ss3_downsampled <- downsampleMatrix(ss3_samp@assays$RNA$counts,
+                                    prop_vec,
+                                    bycol = TRUE)
+
+# Save as RDS
+saveRDS(ss3_downsampled, paste0(rds_path, "/ss3_downsampled.RDS"))
+
+# Load in RDS
+ss3_downsampled <- readRDS(paste0(rds_path, "/ss3_downsampled.RDS"))
+```
+
+Get observed genes, and filter observed counts and ground proportions to only include these.
+
+```{r}
+observed_genes <- get_observed_genes(ss3_downsampled)
+
+gp <- ss3_samp@assays$RNA$counts[observed_genes, ] %>% cell_props()
+
+ss3_downsampled <- ss3_downsampled[observed_genes, ]
+```
+
+Get estimates
+
+```{r}
+# Read in RDS with estimates
+estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
+
+
+estimates <- get_estimates(ss3_downsampled,
+                           preload = estimates,
+                           sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity/ss3_downsampled.txt"),
+                           sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity/output/"))
+
+# Save as RDS
+saveRDS(estimates, paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
+```
+
+Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
+
+```{r}
+df <- get_distances(gp, estimates)
+```
+
+Plot it
+
+```{r}
+distance_plots <- plot_distances(df, add_to_title = "HJ et al. Smartseq-3 data \n (downsampled to match 10x proportions)")
+
+# Take a look
+distance_plots
+
+# Save as png
+png_path <- paste0(project_path, "/plots/HJ_ss3/")
+mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
+```
+
+We also make some plots with a smaller subset of estimators (for my Roeder lab presentation).
+
+```{r}
+# Map names of estimators to better names for plotting
+name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
+              eb = "Empirical Bayes", bayNorm_mean = "bayNorm", SAVER = "SAVER",
+              glmpca_1 = "GLM-PCA (L = 1)", glmpca_100 = "GLM-PCA \n(L = 100)     ",
+              NewWave_1 = "NewWave (L = 1)", NewWave_20 = "NewWave (L = 20)",
+              laplace = "Laplace")
+
+# Pare down estimators and rename
+df_pared <- df %>%
+  filter(estimator %in% names(name_map)) %>%
+  mutate(estimator = factor(name_map[estimator], levels = name_map))
+
+# Recode colors
+estimator_colors_pared <- estimator_colors[names(name_map)]
+names(estimator_colors_pared) <- name_map
+
+# Setting 1
+pared_plots <- plot_distances(df_pared, add_to_title = "HJ et al. Smartseq-3 data \n (low-depth downsampling)", COLORS = estimator_colors_pared)
+
+# Take a look
+pared_plots
+
+# Save as png
+mapply(save_plot, PLOT = pared_plots, NAME = names(pared_plots), MoreArgs = list(path = png_path, suffix = "_pared"), SIMPLIFY = F)
+```
