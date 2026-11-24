@@ -99,3 +99,31 @@ distance_plots
 png_path <- paste0(project_path, "/plots/B_SymSim/")
 mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
 ```
+
+We also generate plots with a reduced set of estimators for visual simplicity.
+
+```{r}
+# Map names of estimators to better names for plotting
+name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
+              eb = "Empirical Bayes", bayNorm_mean = "bayNorm", SAVER = "SAVER",
+              glmpca_1 = "GLM-PCA (L = 1)", glmpca_100 = "GLM-PCA \n(L = 100)     ",
+              NewWave_1 = "NewWave (L = 1)", NewWave_20 = "NewWave (L = 20)",
+              laplace = "Laplace")
+
+# Pare down estimators and rename
+df_pared <- df %>%
+  filter(estimator %in% names(name_map)) %>%
+  mutate(estimator = factor(name_map[estimator], levels = name_map))
+
+# Recode colors
+estimator_colors_pared <- estimator_colors[names(name_map)]
+names(estimator_colors_pared) <- name_map
+
+pared_plots <- plot_distances(df_pared, add_to_title = "SymSim data", COLORS = estimator_colors_pared)
+
+# Take a look
+pared_plots
+
+# Save as png
+mapply(save_plot, PLOT = pared_plots, NAME = names(pared_plots), MoreArgs = list(path = png_path, suffix = "_pared"), SIMPLIFY = F)
+```

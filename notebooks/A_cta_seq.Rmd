@@ -162,7 +162,7 @@ mapply(save_plot, PLOT = setting1_plots, NAME = names(setting1_plots), MoreArgs 
 mapply(save_plot, PLOT = setting2_plots, NAME = names(setting2_plots), MoreArgs = list(path = png_path, suffix = "_2"), SIMPLIFY = F)
 ```
 
-We also make some plots with a smaller subset of estimators (for my Roeder lab presentation).
+We also generate plots with a reduced set of estimators for visual simplicity.
 
 ```{r}
 # Map names of estimators to better names for plotting

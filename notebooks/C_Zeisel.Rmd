@@ -182,7 +182,7 @@ png_path <- paste0(project_path, "/plots/Zeisel/")
 mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
 ```
 
-We also make some plots with a smaller subset of estimators (for my Roeder lab presentation).
+We also generate plots with a reduced set of estimators for visual simplicity.
 
 ```{r}
 # Map names of estimators to better names for plotting
