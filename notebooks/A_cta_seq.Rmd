@@ -26,16 +26,8 @@ and increasing the allowed memory.
 ```{r}
 # Load packages
 library(dplyr)
-library(pbapply)
 library(DropletUtils)
-library(tictoc)
-library(GTestimate)
-library(MASS)
-library(tidyverse)
-library(bayesrules)
-library(patchwork)
-library(rstatix)
-library(ggrepel)
+library(rstatix) # used in the (commented-out) chi-squared test below
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
