@@ -15,7 +15,7 @@ To evaluate these methods, we consider two different settings:
 1.    We treat the ultra-deep sequenced cells as the "true counts." We
 then extract these same 18 cells from the typical sequencing counts as our "measured counts".  
 2.    We treat the ultra-deep sequenced cells as the "true counts." We
-then down-sample from these 18 cells to a sparsity matching that of the 10x data for those 18 cells.
+then down-sample each of these 18 cells to match its library depth in the 10x data.
 
 We want to compare the results from the two settings above. We want to know if 10x capture efficiency 
 is truly random, or if it might differ by gene. If it is truly random, 1. and 2. should provide similar results.
@@ -51,7 +51,7 @@ Now, we load in the CTA-seq data (18 cells) and the typically sequenced data (20
 
 In setting 1, we extract the 18 cells measured by CTA-seq from the typical 10x run so that we can directly compare the two sequencing runs.
 
-For setting 2, we down-sample the CTA-seq data such that the sparsity of each cell matches its sparsity in the 10x data.
+For setting 2, we down-sample the CTA-seq data such that the library depth of each cell matches its library depth in the 10x data. Since each cell was measured by both technologies, the down-sampling proportion for cell a is simply (10x depth of cell a) / (CTA-seq depth of cell a).
 
 ```{r}
 # Load in ultra-deep sequenced cells (18)
@@ -75,68 +75,36 @@ cta_seq_typical_small <- cta_seq_typical %>%
   .[rownames(cta_seq_deep), colnames(cta_seq_deep)]
 
 ########  SETTING 2
-# Check sparsity by cell for ultra-deep sequencing (39-73% sparse)
-deep_sparsity <- sparsity(cta_seq_deep)
-quantile(deep_sparsity)
+# Library depths for each cell (columns of both matrices are in the same order)
+deep_depths <- colSums(cta_seq_deep)
+typical_depths <- colSums(cta_seq_typical_small)
 
-# Check sparsity by cell for typical sequencing (76-94% sparse)
-typical_sparsity <- sparsity(cta_seq_typical_small)
-quantile(typical_sparsity)
+# Take a look (CTA-seq depths range from 16,049-94,440)
+quantile(deep_depths)
+quantile(typical_depths)
 
-# Are they correlated? Not really
-plot(typical_sparsity ~ deep_sparsity)
+# Down-sampling proportion for each cell: 10x depth / CTA-seq depth
+prop_vec <- typical_depths / deep_depths
+quantile(prop_vec)
 
-# Function that downsamples until we hit a given sparsity
-downsample_to_match_sparsity <- function(counts_vec, sparsity_match, starting_prop = 0.1) {
-  # Initialize prop
-  prop <- starting_prop
-  # Save proportions tried
-  props_tried <- c(prop)
-  # Round sparsity_match
-  sparsity_match <- round(sparsity_match, 2)
-  # Turn into matrix
-  counts_mat <- matrix(counts_vec)
-  # Down-sample using prop
-  mat0 <- downsampleMatrix(counts_mat, prop) 
-  while (sparsity_match != sparsity(mat0)) {
-    # Update prop
-    if (sparsity_match < sparsity(mat0)) {
-      prop <- prop + 0.005
-    } else {
-      prop <- prop - 0.005
-    }
-    # Check if we already tried this prop
-      if (prop %in% props_tried) {
-        print(sparsity(counts_mat))
-        print(sparsity_match)
-        stop(paste0("Already tried prop ", prop))
-      }
-    # Update props_tried
-    props_tried <- c(props_tried, prop)
-    # Down-sample using prop
-    mat0 <- downsampleMatrix(counts_mat, prop) 
-  }
-  # Want to see props
-  print(prop)
-  # Return down-sampled matrix
-  return(mat0)
-}
+# Proportions must be in (0, 1]
+stopifnot(all(prop_vec > 0 & prop_vec <= 1))
 
-# Get downsampled CTA-seq matrices for all 18 cells
+# Down-sample each cell to its 10x depth
 set.seed(13)
-downsampled_cta_seq <- do.call(cbind, Map(downsample_to_match_sparsity, asplit(cta_seq_deep, 2), sparsity(cta_seq_typical_small)))
-# Set row and column names
-dimnames(downsampled_cta_seq) <- dimnames(cta_seq_deep)
+downsampled_cta_seq <- downsampleMatrix(cta_seq_deep,
+                                        prop_vec,
+                                        bycol = TRUE) %>%
+  as.matrix()
 
-# Check sparsity and compare to typical sparsity
-downsampled_sparsity <- sparsity(downsampled_cta_seq)
+# Check that depths now match 10x depths (up to rounding)
+plot(colSums(downsampled_cta_seq) ~ typical_depths)
+abline(0, 1)
 
-quantile(downsampled_sparsity)
-quantile(typical_sparsity)
-
-# Also, let's look at the depth of CTA-seq
-# 16,049-94,440
-cta_seq_deep %>% colSums() %>% sort()
+# Compare sparsity by cell: ultra-deep, 10x, and down-sampled CTA-seq
+quantile(sparsity(cta_seq_deep))
+quantile(sparsity(cta_seq_typical_small))
+quantile(sparsity(downsampled_cta_seq))
 ```
 
 Let's get names of observed genes for each setting. Filter to only include these. Also get version of ground truth with only these genes.
