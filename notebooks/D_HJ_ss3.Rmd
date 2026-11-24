@@ -244,8 +244,9 @@ saveRDS(ss3_samp, paste0(rds_path, "/ss3_samp.RDS"))
 # Read in RDS
 ss3_samp <- readRDS(paste0(rds_path, "/ss3_samp.RDS"))
 
-# Get shallow cells from tenx_obj
-tenx_idx <- which(colSums(tenx_obj@assays$RNA$counts) <= (tenx_obj@assays$RNA$counts %>% colSums() %>% sort() %>% head(length(ss3_idx)) %>% max()))
+# Get the shallowest 10x cells: exactly as many as there are ss3 cells
+# (order() avoids picking up extra cells when depths are tied)
+tenx_idx <- order(colSums(tenx_obj@assays$RNA$counts))[seq_along(ss3_idx)]
 
 # Now take sample cells from tenx
 tenx_samp <- tenx_obj[, tenx_idx]
@@ -260,8 +261,17 @@ tenx_samp <- readRDS(paste0(rds_path, "/tenx_samp.RDS"))
 Now, we downsample.
 
 ```{r}
-# Vector to store downsampling proportion
-prop_vec <- colSums(tenx_samp@assays$RNA$counts) / colSums(ss3_samp@assays$RNA$counts)
+# Library depths
+ss3_depths <- colSums(ss3_samp@assays$RNA$counts)
+tenx_depths <- colSums(tenx_samp@assays$RNA$counts)
+stopifnot(length(ss3_depths) == length(tenx_depths))
+
+# Vector to store downsampling proportion (in ss3_samp column order)
+# Rank matching: the deepest ss3 cell gets the deepest 10x depth, and so on
+prop_vec <- sort(tenx_depths)[rank(ss3_depths, ties.method = "first")] / ss3_depths
+
+# Proportions must be in (0, 1]
+stopifnot(all(prop_vec > 0 & prop_vec <= 1))
 
 # Down-sample
 set.seed(13)
