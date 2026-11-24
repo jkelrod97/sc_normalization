@@ -123,6 +123,7 @@ downsample_to_match_sparsity <- function(counts_vec, sparsity_match, starting_pr
 }
 
 # Get downsampled CTA-seq matrices for all 18 cells
+set.seed(13)
 downsampled_cta_seq <- do.call(cbind, Map(downsample_to_match_sparsity, asplit(cta_seq_deep, 2), sparsity(cta_seq_typical_small)))
 # Set row and column names
 dimnames(downsampled_cta_seq) <- dimnames(cta_seq_deep)
@@ -162,9 +163,9 @@ estimates_1 <- get_estimates(setting1_obs,
                            sanity_out_dir = paste0(project_path, "/data/cta_seq_data/sanity/output"))
 saveRDS(estimates_1, paste0(project_path, "/data/cta_seq_data/RDS_files/estimates_1.RDS"))
 
-estimates_2 <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/estimates_2.RDS"))
+# estimates_2 <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/estimates_2.RDS"))
 estimates_2 <- get_estimates(setting2_obs,
-                             preload = estimates_2,
+                             # preload = estimates_2,
                            sanity_counts_path = paste0(project_path, "/data/cta_seq_data/sanity/downsampled_cta_seq.txt"),
                            sanity_out_dir = paste0(project_path, "/data/cta_seq_data/sanity/downsampled_output"))
 saveRDS(estimates_2, paste0(project_path, "/data/cta_seq_data/RDS_files/estimates_2.RDS"))
