@@ -41,7 +41,8 @@ path_to_HJ_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/")
 # Load in Smart-seq3 data
 ss3 <- read.table(paste0(path_to_HJ_dat, "HCA.UMIcounts.PBMC.txt"),
                   header = TRUE,
-                  row.names = 1) %>%
+                  row.names = 1,
+                  check.names = FALSE) %>%  # keep cell IDs exactly as in the file
   as.matrix()
 
 # Load in annotations
@@ -53,7 +54,9 @@ annot$cellID <- NULL
 
 # Create Seurat object
 ss3_obj <- CreateSeuratObject(ss3)
-ss3_obj$original_annotation <- annot$clusterName
+# Match annotations to cells by cell ID (not by row order)
+stopifnot(all(colnames(ss3_obj) %in% rownames(annot)))
+ss3_obj$original_annotation <- annot[colnames(ss3_obj), "clusterName"]
 ```
 
 We also load in the 10k Peripheral Blood Mononuclear Cells (PBMCs) from a Healthy Donor (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
