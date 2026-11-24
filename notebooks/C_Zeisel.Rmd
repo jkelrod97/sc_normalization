@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization notebook C: "
+title: "SC Normalization notebook C: Zeisel et al. (2015), mouse cortex and hippocampus"
 output: html_notebook
 ---
 
@@ -14,9 +14,7 @@ and increasing the allowed memory.
 ```{r}
 # Load packages
 library(dplyr)
-library(Seurat)
 library(scater)
-library(org.Hs.eg.db)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -90,7 +88,7 @@ Now, we pick the high-depth cells (our "true counts") and the low-depth cells (w
 # Extract counts matrix
 zeisel_counts <- as.matrix(counts(sce))
 
-# Get the top 200 cells (acccording to total RNA count)
+# Get the top 200 cells (according to total RNA count)
 zeisel_top_200_cells <- 
   zeisel_counts %>%
     colSums() %>%
@@ -153,7 +151,7 @@ Get estimates
 
 ```{r}
 # Read in RDS with estimates
-# estimates <- readRDS(paste0(project_path, "/data/Zeisel/RDS_files/estimates.RDS"))
+# estimates <- readRDS(paste0(rds_path, "/estimates.RDS"))
 
 
 estimates <- get_estimates(zeisel_downsampled,
@@ -162,7 +160,7 @@ estimates <- get_estimates(zeisel_downsampled,
                            sanity_out_dir = paste0(project_path, "/data/Zeisel/sanity/output/"))
 
 # Save as RDS
-saveRDS(estimates, paste0(project_path, "/data/Zeisel/RDS_files/estimates.RDS"))
+saveRDS(estimates, paste0(rds_path, "/estimates.RDS"))
 ```
 
 Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
@@ -203,7 +201,6 @@ df_pared <- df %>%
 estimator_colors_pared <- estimator_colors[names(name_map)]
 names(estimator_colors_pared) <- name_map
 
-# Setting 1
 pared_plots <- plot_distances(df_pared, add_to_title = "Zeisel 2015 mouse brain cells \n (high-depth cells downsampled to mimic low-depth cells)", COLORS = estimator_colors_pared)
 
 # Take a look
