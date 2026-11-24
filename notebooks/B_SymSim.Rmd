@@ -1,7 +1,23 @@
 ---
-title: "B: Simulated data"
+title: "SC Normalization notebook B: SymSim simulated data"
 output: html_notebook
 ---
+
+In this project, we compare several single-cell normalization methods.
+
+Each notebook tests the methods on a different data set. In this second notebook,
+we consider simulated data generated with SymSim (Zhang et al. 2019).
+
+SymSim is an R package developed by the Yosef lab at UC Berkeley. It simulates scRNA-seq data
+in two steps. First, it generates "true" transcript counts for each cell using a kinetic model of gene expression.
+Then, it mimics the technical steps of a real experiment (mRNA capture, amplification, and sequencing)
+to turn these into "observed" counts.
+
+To evaluate these methods, we treat the simulated true counts as the "true counts" and the simulated
+observed counts as our "measured counts". Unlike with real data, here we know the ground truth exactly.
+
+We begin by loading necessary packages, setting the project path, sourcing custom functions,
+and increasing the allowed memory.
 
 ```{r}
 # Load packages
@@ -44,7 +60,7 @@ colnames(true_counts_res$counts) <- cell_names
 
 ```
 
-Let's get names of observed genes  and filter to only include these. Also get version of ground truth with only these genes.
+Let's get names of observed genes and filter to only include these. Also get version of ground truth with only these genes.
 
 ```{r}
 # Get observed genes
@@ -68,15 +84,13 @@ saveRDS(estimates, paste0(project_path, "/data/B_SymSim/RDS_files/estimates.RDS"
 Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
 
 ```{r}
-# Setting 1
 df <- get_distances(gp, estimates)
 ```
 
 Plot it
 
 ```{r}
-# Setting 1
-distance_plots <- plot_distances(df, add_to_title = "SimSymm data")
+distance_plots <- plot_distances(df, add_to_title = "SymSim data")
 
 # Take a look
 distance_plots
