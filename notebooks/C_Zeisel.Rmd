@@ -39,7 +39,54 @@ library(scRNAseq)
 
 # Get dataset as SingleCellExperiment object
 sce <- ZeiselBrainData()
+```
 
+Let's do some basic QC (removing low quality cells) before we pick our high- and low-depth cells.
+
+We compute the QC metrics with scater directly on the SingleCellExperiment, rather than through a Seurat object, because Seurat would rename the gene names that contain underscores.
+
+```{r}
+# Mitochondrial genes (mouse genes use the lowercase "mt-" prefix)
+mt_genes <- grep("^mt-", rownames(sce), value = TRUE)
+
+# Calculate QC metrics for each cell:
+#    - sum: total number of RNA transcripts detected per cell (nCount_RNA)
+#    - detected: number of unique genes expressed per cell (nFeature_RNA)
+#    - subsets_mt_percent: percentage of counts from mitochondrial genes (percent.mt)
+qc <- perCellQCMetrics(sce, subsets = list(mt = mt_genes))
+colData(sce) <- cbind(colData(sce), qc)
+
+# Take a look
+plotColData(sce, y = "detected")
+plotColData(sce, y = "sum")
+plotColData(sce, y = "subsets_mt_percent")
+
+# Identify cells as "outliers" if median absolute deviation for these metrics >= 3
+qc.nCount_RNA <- isOutlier(sce$sum, log = TRUE, type = "both")
+qc.nFeature_RNA <- isOutlier(sce$detected, log = TRUE, type = "both")
+qc.percent.mt <- isOutlier(sce$subsets_mt_percent, log = FALSE, type = "higher")
+
+# Indicator for whether a cell is an outlier by at least one of these metrics
+outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
+
+# How many cells do we have before filtering?
+print(paste0("cells before filtering: ", ncol(sce))) # 3005
+
+# Remove outliers
+sce <- sce[, !outlier_status]
+
+# How many cells do we have after filtering?
+print(paste0("cells after filtering: ", ncol(sce))) # 2874
+
+# Check plots again
+plotColData(sce, y = "detected")
+plotColData(sce, y = "sum")
+plotColData(sce, y = "subsets_mt_percent")
+```
+
+Now, we pick the high-depth cells (our "true counts") and the low-depth cells (whose depths we will mimic).
+
+```{r}
 # Extract counts matrix
 zeisel_counts <- as.matrix(counts(sce))
 
