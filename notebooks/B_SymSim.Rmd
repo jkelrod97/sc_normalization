@@ -75,8 +75,11 @@ observed_counts <- True2ObservedCounts(true_counts=true_counts_res[[1]], meta_ce
 gene_names <- paste0("gene_", 1:ngenes)
 cell_names <- paste0("cell_", 1:ncells)
 
+# Set row/gene and column/cell names for observed counts
 rownames(observed_counts$counts) <- gene_names
 colnames(observed_counts$counts) <- cell_names
+
+# Set row/gene and column/cell names for true counts
 rownames(true_counts_res$counts) <- gene_names
 colnames(true_counts_res$counts) <- cell_names
 
