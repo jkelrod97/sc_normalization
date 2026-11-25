@@ -114,7 +114,7 @@ Now, let's take a random sample of the 10x Müller cells so that we have the sam
 
 ```{r}
 n <- ncol(flash_muller)
-set.seed(13)
+set.seed(13) # For reproducibility
 tenx_idx <- sample(colnames(muller_obj), n)
 tenx_247 <- muller_obj[, tenx_idx]
 ```
@@ -125,8 +125,11 @@ Ok, now let's explore the total counts for each cell in both data sets. Our goal
 flash_depths <- flash_muller@assays$RNA$counts %>% colSums()
 tenx_depths <- tenx_247@assays$RNA$counts  %>% colSums()
 
-# Take a look
+# Take a look at the library depths
+
+# FLASH-seq depths range from 15,211-92,894
 flash_depths %>% quantile()
+# 10x depths range from 1,241-2,996
 tenx_depths %>% quantile()
 
 # Sort
@@ -140,7 +143,7 @@ props <- (tenx_depths_sorted / flash_depths_sorted) %>% setNames(names(flash_dep
 props_in_order <- props[colnames(flash_muller)]
 
 # Down-sample
-set.seed(13)
+set.seed(13) # For reproducibility
 flash_muller_downsampled <- downsampleMatrix(flash_muller@assays$RNA$counts,
                                     props_in_order,
                                     bycol = TRUE)
@@ -155,10 +158,13 @@ flash_muller_downsampled <- readRDS(paste0(project_path, "/data/flash_seq/RDS_fi
 Get observed genes, and filter observed counts and ground proportions to only include these.
 
 ```{r}
+# Observed genes in down-sampled FLASH-seq data
 observed_genes <- get_observed_genes(flash_muller_downsampled)
 
+# Get ground-truth proportions only for genes observed in down-sampled FLASH-seq data
 gp <- flash_muller@assays$RNA$counts[observed_genes, ] %>% cell_props()
 
+# Get down-sampled FLASH-seq counts only for genes observed in down-sampled FLASH-seq data
 flash_muller_downsampled <- flash_muller_downsampled[observed_genes, ]
 ```
 
@@ -166,6 +172,7 @@ Get estimates
 
 ```{r}
 # Read in RDS with estimates
+# Note: To use preloaded estimates, uncomment the lines reading in the RDS file along with the "preload" argument in get_estimates. Otherwise, all estimates will be recalculated.
 # estimates <- readRDS(paste0(project_path, "/data/flash_seq/RDS_files/estimates.RDS"))
 
 estimates <- get_estimates(flash_muller_downsampled,
@@ -177,7 +184,6 @@ estimates <- get_estimates(flash_muller_downsampled,
 # Save as RDS
 saveRDS(estimates, paste0(project_path, "/data/flash_seq/RDS_files/estimates.RDS"))
 ```
-
 
 Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
 

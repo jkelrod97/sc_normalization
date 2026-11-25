@@ -276,7 +276,7 @@ prop_vec <- sort(tenx_depths)[rank(ss3_depths, ties.method = "first")] / ss3_dep
 stopifnot(all(prop_vec > 0 & prop_vec <= 1))
 
 # Down-sample
-set.seed(13)
+set.seed(13) # For reproducibility
 ss3_downsampled <- downsampleMatrix(ss3_samp@assays$RNA$counts,
                                     prop_vec,
                                     bycol = TRUE)
@@ -291,10 +291,13 @@ ss3_downsampled <- readRDS(paste0(rds_path, "/ss3_downsampled.RDS"))
 Get observed genes, and filter observed counts and ground proportions to only include these.
 
 ```{r}
+# Observed genes in down-sampled Smart-seq3 data
 observed_genes <- get_observed_genes(ss3_downsampled)
 
+# Get ground-truth proportions only for genes observed in down-sampled Smart-seq3 data
 gp <- ss3_samp@assays$RNA$counts[observed_genes, ] %>% cell_props()
 
+# Get down-sampled Smart-seq3 counts only for genes observed in down-sampled Smart-seq3 data
 ss3_downsampled <- ss3_downsampled[observed_genes, ]
 ```
 
@@ -302,8 +305,8 @@ Get estimates
 
 ```{r}
 # Read in RDS with estimates
+# Note: To use preloaded estimates, uncomment the lines reading in the RDS file along with the "preload" argument in get_estimates. Otherwise, all estimates will be recalculated.
 # estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
-
 
 estimates <- get_estimates(ss3_downsampled,
                            # preload = estimates,

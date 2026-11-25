@@ -74,6 +74,8 @@ gp <- cell_props(true_counts_res$counts[observed_genes, ])
 Let's get our estimates from the observed data.
 
 ```{r}
+# Note: To use preloaded estimates, uncomment the lines reading in the RDS file along with the "preload" argument in get_estimates. Otherwise, all estimates will be recalculated.
+
 # estimates <- readRDS(paste0(project_path, "/data/B_SymSim/RDS_files/estimates.RDS"))
 estimates <- get_estimates(obs,
                             # preload = estimates,

@@ -122,7 +122,7 @@ prop_vec <- sort(zeisel_bottom_200_depths, decreasing = TRUE) / colSums(zeisel_t
 stopifnot(all(prop_vec > 0 & prop_vec <= 1))
 
 # Down-sample
-set.seed(13)
+set.seed(13) # For reproducibility
 zeisel_downsampled <- downsampleMatrix(zeisel_top_200_counts,
                                     prop_vec,
                                     bycol = TRUE)
@@ -140,10 +140,13 @@ zeisel_downsampled <- readRDS(paste0(rds_path, "/zeisel_downsampled.RDS"))
 Get observed genes, and filter observed counts and ground proportions to only include these.
 
 ```{r}
+# Observed genes in down-sampled data
 observed_genes <- get_observed_genes(zeisel_downsampled)
 
+# Get ground-truth proportions only for genes observed in down-sampled data
 gp <- zeisel_top_200_counts[observed_genes, ] %>% cell_props()
 
+# Get down-sampled counts only for genes observed in down-sampled data
 zeisel_downsampled <- zeisel_downsampled[observed_genes, ]
 ```
 
@@ -151,8 +154,8 @@ Get estimates
 
 ```{r}
 # Read in RDS with estimates
+# Note: To use preloaded estimates, uncomment the lines reading in the RDS file along with the "preload" argument in get_estimates. Otherwise, all estimates will be recalculated.
 # estimates <- readRDS(paste0(rds_path, "/estimates.RDS"))
-
 
 estimates <- get_estimates(zeisel_downsampled,
                            # preload = estimates,

@@ -87,7 +87,7 @@ quantile(prop_vec)
 stopifnot(all(prop_vec > 0 & prop_vec <= 1))
 
 # Down-sample each cell to its 10x depth
-set.seed(13) # For reproducability
+set.seed(13) # For reproducibility
 downsampled_cta_seq <- downsampleMatrix(cta_seq_deep,
                                         prop_vec,
                                         bycol = TRUE) %>%
