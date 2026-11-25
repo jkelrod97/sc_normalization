@@ -71,19 +71,23 @@ cta_seq_typical_small <- cta_seq_typical %>%
 deep_depths <- colSums(cta_seq_deep)
 typical_depths <- colSums(cta_seq_typical_small)
 
-# Take a look (CTA-seq depths range from 16,049-94,440)
+# Take a look at the library depths
+
+# CTA-seq depths range from 16,049-94,440
 quantile(deep_depths)
+# 10X depths range from 1,805-13,878
 quantile(typical_depths)
 
 # Down-sampling proportion for each cell: 10x depth / CTA-seq depth
 prop_vec <- typical_depths / deep_depths
+# Down-sampling proportions range from 0.03-0.28
 quantile(prop_vec)
 
 # Proportions must be in (0, 1]
 stopifnot(all(prop_vec > 0 & prop_vec <= 1))
 
 # Down-sample each cell to its 10x depth
-set.seed(13)
+set.seed(13) # For reproducability
 downsampled_cta_seq <- downsampleMatrix(cta_seq_deep,
                                         prop_vec,
                                         bycol = TRUE) %>%
@@ -94,8 +98,12 @@ plot(colSums(downsampled_cta_seq) ~ typical_depths)
 abline(0, 1)
 
 # Compare sparsity by cell: ultra-deep, 10x, and down-sampled CTA-seq
+
+# CTA-seq sparsity: 0.39-0.73
 quantile(sparsity(cta_seq_deep))
+# 10x sparsity: 0.76-0.94
 quantile(sparsity(cta_seq_typical_small))
+# Down-sampled CTA-seq sparsity: 0.73-0.93
 quantile(sparsity(downsampled_cta_seq))
 ```
 
@@ -103,19 +111,29 @@ Let's get names of observed genes for each setting. Filter to only include these
 
 ```{r}
 # Setting 1
+
+# Observed genes in 10X data
 observed_genes_1 <- rownames(cta_seq_typical_small)[rowSums(cta_seq_typical_small) != 0]
+# Get 10X counts only for genes observed in 10X data
 setting1_obs <- cta_seq_typical_small[observed_genes_1, ]
+# Get CTA-seq proportions only for genes observed in 10X data
 setting1_gp <- cell_props(cta_seq_deep[observed_genes_1, ])
 
 # Setting 2
+
+# Observed genes in down-sampled CTA-seq data
 observed_genes_2 <- rownames(downsampled_cta_seq)[rowSums(downsampled_cta_seq) != 0]
+# Get down-sampled CTA-seq counts only for genes observed in down-sampled CTA-seq data
 setting2_obs <- downsampled_cta_seq[observed_genes_2, ]
+# Get CTA-seq proportions only for genes observed in down-sampled CTA-seq data
 setting2_gp <- cell_props(cta_seq_deep[observed_genes_2, ])
 ```
 
 Let's get our estimates for both settings.
 
 ```{r}
+# Note: To use preloaded estimates, uncomment the lines reading in the RDS file along with the "preload" argument in get_estimates. Otherwise, all estimates will be recalculated.
+
 # estimates_1 <- readRDS(paste0(project_path, "/data/cta_seq_data/RDS_files/estimates_1.RDS"))
 estimates_1 <- get_estimates(setting1_obs,
                              # preload = estimates_1,
@@ -196,8 +214,6 @@ pared_plots_2
 mapply(save_plot, PLOT = pared_plots_1, NAME = names(pared_plots_1), MoreArgs = list(path = png_path, suffix = "_pared_1"), SIMPLIFY = F)
 mapply(save_plot, PLOT = pared_plots_2, NAME = names(pared_plots_2), MoreArgs = list(path = png_path, suffix = "_pared_2"), SIMPLIFY = F)
 ```
-
-
 
 An additional question: We are curious as to whether 10x capture is truly random, or whether it may differ depending on the gene. 
 
