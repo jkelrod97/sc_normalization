@@ -71,6 +71,8 @@ get_estimates <- function(mat,
       stop("preload must be a list")
     }
     estimates <- preload
+    # Failures from an earlier run don't apply to this one
+    attr(estimates, "failures") <- NULL
   } else {
     estimates <-  list()
   }
@@ -802,6 +804,7 @@ plot_distances <- function(df, add_to_title = NULL, COLORS = estimator_colors) {
 #   - COLORS: named vector of fill colors, one per estimator
 #   - angle: angle of the x-axis labels
 #   - x_axis_size: text size of the x-axis labels
+#   - y_axis_size: text size of the y-axis labels
 #
 # Returns: ggplot object
 # ---------------------------------------------------------------------
@@ -810,8 +813,9 @@ plot_helper <- function(df,
                         ylabel,
                         add_to_title = NULL,
                         COLORS = estimator_colors,
-                        angle = 20,
-                        x_axis_size = 35) {
+                        angle = 45,
+                        x_axis_size = 30,
+                        y_axis_size = 30) {
   df_plot <- ggplot(df, aes(
     x = reorder(estimator, .data[[estimator_string]], FUN = median),
     y = .data[[estimator_string]],
@@ -824,7 +828,12 @@ plot_helper <- function(df,
     theme(legend.position = "none",
           title = element_text(size = 35)) +
     ggtitle(paste0("Comparing normalization methods (", ylabel, ") \n", add_to_title)) +
-    theme(axis.text.x = element_text(angle = angle, hjust = 1, size = x_axis_size))
+    theme(axis.text.x = element_text(angle = angle, hjust = 1, size = x_axis_size),
+          axis.text.y = element_text(size = y_axis_size),
+          # Extra left margin so the first angled x-axis label is not cut off
+          plot.margin = margin(t = 10, r = 10, b = 10, l = 120),
+          # Start the title at the left edge of the plot so long titles fit
+          plot.title.position = "plot")
   if (estimator_string == "KL_div") {
     df_plot <- df_plot + scale_y_log10() 
   }
@@ -985,6 +994,8 @@ get_dataset <- function(id, registry = datasets) {
 # Called at the end of each preparation notebook. Keeps only genes observed in
 # `obs`, converts `truth` to cell-wise proportions for those genes, and saves
 # both to results/<id>/prepared.RDS, which notebooks/analysis.Rmd reads.
+# A dense Matrix (e.g. dgeMatrix) is converted to a sparse dgCMatrix, because
+# fastglmpca and NewWave do not accept dense Matrix objects.
 #
 # Arguments:
 #   - id: dataset id
@@ -1002,6 +1013,9 @@ save_prepared <- function(id, obs, truth,
   stopifnot(identical(dim(obs), dim(truth)),
             identical(rownames(obs), rownames(truth)),
             identical(colnames(obs), colnames(truth)))
+
+  # fastglmpca and NewWave need a base matrix or a sparse dgCMatrix
+  if (is(obs, "Matrix")) obs <- as(obs, "CsparseMatrix")
 
   # Observed genes
   observed_genes <- get_observed_genes(obs)

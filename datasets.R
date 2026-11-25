@@ -9,7 +9,9 @@
 #   - prep: preparation notebook (in notebooks/prep/) that creates the dataset's
 #       observed counts and ground truth and saves them with save_prepared()
 #   - excluded: (optional) estimators to skip for this dataset,
-#       e.g. c("glmpca_50", "glmpca_100")
+#       e.g. c("glmpca_50", "glmpca_100"). Use this for estimators that return
+#       exact zeros on this dataset (get_estimates drops them anyway, but they
+#       would be refitted on every run)
 #
 # To add a dataset:
 #   1. Write its preparation notebook in notebooks/prep/, ending with
@@ -40,20 +42,22 @@ datasets <- list(
 
   # C. Zeisel et al. (2015), mouse cortex and hippocampus
   zeisel = list(
-    title = "Zeisel 2015 mouse brain cells \n (high-depth cells downsampled to mimic low-depth cells)",
-    prep  = "C_zeisel.Rmd"
+    title    = "Zeisel 2015 mouse brain cells \n (high-depth cells downsampled to mimic low-depth cells)",
+    prep     = "C_zeisel.Rmd",
+    excluded = "glmpca_50"   # returns exact zeros
   ),
 
   # D. Hagemann-Jensen et al. (2020) Smart-seq3, human PBMCs
   hj_ss3 = list(
-    title = "HJ et al. Smartseq-3 data \n (downsampled to match 10x depths)",
-    prep  = "D_hj_ss3.Rmd"
+    title    = "HJ et al. Smartseq-3 data \n (downsampled to match 10x depths)",
+    prep     = "D_hj_ss3.Rmd",
+    excluded = "glmpca_25"   # returns exact zeros
   ),
 
   # E. Hahaut et al. (2022) FLASH-seq, retinal organoids
   flash_seq = list(
     title    = "FLASH-seq data, \nHahaut et al. 2022, retinal organoids",
     prep     = "E_flash_seq.Rmd",
-    excluded = "glmpca_50"
+    excluded = c("glmpca_50", "glmpca_75")   # return exact zeros
   )
 )
