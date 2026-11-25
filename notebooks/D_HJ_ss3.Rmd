@@ -55,6 +55,7 @@ annot$cellID <- NULL
 ss3_obj <- CreateSeuratObject(ss3)
 # Match annotations to cells by cell ID (not by row order)
 stopifnot(all(colnames(ss3_obj) %in% rownames(annot)))
+# Add annotations to Seurat object
 ss3_obj$original_annotation <- annot[colnames(ss3_obj), "clusterName"]
 ```
 
