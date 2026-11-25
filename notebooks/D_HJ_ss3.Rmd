@@ -355,6 +355,7 @@ df_pared <- df %>%
 estimator_colors_pared <- estimator_colors[names(name_map)]
 names(estimator_colors_pared) <- name_map
 
+# Get pared down plots
 pared_plots <- plot_distances(df_pared, add_to_title = "HJ et al. Smartseq-3 data \n (low-depth downsampling)", COLORS = estimator_colors_pared)
 
 # Take a look

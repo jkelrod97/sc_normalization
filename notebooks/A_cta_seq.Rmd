@@ -202,6 +202,7 @@ df_2_pared <- df_2 %>%
 estimator_colors_pared <- estimator_colors[names(name_map)]
 names(estimator_colors_pared) <- name_map
 
+# Get pared down plots
 # Setting 1
 pared_plots_1 <- plot_distances(df_1_pared, add_to_title = "CTA-seq data (10x as observed counts)", COLORS = estimator_colors_pared)
 pared_plots_2 <- plot_distances(df_2_pared, add_to_title = "CTA-seq data (downsampling)", COLORS = estimator_colors_pared)

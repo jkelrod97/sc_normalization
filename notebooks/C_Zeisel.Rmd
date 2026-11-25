@@ -204,6 +204,7 @@ df_pared <- df %>%
 estimator_colors_pared <- estimator_colors[names(name_map)]
 names(estimator_colors_pared) <- name_map
 
+# Get pared down plots
 pared_plots <- plot_distances(df_pared, add_to_title = "Zeisel 2015 mouse brain cells \n (high-depth cells downsampled to mimic low-depth cells)", COLORS = estimator_colors_pared)
 
 # Take a look
