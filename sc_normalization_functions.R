@@ -1,21 +1,5 @@
 # Adapted from python code by Han et al. 2025 https://arxiv.org/abs/2509.07355
 
-# =====================================================================
-# SPEED CHANGES (search for the tag "CHANGED (speed)" to jump to each):
-#   1. estimate_NPMLE()     - compute emp_count() once instead of twice,
-#                             and pass a usable progress_tol (1e-8).
-#   2. get_mu_npmle_new()   - precompute the Poisson likelihood matrix
-#                             ONCE per optim() call instead of rebuilding
-#                             it on every objective/gradient evaluation.
-#                             (This is the dominant win; ~8x on typical
-#                             single-cell count vectors, output identical.)
-#   3. npmle_poisson_fw()   - actually use progress_tol to stop early once
-#                             the log-likelihood has plateaued, instead of
-#                             always running the full iter_max iterations.
-# No other logic was changed; results are numerically unchanged to well
-# below any statistically meaningful tolerance.
-# =====================================================================
-
 # Load packages
 library(pbapply)
 library(Seurat)
@@ -34,7 +18,7 @@ KL_div <- function(P, Q) {
   if (any(Q == 0)) {
     stop("Q contains zeros. Our intention is to only consider nonzero estimates.")
   } else {
-    # We only consider cells that are true non-zeros 
+    # We only consider genes that are true non-zeros
     # (True zeros contribute ~0 to KL divergence)
     mask <- (P > 0)
     # Return KL divergence
@@ -96,20 +80,15 @@ estimate_laplace_scaled <- function(mat) {
 
 # NPMLE
 estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
-  # ---- CHANGED (speed) ----
-  # Compute the empirical count table ONCE. The original called
-  # emp_count(N_obs) twice (an O(n) table()/sort each time), once for the
-  # unique elements and once for the counts. We reuse a single result.
+  # Empirical count table (frequency of each unique count)
   emp <- emp_count(N_obs)
   # Get unique elements
   unique_elements <- emp %>% names() %>% as.numeric()
   # Get counts for each unique element
   counts <- emp %>% c() %>% setNames(NULL)
-  # ---- end CHANGED ----
-  # CHANGED (speed): progress_tol raised from 1e-10 to 1e-8. The old value
-  # sat below optim()'s numerical drift on the plateau, so the early-stop
-  # rule added in npmle_poisson_fw() would never actually trigger. 1e-8 is
-  # still far tighter than any meaningful change in the final estimate.
+  # Fit the NPMLE prior. progress_tol = 1e-8 (rather than smaller) so the early
+  # stop in npmle_poisson_fw() can trigger: smaller values sit below optim()'s
+  # numerical drift once the log-likelihood has plateaued.
   res <- npmle_poisson_fw(counts, unique_elements, weight_tol = 1e-6, atom_tol = 1e-5, progress_tol = 1e-8, iter_max = 20, verbose = verbose)
   lambdas_npmle1 <- res$atoms_best; mu0_npmle1 <- res$weights_best
   regfunc_npmle1 <- bayes_rule(lambdas_npmle1, mu0_npmle1, N_obs)
@@ -149,7 +128,7 @@ bayes_rule <- function(prior_atoms, prior_weights, obs) {
 npmle_poisson_fw <- function(counts, unique_elements, weight_tol = 1e-6, atom_tol = 1e-6, progress_tol = 1e-6, iter_max = 20, verbose = TRUE) {
   sample_size <- sum(counts)
   
-  # Initialize with empirical distibution
+  # Initialize with empirical distribution
   atoms <- unique_elements
   weights <- counts / sample_size
   
@@ -185,8 +164,8 @@ npmle_poisson_fw <- function(counts, unique_elements, weight_tol = 1e-6, atom_to
     
     obj_new <- avg_loglikelihood(atoms, weights, unique_elements, counts)
     
-    # CHANGED (speed): record this iteration's improvement BEFORE obj is
-    # updated below, so we can test it against progress_tol further down.
+    # Record this iteration's improvement before obj is updated below,
+    # so we can test it against progress_tol further down
     improved <- obj_new - obj
     
     if (obj_new > obj) {
@@ -201,10 +180,8 @@ npmle_poisson_fw <- function(counts, unique_elements, weight_tol = 1e-6, atom_to
       print(paste0("iteration ", iter, ", average LL = ", obj_new))
     }
     
-    # CHANGED (speed): actually use progress_tol. The original loop accepted
-    # progress_tol but never referenced it, so it always ran all iter_max
-    # iterations even after the log-likelihood had plateaued. Stop once an
-    # iteration improves the objective by less than progress_tol.
+    # Stop early once an iteration improves the objective by less than
+    # progress_tol (i.e., the log-likelihood has plateaued)
     if (improved < progress_tol) break
     
   }
@@ -242,23 +219,17 @@ get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
     mu0 <- rep(1, m) / m
   }
   
-  # ---- CHANGED (speed) ----
-  # Precompute the Poisson likelihood matrix ONCE, outside target()/jac().
-  # It depends only on Xs and lambdas, both of which are fixed for the whole
-  # optim() call (only mu varies). The original rebuilt outer(Xs, lambdas,
-  # dpois) on every objective evaluation (and TWICE per gradient), i.e. tens
-  # of thousands of identical dpois matrices per call. This is the single
-  # biggest cost in estimate_NPMLE.
+  # Precompute the Poisson likelihood matrix once, outside target()/jac().
+  # It depends only on Xs and lambdas, which are fixed for the whole optim()
+  # call (only mu varies), so there is no need to rebuild it on every evaluation.
   #   M  = P(Xs | lambdas), dim (length(Xs) x m)   -- used by jac()
   #   Mt = t(M),            dim (m x length(Xs))   -- used by target()/jac()
   M  <- outer(Xs, lambdas, dpois)
   Mt <- t(M)
-  # ---- end CHANGED ----
   
   # define target
   target <- function(mu) {
-    # CHANGED (speed): use precomputed Mt; math is identical to the original
-    # log((mu + 1e-10) %*% t(outer(Xs, lambdas, dpois)) + 1e-20) %*% matrix(Phat)
+    # Negative average log-likelihood (small constants avoid log(0))
     mup <- mu + 1e-10
     ret <- log(mup %*% Mt + 1e-20) %*% matrix(Phat)
     return (-(ret - log(sum(mup))))
@@ -266,8 +237,7 @@ get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
   
   # define jac
   jac <- function(mu) {
-    # CHANGED (speed): use precomputed M and Mt; math is identical to the
-    # original expression that called outer(Xs, lambdas, dpois) three times.
+    # Gradient of target() with respect to mu
     mup <- mu + 1e-10
     ret <- (Phat / (mup %*% Mt + 1e-20)) %*% M - (1 / sum(mup))
     return ( -ret)
@@ -348,7 +318,8 @@ likelihood_matrix <- function(atoms, unique_elements) {
 }
 
 
-# Faster version (by Claude)
+# Modified Good-Turing
+# When there is no t + 1, or if t > freq(t + 1), return the empirical frequency
 estimate_GT_modified_fast <- function(N_obs) {
   # Frequencies of each unique count
   PX <- emp_count(N_obs)
@@ -541,7 +512,7 @@ estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
   # - counts_path: file path to save counts (including .txt extension)
   # - out_dir: path to save sanity output folder
   
-  # If out_dir doesn't exit, create it
+  # If out_dir doesn't exist, create it
   if(!dir.exists(out_dir)) {
     dir.create(out_dir)
   }
@@ -651,8 +622,8 @@ estimate_bayNorm <- function(mat, Conditions = NULL, capture = 0.06, sqCapture =
     bay_out <- bayNorm(mat, mean_version = TRUE, BETA_vec = beta_V)
     out_counts <- bay_out$Bay_out
   } else {
-    # If there are conditions we 1) Run bayNorm mode with conditions (returns integer values)
-    # and 2) Run bayNorm mean without conditions (ensures we do not have any predicted zeros).
+    # If there are conditions, run bayNorm mean separately within each condition,
+    # then combine the per-condition outputs back into one matrix in the original cell order.
     bay_out <- bayNorm(mat, mean_version = TRUE, Conditions = Conditions, BETA_vec = beta_V)
     out_counts <- bay_out$Bay_out_list %>%
       reduce(cbind) %>%
@@ -766,7 +737,7 @@ estimate_bayNorm_NW <- function (mat)
     NW_1_mu <- t(newMu(NW_1_fit))
     # Add back dimension names
     dimnames(NW_1_mu) <- dimnames(mat)
-    # Get inversion dispersion parameter theta 
+    # Get inverse dispersion parameter theta 
     theta <- newTheta(NW_1_fit)  
     # Add back names
     names(theta) <- rownames(mat)
@@ -780,7 +751,8 @@ estimate_bayNorm_NW <- function (mat)
     # Beta by cell
     BETA_mat <- matrix(BETA_vec, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = T)
     
-    # Size by gene
+    # Size by gene (NewWave's default commondispersion = TRUE fits a single
+    # theta shared across genes, so every row is the same value)
     SIZE_mat <- matrix(theta, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = F)
     
     r         <- SIZE_mat / MU_input + BETA_mat        
