@@ -2,7 +2,6 @@
 
 # Load packages
 library(pbapply)
-library(Seurat)
 library(DropletUtils)
 library(tictoc)
 library(tidyverse)
@@ -36,29 +35,26 @@ KL_div_mat <- function(PMAT, QMAT) {
   out_vec
 }
 
+# Warn if the columns of PMAT or QMAT do not sum to 1
+check_col_sums <- function(PMAT, QMAT) {
+  if (any(round(colSums(PMAT), 5) != 1)) {
+    warning("Columns of PMAT do not sum to 1")
+  }
+  if (any(round(colSums(QMAT), 5) != 1)) {
+    warning("Columns of QMAT do not sum to 1")
+  }
+}
+
 # TV distance (over matrices)
 TV_dist_mat <- function(PMAT, QMAT, WARNING = T) {
-  if (WARNING) {
-    if (any(round(colSums(PMAT), 5) != 1)) {
-      warning("Columns of PMAT do not sum to 1")
-    }
-    if (any(round(colSums(QMAT), 5) != 1)) {
-      warning("Columns of QMAT do not sum to 1")
-    }
-  }
+  if (WARNING) check_col_sums(PMAT, QMAT)
   # Cell-wise TV distance
   0.5 * colSums(abs(PMAT - QMAT))
 }
 
 # H^2 distance (over matrices)
 hellinger_sq_mat <- function(PMAT, QMAT, WARNING = T) {
-  if (WARNING) {
-    if (any(round(colSums(PMAT), 5) != 1)) {
-      warning("Columns of PMAT do not sum to 1")
-    }
-    if (any(round(colSums(QMAT), 5) != 1)) {
-      warning("Columns of QMAT do not sum to 1")
-    }}
+  if (WARNING) check_col_sums(PMAT, QMAT)
   # Cell-wise Hellinger^2 distance
   0.5 * colSums((sqrt(PMAT) - sqrt(QMAT))^2)
 }
@@ -69,13 +65,13 @@ emp_count <- function(obs) {
   tab[order(as.numeric(names(tab)))]
 }
 
-# laplace_scaled (Seurat)
-estimate_laplace_scaled <- function(mat) {
-  obj <- CreateSeuratObject(mat) %>%
-    NormalizeData()
-  norm_mat <- exp(obj@assays$RNA$data) %>%
-    sweep(2, colSums(exp(obj@assays$RNA$data)), "/")
-  norm_mat  
+# laplace_scaled
+# Equivalent to exponentiating Seurat's NormalizeData() output, log1p(x / depth * 1e4),
+# and renormalizing: scale each cell to 10,000 counts, add a pseudocount of 1,
+# then convert to proportions
+estimate_laplace_scaled <- function(mat, scale.factor = 1e4) {
+  mat <- as.matrix(mat)
+  cell_props(sweep(mat, 2, colSums(mat) / scale.factor, "/") + 1)
 }
 
 # NPMLE
@@ -261,7 +257,7 @@ get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
               weights = result$par / sum(result$par)))
   }
 
-get_mu_npmle_EM <- function(lambdas, mu0, Xs, Phat, EM_iter = 20000) {
+get_mu_npmle_EM <- function(lambdas, mu0, Xs, Phat, EM_iter = 20000, tol = 1e-10) {
   m <- length(lambdas)
   if (length(mu0) != m) mu0 <- rep(1, m) / m
   A <- likelihood_matrix(lambdas, Xs)        # (n_unique, m)
@@ -269,7 +265,11 @@ get_mu_npmle_EM <- function(lambdas, mu0, Xs, Phat, EM_iter = 20000) {
   mu <- mu0
   for (i in 1:EM_iter) {
     Amu <- as.vector(A %*% mu)
-    mu  <- as.vector(t(A) %*% (Phat / Amu)) * mu
+    mu_new <- as.vector(t(A) %*% (Phat / Amu)) * mu
+    # Stop early once the weights have stopped changing
+    converged <- max(abs(mu_new - mu)) < tol
+    mu <- mu_new
+    if (converged) break
   }
   mu / sum(mu)
 }
@@ -438,6 +438,15 @@ get_estimates <- function(mat,
     lst
   }
   
+  # Per-cell negative binomial size parameters (prior alpha0), shared by both
+  # empirical Bayes estimators. Fit lazily, at most once, and only if one of
+  # them actually runs.
+  nb_alpha0 <- NULL
+  get_nb_alpha0 <- function() {
+    if (is.null(nb_alpha0)) nb_alpha0 <<- fit_nb_alpha0(mat)
+    nb_alpha0
+  }
+  
   # Calculate estimates and store in list (skipping any already present)
   estimates <- estimates %>%
     # 1: laplace
@@ -449,9 +458,9 @@ get_estimates <- function(mat,
     # 4: sanity
     add_est("sanity",          estimate_sanity(mat, sanity_bin, sanity_counts_path, sanity_out_dir)) %>%
     # 5: Empirical Bayes shrinkage (Gamma-Poisson)
-    add_est("eb",              estimate_eb(mat)) %>%
+    add_est("eb",              estimate_eb(mat, alpha0 = get_nb_alpha0())) %>%
     # 6: Empirical Bayes shrinkage with global alpha via mean (Gamma-Poisson)
-    add_est("eb_global_alpha", estimate_eb_global_alpha(mat)) %>%
+    add_est("eb_global_alpha", estimate_eb_global_alpha(mat, alpha0 = get_nb_alpha0())) %>%
     # 7: bayNorm (mean)
     add_est("bayNorm_mean",    estimate_bayNorm(mat)) %>%
     # 8: SAVER
@@ -460,11 +469,11 @@ get_estimates <- function(mat,
     add_est("glmpca_1",    estimate_glmpca(mat, K = 1)) %>%
     add_est("glmpca_2",    estimate_glmpca(mat, K = 2)) %>%
     add_est("glmpca_5",    estimate_glmpca(mat, K = 5)) %>%
+    add_est("glmpca_25",   estimate_glmpca(mat, K = 25),  when = ncol(mat) > 25) %>%
     add_est("glmpca_50",   estimate_glmpca(mat, K = 50),  when = ncol(mat) > 50) %>%
+    add_est("glmpca_75",   estimate_glmpca(mat, K = 75),  when = ncol(mat) > 75) %>%
     add_est("glmpca_100",  estimate_glmpca(mat, K = 100), when = ncol(mat) > 100) %>%
     add_est("glmpca_150",  estimate_glmpca(mat, K = 150), when = ncol(mat) > 150) %>%
-    add_est("glmpca_25",   estimate_glmpca(mat, K = 25),  when = ncol(mat) > 25) %>%
-    add_est("glmpca_75",   estimate_glmpca(mat, K = 75),  when = ncol(mat) > 75) %>%
     # 10. NewWave
     add_est("NewWave_1",    estimate_newWave(mat, K = 1)) %>%
     add_est("NewWave_2",    estimate_newWave(mat, K = 2)) %>%
@@ -549,63 +558,24 @@ estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
   return (full_mat)
 }
 
-estimate_eb <- function(mat) {
-  # 1. ESTIMATE PRIOR
-  # Get parameters of negative binomial counts
-  nb_param <- pbapply(mat, 2, function(x)
-    fitdistr(x, "negative binomial")$estimate) %>%
-    t() %>%
-    as_tibble(rownames = "cell") %>%
-    transmute(cell, r = size, p = size/(size + mu))
-  # Use above parameters to estimate prior gamma parameters
-  prior_gamma_param <- nb_param %>%
-    transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
-  
-  # 2. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
-  eb_estimates <- sapply(1:ncol(mat),
-                         function(cell_id){
-                           # Posterior alpha parameter (y + alpha0)
-                           ALPHA <- mat[, cell_id] + prior_gamma_param[cell_id, ]$alpha0
-                           ALPHA
-                         }) 
-  # Normalize
-  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
-  # Set column names
-  colnames(eb_estimates_norm) <- colnames(mat)
-  # Return
-  return (eb_estimates_norm)
+# Fit a negative binomial to each cell's counts and return the size parameter r.
+# Under the Gamma-Poisson model, this is the prior Gamma shape alpha0 for that cell.
+fit_nb_alpha0 <- function(mat) {
+  pbapply(as.matrix(mat), 2, function(x) fitdistr(x, "negative binomial")$estimate[["size"]])
 }
 
-estimate_eb_global_alpha <- function(mat) {
-  # 1. ESTIMATE PRIOR
-  # Get parameters of negative binomial counts
-  nb_param <- pbapply(mat, 2, function(x)
-    fitdistr(x, "negative binomial")$estimate) %>%
-    t() %>%
-    as_tibble(rownames = "cell") %>%
-    transmute(cell, r = size, p = size/(size + mu))
-  # Use above parameters to estimate prior gamma parameters
-  prior_gamma_param <- nb_param %>%
-    transmute(cell, alpha0 = r, beta0 = (p/(1 - p)))
-  
-  # 2. Get global alpha
-  global_alpha <- prior_gamma_param$alpha0 %>% mean()
-  
-  # 3. USE THAT DISTRIBUTION AS A PRIOR FOR EACH INDIVIDUAL ESTIMATE
-  eb_estimates <- sapply(1:ncol(mat),
-                         function(cell_id){
-                           # Posterior alpha parameter (y + alpha0)
-                           ALPHA <- mat[, cell_id] + global_alpha
-                           ALPHA
-                         }) 
-  # Normalize
-  eb_estimates_norm <- apply(eb_estimates, 2, function(x) x / sum(x)) 
-  # Set column names
-  colnames(eb_estimates_norm) <- colnames(mat)
-  # Return
-  return (eb_estimates_norm)
+# Empirical Bayes shrinkage (Gamma-Poisson), with a separate prior for each cell.
+# The posterior mean for each gene is (y + alpha0) / (1 + beta0). beta0 is constant
+# within a cell, so it cancels when we normalize, and the estimated proportions
+# are just (y + alpha0) normalized.
+estimate_eb <- function(mat, alpha0 = fit_nb_alpha0(mat)) {
+  cell_props(sweep(as.matrix(mat), 2, alpha0, "+"))
 }
 
+# Same as estimate_eb, but with one global alpha0 (mean over cells) for all cells
+estimate_eb_global_alpha <- function(mat, alpha0 = fit_nb_alpha0(mat)) {
+  cell_props(as.matrix(mat) + mean(alpha0))
+}
 
 estimate_bayNorm <- function(mat, Conditions = NULL, capture = 0.06, sqCapture = F, flatCapture = F) {
   # First calculate vector of B_js
@@ -696,8 +666,8 @@ estimate_glmpca <- function(mat, K) {
   fit0 <- init_glmpca_pois(mat, K = K)
   # Fit the model
   fit <- fit_glmpca_pois(mat, fit0 = fit0)
-  # If d is a scalar keep as is. If it is a vector, put into a diagonal matrix
-  if (length(fit$d) > 1) {fit$D <- diag(fit$d)} else {fit$D <- fit$d}
+  # Put d into a diagonal matrix (nrow is needed so a length-1 d gives a 1 x 1 matrix)
+  fit$D <- diag(fit$d, nrow = length(fit$d))
   # Get fitted counts
   fitted_counts <- with(fit,
                         exp(tcrossprod(U %*% D,V) +
