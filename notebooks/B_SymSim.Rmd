@@ -37,9 +37,12 @@ mem.maxVSize(2000000)
 Simulate true and observed data with SymSim. We will keep it simple for now.
 
 ```{r}
+# Number of genes to simulate
 ngenes <- 8000
+# Number of cells to simulate
 ncells <- 200
 
+# Simulate true counts
 true_counts_res <- SimulateTrueCounts(ncells_total=ncells, ngenes=ngenes, evf_type="one.population", Sigma=0.4, randseed=0)
 
 data(gene_len_pool)
