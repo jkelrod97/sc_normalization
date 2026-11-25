@@ -113,15 +113,19 @@ muller_obj <- subset(tenx_obj, cell_type == "Müller Cells")
 Now, let's take a random sample of the 10x Müller cells so that we have the same number of cells as we do in the FLASH-seq sample.
 
 ```{r}
+# Number of cells
 n <- ncol(flash_muller)
 set.seed(13) # For reproducibility
+# Random sample of n 10X cells
 tenx_idx <- sample(colnames(muller_obj), n)
+# Seurat object containing that sample
 tenx_247 <- muller_obj[, tenx_idx]
 ```
 
 Ok, now let's explore the total counts for each cell in both data sets. Our goal is to downsample the FLASH-seq data in a way that realistically mimics the 10x data.
 
 ```{r}
+# Library depths
 flash_depths <- flash_muller@assays$RNA$counts %>% colSums()
 tenx_depths <- tenx_247@assays$RNA$counts  %>% colSums()
 
