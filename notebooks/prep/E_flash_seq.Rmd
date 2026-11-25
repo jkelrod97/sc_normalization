@@ -17,7 +17,7 @@ use the accompanying 10x data to pick realistic downsampling proportions (which 
 Essentially, we are creating fake 10x data by downsampling the FLASH-seq data. The approach is explained
 in more detail below.
 
-We begin by loading necessary packages, sourcing custom functions,
+We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory. 
 
 ```{r}
@@ -26,11 +26,11 @@ library(dplyr)
 library(Seurat)
 library(scater)
 
-# Path to intermediate RDS files for this notebook
-prep_path <- here::here("data", "flash_seq", "prep_files")
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
 
 # Source custom functions
-source(here::here("sc_normalization_functions.R"))
+source(paste0(project_path, "/sc_normalization_functions.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
@@ -40,7 +40,7 @@ Load in FLASH-seq data.
 
 ```{r}
 # Path to data
-path_to_FLASH <- paste0(here::here("data", "flash_seq", "orig_data"), "/")
+path_to_FLASH <- paste0(project_path, "/data/flash_seq/orig_data/")
 
 # # Load in FLASH-seq data
 # flash <- readRDS(paste0(path_to_FLASH, "FS_w18organoids_umiReads.rds"))
@@ -92,10 +92,10 @@ Let's do some basic QC before we move on.
 # VlnPlot(flash_muller, features = c("percent.mt"), pt.size = 0)
 # 
 # # Save RDS
-# saveRDS(flash_muller, paste0(prep_path, "/flash_muller.RDS"))
+# saveRDS(flash_muller, paste0(project_path, "/data/flash_seq/prep_files/flash_muller.RDS"))
 
 # Load in RDS
-flash_muller <- readRDS(paste0(prep_path, "/flash_muller.RDS"))
+flash_muller <- readRDS(paste0(project_path, "/data/flash_seq/prep_files/flash_muller.RDS"))
 ```
 
 Let's load in the 10x data, which has already undergone QC.

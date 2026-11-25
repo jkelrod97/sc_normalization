@@ -12,7 +12,7 @@ and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 In this fourth notebook, we prepare smartseq-3 PBMC data from Hagemann-Jensen et al. (2020). This is
 the original smartseq-3 paper. The dataset id is `hj_ss3` (see `datasets.R`).
 
-We begin by loading necessary packages, sourcing custom functions,
+We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory. 
 
 ```{r}
@@ -21,11 +21,14 @@ library(dplyr)
 library(Seurat)
 library(scater)
 
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
 # Path to intermediate RDS files for this notebook
-prep_path <- here::here("data", "hj_ss3", "prep_files")
+prep_path <- paste0(project_path, "/data/hj_ss3/prep_files")
 
 # Source custom functions
-source(here::here("sc_normalization_functions.R"))
+source(paste0(project_path, "/sc_normalization_functions.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
@@ -35,7 +38,7 @@ Load in smart-seq3 data.
 
 ```{r}
 # Path to data
-path_to_HJ_dat <- paste0(here::here("data", "hj_ss3", "orig_data"), "/")
+path_to_HJ_dat <- paste0(project_path, "/data/hj_ss3/orig_data/")
 
 # Load in Smart-seq3 data
 ss3 <- read.table(paste0(path_to_HJ_dat, "HCA.UMIcounts.PBMC.txt"),
@@ -67,7 +70,7 @@ We filter out unexpressed genes and do some basic QC (removing low quality cells
 
 ```{r}
 # Path to data
-path_to_tenx_dat <- paste0(here::here("data", "hj_ss3", "orig_data", "tenx"), "/")
+path_to_tenx_dat <- paste0(project_path, "/data/hj_ss3/orig_data/tenx/")
 
 # # Load in 10x data
 # tenx <- Read10X(path_to_tenx_dat)

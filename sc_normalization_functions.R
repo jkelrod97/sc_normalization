@@ -934,8 +934,13 @@ pare_estimators <- function(df) {
 # ---------------------------------------------------------------------
 # dataset_paths: Standard file locations for one dataset
 #
+# Paths are built from `project_path`, which each notebook (and run_all.R)
+# sets before sourcing this file.
+#
 # Arguments:
 #   - id: dataset id (a name in `datasets`, from datasets.R)
+#   - project_path: path to the project folder (default: the `project_path`
+#       set by the notebook or script)
 #
 # Returns: list of paths
 #   - results: results/<id>/ (everything computed for this dataset)
@@ -944,16 +949,16 @@ pare_estimators <- function(df) {
 #   - plots: plots/<id>/
 #   - report: reports/<id>.html
 # ---------------------------------------------------------------------
-dataset_paths <- function(id) {
-  results <- here::here("results", id)
+dataset_paths <- function(id, project_path = get("project_path", envir = parent.frame())) {
+  results <- paste0(project_path, "/results/", id)
   list(results       = results,
        prepared      = file.path(results, "prepared.RDS"),
        estimates     = file.path(results, "estimates.RDS"),
        distances     = file.path(results, "distances.RDS"),
        sanity_counts = file.path(results, "sanity", "counts.txt"),
        sanity_out    = file.path(results, "sanity", "output"),
-       plots         = here::here("plots", id),
-       report        = here::here("reports", paste0(id, ".html")))
+       plots         = paste0(project_path, "/plots/", id),
+       report        = paste0(project_path, "/reports/", id, ".html"))
 }
 
 # ---------------------------------------------------------------------
@@ -986,11 +991,14 @@ get_dataset <- function(id, registry = datasets) {
 #   - obs: genes x cells matrix (or sparse Matrix) of observed counts
 #   - truth: genes x cells matrix of true counts, with the same genes and cells
 #       as obs (same row and column names, in the same order)
+#   - project_path: path to the project folder (default: the `project_path`
+#       set by the notebook)
 #
 # Returns: the saved list (invisibly), with id, obs, gp (true proportions),
 #   n_genes_total, and truth_depths
 # ---------------------------------------------------------------------
-save_prepared <- function(id, obs, truth) {
+save_prepared <- function(id, obs, truth,
+                          project_path = get("project_path", envir = parent.frame())) {
   stopifnot(identical(dim(obs), dim(truth)),
             identical(rownames(obs), rownames(truth)),
             identical(colnames(obs), colnames(truth)))
@@ -1008,7 +1016,7 @@ save_prepared <- function(id, obs, truth) {
     truth_depths  = colSums(truth)
   )
 
-  path <- dataset_paths(id)$prepared
+  path <- dataset_paths(id, project_path)$prepared
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   saveRDS(prepared, path)
   message("Saved ", id, ": ", length(observed_genes), " observed genes (of ",
@@ -1056,21 +1064,24 @@ downsample_to_depths <- function(counts, target_depths, seed = 13) {
 # Arguments:
 #   - id: dataset id (its preparation notebook must have been run first)
 #   - rerun: if TRUE, recompute all estimates instead of reusing saved ones
+#   - project_path: path to the project folder (default: the `project_path`
+#       set by the notebook or script)
 #
 # Returns: path to the rendered report (invisibly)
 # ---------------------------------------------------------------------
-render_dataset <- function(id, rerun = FALSE) {
-  paths <- dataset_paths(id)
+render_dataset <- function(id, rerun = FALSE,
+                           project_path = get("project_path", envir = parent.frame())) {
+  paths <- dataset_paths(id, project_path)
   if (!file.exists(paths$prepared)) {
     stop("No prepared data for \"", id, "\" (", paths$prepared, "). ",
          "Run its preparation notebook first.")
   }
   message("Rendering analysis for ", id, " ...")
-  rmarkdown::render(here::here("notebooks", "analysis.Rmd"),
+  rmarkdown::render(paste0(project_path, "/notebooks/analysis.Rmd"),
                     params            = list(id = id, rerun = rerun),
                     output_file       = basename(paths$report),
                     output_dir        = dirname(paths$report),
-                    knit_root_dir     = here::here(),
+                    knit_root_dir     = project_path,
                     intermediates_dir = tempdir(),
                     envir             = new.env(),
                     quiet             = TRUE)

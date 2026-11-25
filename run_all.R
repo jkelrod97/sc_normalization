@@ -20,8 +20,12 @@
 #   render_dataset("zeisel")           # one dataset
 # =====================================================================
 
-source(here::here("sc_normalization_functions.R"))
-source(here::here("datasets.R"))
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
+# Source custom functions and the list of datasets
+source(paste0(project_path, "/sc_normalization_functions.R"))
+source(paste0(project_path, "/datasets.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)

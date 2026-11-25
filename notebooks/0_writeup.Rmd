@@ -7,7 +7,7 @@ output:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = FALSE)
-fig_dir <- here::here("plots")
+fig_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/plots"
 ```
 
 In this write-up for our single-cell normalization project, we get estimates for observed genes only, then compute the total variation distance and squared Hellinger distance between the estimated and ground truth counts distribution for each cell. 

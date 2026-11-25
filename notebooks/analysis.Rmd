@@ -15,19 +15,22 @@ This notebook runs the same analysis on every dataset. Each dataset is first pre
 
 To run this notebook for one dataset, use `render_dataset("<id>")`, or run `run_all.R` for all datasets. The dataset ids are listed in `datasets.R`.
 
-We begin by sourcing custom functions (which load the packages we need) and the list of datasets, and increasing the allowed memory.
+We begin by setting the project path, sourcing custom functions (which load the packages we need) and the list of datasets, and increasing the allowed memory.
 
 ```{r setup, message = FALSE, warning = FALSE}
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
 # Source custom functions and the list of datasets
-source(here::here("sc_normalization_functions.R"))
-source(here::here("datasets.R"))
+source(paste0(project_path, "/sc_normalization_functions.R"))
+source(paste0(project_path, "/datasets.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
 
 # Settings and file paths for this dataset
 ds <- get_dataset(params$id)
-paths <- dataset_paths(params$id)
+paths <- dataset_paths(params$id, project_path)
 
 # Show plots at the size they are saved
 knitr::opts_chunk$set(fig.width = 20, fig.height = 10, out.width = "100%")

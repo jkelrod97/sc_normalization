@@ -12,7 +12,7 @@ and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 In this third notebook, we prepare mouse cortex and hippocampus scRNA-seq data from Zeisel et al. 2015.
 The dataset id is `zeisel` (see `datasets.R`).
 
-We begin by loading necessary packages, sourcing custom functions,
+We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory. 
 
 ```{r}
@@ -20,8 +20,11 @@ and increasing the allowed memory.
 library(dplyr)
 library(scater)
 
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
 # Source custom functions
-source(here::here("sc_normalization_functions.R"))
+source(paste0(project_path, "/sc_normalization_functions.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)

@@ -22,7 +22,7 @@ then down-sample each of these 18 cells to match its library depth in the 10x da
 We want to compare the results from the two settings above. We want to know if 10x capture efficiency 
 is truly random, or if it might differ by gene. If it is truly random, 1. and 2. should provide similar results.
 
-We begin by loading necessary packages, sourcing custom functions,
+We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory. 
 
 ```{r}
@@ -31,11 +31,11 @@ library(dplyr)
 library(DropletUtils)
 library(rstatix) # used in the (commented-out) chi-squared test below
 
-# Path to data for this notebook
-cta_path <- here::here("data", "cta_seq")
+# Set project path
+project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
 
 # Source custom functions
-source(here::here("sc_normalization_functions.R"))
+source(paste0(project_path, "/sc_normalization_functions.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
@@ -49,14 +49,14 @@ For setting 2, we down-sample the CTA-seq data such that the library depth of ea
 
 ```{r}
 # Load in ultra-deep sequenced cells (18)
-cta_seq_deep <- readRDS(file.path(cta_path, "orig_data", "GSM8302824_umi_tools_corrected_deep_counts.RDS")) %>%
+cta_seq_deep <- readRDS(paste0(project_path, "/data/cta_seq/orig_data/GSM8302824_umi_tools_corrected_deep_counts.RDS")) %>%
   tibble::column_to_rownames(var = names(.)[1]) %>%
   as.matrix()
 
 ######## SETTING 1
 # Load in typically sequenced cells (20,215)
 cta_seq_typical <- data.table::fread(
-  file.path(cta_path, "orig_data", "GSM8302823_cta-seq_typical.csv.gz"),
+  paste0(project_path, "/data/cta_seq/orig_data/GSM8302823_cta-seq_typical.csv.gz"),
   sep = ";",
   data.table = FALSE  # return a regular data.frame
 ) %>%
@@ -141,7 +141,7 @@ Since many of our counts are small, the Chi-squared distribution may not be a go
 #          asplit(cell_props(cta_seq_deep), 2), SIMPLIFY = F)
 # 
 # # Save as txt
-# sink(file.path(cta_path, "goodness_of_fit", "chisq_test.txt"))
+# sink(paste0(project_path, "/data/cta_seq/goodness_of_fit/chisq_test.txt"))
 # 
 # # Print
 # chisq_test_output %>% lapply(print)
