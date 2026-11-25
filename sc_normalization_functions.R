@@ -578,47 +578,46 @@ estimate_newWave <- function(mat, K = 2) {
 #
 # Returns: genes x cells matrix of estimated proportions (each column sums to 1)
 # ---------------------------------------------------------------------
-estimate_bayNorm_NW <- function (mat) 
-{
-    # Fit NewWave model
-    message("Fitting NewWave prior")
-    tic()
-    NW_1_fit <- newFit(mat, K = 1, children = 1)
-    toc()
-    # Get fitted means
-    NW_1_mu <- t(newMu(NW_1_fit))
-    # Add back dimension names
-    dimnames(NW_1_mu) <- dimnames(mat)
-    # Get inverse dispersion parameter theta 
-    theta <- newTheta(NW_1_fit)  
-    # Add back names
-    names(theta) <- rownames(mat)
-    
-    # Get BETA vec
-    BETA_vec <- BetaFun(Data = mat, MeanBETA = 0.06)$BETA
-    
-    # Rescale from observation scale to true population scale
-    MU_input <-  sweep(NW_1_mu, MARGIN = 2, STATS = BETA_vec, FUN = "/")
-    
-    # Beta by cell
-    BETA_mat <- matrix(BETA_vec, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = T)
-    
-    # Size by gene (NewWave's default commondispersion = TRUE fits a single
-    # theta shared across genes, so every row is the same value)
-    SIZE_mat <- matrix(theta, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = F)
-    
-    r         <- SIZE_mat / MU_input + BETA_mat        
-    post_size <- SIZE_mat + mat                
+estimate_bayNorm_NW <- function(mat) {
+  # Fit NewWave model
+  message("Fitting NewWave prior")
+  tic()
+  NW_1_fit <- newFit(mat, K = 1, children = 1)
+  toc()
+  # Get fitted means
+  NW_1_mu <- t(newMu(NW_1_fit))
+  # Add back dimension names
+  dimnames(NW_1_mu) <- dimnames(mat)
+  # Get inverse dispersion parameter theta
+  theta <- newTheta(NW_1_fit)
+  # Add back names
+  names(theta) <- rownames(mat)
 
-    # Posterior mean of the true count
-    x_mean <- mat + post_size * (1 - BETA_mat) / r
-    
-    # Convert to per-cell probabilities 
-    p_mean <- sweep(x_mean, 2, colSums(x_mean), "/")
-    
-    # Return
-    p_mean
-  }
+  # Get BETA vec
+  BETA_vec <- BetaFun(Data = mat, MeanBETA = 0.06)$BETA
+
+  # Rescale from observation scale to true population scale
+  MU_input <-  sweep(NW_1_mu, MARGIN = 2, STATS = BETA_vec, FUN = "/")
+
+  # Beta by cell
+  BETA_mat <- matrix(BETA_vec, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = T)
+
+  # Size by gene (NewWave's default commondispersion = TRUE fits a single
+  # theta shared across genes, so every row is the same value)
+  SIZE_mat <- matrix(theta, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = F)
+
+  r         <- SIZE_mat / MU_input + BETA_mat
+  post_size <- SIZE_mat + mat
+
+  # Posterior mean of the true count
+  x_mean <- mat + post_size * (1 - BETA_mat) / r
+
+  # Convert to per-cell probabilities
+  p_mean <- sweep(x_mean, 2, colSums(x_mean), "/")
+
+  # Return
+  p_mean
+}
 
 # =====================================================================
 # 2. DISTANCES AND DIVERGENCES
@@ -1220,7 +1219,7 @@ get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
   
   return(list(success = (result$convergence == 0),
               weights = result$par / sum(result$par)))
-  }
+}
 
 # ---------------------------------------------------------------------
 # get_mu_npmle_EM: Optimize the prior weights for fixed atoms (EM)

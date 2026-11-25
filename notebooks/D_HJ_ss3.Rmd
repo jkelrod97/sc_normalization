@@ -90,7 +90,7 @@ path_to_tenx_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/tenx/")
 # qc.nFeature_RNA  <- isOutlier(tenx_obj$nFeature_RNA, log = TRUE, type="both")
 # qc.percent.mt <- isOutlier(tenx_obj$percent.mt, log = FALSE, type = "higher")
 # 
-# # Indicator for whether a cell is an outlier by at least one of this metrics
+# # Indicator for whether a cell is an outlier by at least one of these metrics
 # tenx_obj$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
 # 
 # # How many cells do we have before filtering?

@@ -67,7 +67,7 @@ Let's do some basic QC before we move on.
 # qc.nFeature_RNA  <- isOutlier(flash_muller$nFeature_RNA, log = TRUE, type="both")
 # qc.percent.mt <- isOutlier(flash_muller$percent.mt, log = FALSE, type = "higher")
 # 
-# # Indicator for whether a cell is an outlier by at least one of this metrics
+# # Indicator for whether a cell is an outlier by at least one of these metrics
 # flash_muller$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
 # 
 # # How many cells do we have before filtering?
