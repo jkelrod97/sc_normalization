@@ -82,7 +82,6 @@ colnames(observed_counts$counts) <- cell_names
 # Set row/gene and column/cell names for true counts
 rownames(true_counts_res$counts) <- gene_names
 colnames(true_counts_res$counts) <- cell_names
-
 ```
 
 Let's get names of observed genes and filter to only include these. Also get version of ground truth with only these genes.
