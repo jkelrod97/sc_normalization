@@ -13,7 +13,6 @@ library(pbapply)
 library(DropletUtils)
 library(tictoc)
 library(tidyverse)
-library(MASS)
 library(bayNorm)
 library(SAVER)
 library(Matrix)
@@ -640,7 +639,7 @@ estimate_bayNorm_NW <- function (mat)
 #   tv_dist, sq_hellinger_dist, and KL_div
 # ---------------------------------------------------------------------
 get_distances <- function(ground_proportions, estimates_list) {
-  if (!grepl("matrix", class(Matrix(ground_proportions)), ignore.case = T)) {
+  if (!(is.matrix(ground_proportions) || is(ground_proportions, "Matrix"))) {
     stop("ground_proportions must be a matrix or sparse Matrix object.")
   }
   if (!is.list(estimates_list)) {
@@ -955,7 +954,7 @@ emp_count <- function(obs) {
 # Returns: numeric vector of alpha0 values, one per cell
 # ---------------------------------------------------------------------
 fit_nb_alpha0 <- function(mat) {
-  pbapply(as.matrix(mat), 2, function(x) fitdistr(x, "negative binomial")$estimate[["size"]])
+  pbapply(as.matrix(mat), 2, function(x) MASS::fitdistr(x, "negative binomial")$estimate[["size"]])
 }
 
 # ----- Distance helpers -----------------------------------------------
