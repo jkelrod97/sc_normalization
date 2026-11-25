@@ -1,10 +1,9 @@
 # Functions for comparing single-cell normalization methods.
 #
 # Some functions are adapted from the Python code accompanying Han et al. (2025),
-# https://arxiv.org/abs/2509.07355 (npmle_original_python_code/KL_regret_new.py):
-# KL_div, emp_count, the NPMLE functions (estimate_NPMLE through
-# likelihood_matrix), and estimate_GT_modified_fast. Each is marked
-# "Adapted from Han et al. (2025)" below.
+# https://arxiv.org/abs/2509.07355: KL_div, emp_count, the NPMLE functions
+# (estimate_NPMLE through likelihood_matrix), and estimate_GT_modified_fast.
+# Each is marked "Adapted from Han et al. (2025)" below.
 #
 # Several other estimators are wrappers around existing methods: bayNorm, SAVER,
 # Sanity, fastglmpca (GLM-PCA), and NewWave.
