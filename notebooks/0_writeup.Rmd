@@ -7,7 +7,7 @@ output:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = FALSE)
-fig_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/plots"
+fig_dir <- here::here("plots")
 ```
 
 In this write-up for our single-cell normalization project, we get estimates for observed genes only, then compute the total variation distance and squared Hellinger distance between the estimated and ground truth counts distribution for each cell. 
@@ -20,12 +20,13 @@ cat(format(Sys.Date(), format="%B %d, %Y"))
 
 **Datasets:**
 
-1.	CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq) with cell-wise depths ranging from 16,049 to 94,440, as well as a typical sequencing run. We consider two settings
+A.  CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq) with cell-wise depths ranging from 16,049 to 94,440, as well as a typical sequencing run. We consider two settings
     1) Treat CTA-seq proportions as ground truth and 10x proportions for the same cells as observed data.
     2) Treat CTA-seq proportions as ground truth. To get "observed data," down-sample from CTA-seq data to mimic cellwise sparsity from 10x data.
-2.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells. We then down-sample these cells to match the shallowest depths from an example 10x PBMC dataset (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
-3.  FLASH-seq retinal organoid cells (Hahaut et al. 2022). There is an accompanying 10x dataset that we use to guide downsampling proportions.
-4.  Simulated scRNA-seq data generated with the SymSim package (https://github.com/yoseflab/symsim). We simulate counts for 8000 genes and 200 cells. SymSim separately generates true and observed counts, so we do not need to perform our own downsampling.
+B.  Simulated scRNA-seq data generated with the SymSim package (https://github.com/yoseflab/symsim). We simulate counts for 8000 genes and 200 cells. SymSim separately generates true and observed counts, so we do not need to perform our own downsampling.
+C.  Mouse cortex and hippocampus cells (Zeisel et al. 2015). After basic QC (2,874 of 3,005 cells kept), we treat the 200 deepest cells as ground truth, and down-sample them to match the depths of the 200 shallowest cells in the same dataset (the deepest cell is matched to the deepest of the shallow cells, and so on).
+D.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells. We then down-sample these cells to match the shallowest depths from an example 10x PBMC dataset (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
+E.  FLASH-seq retinal organoid cells (Hahaut et al. 2022). There is an accompanying 10x dataset that we use to guide downsampling proportions.
 
 **Normalization methods:**
 
@@ -67,32 +68,21 @@ $$
 
 \newpage
 
-*1. CTA-seq data*
+*A. CTA-seq data*
 
 *Setting 1: observed data is 10x*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq",
-                                  c("tv_plot_1.png",
-                                    "sq_hellinger_plot_1.png",
-                                    "KL_plot_1.png")))
+knitr::include_graphics(file.path(fig_dir, "cta_seq_10x",
+                                  c("tv_plot.png",
+                                    "sq_hellinger_plot.png",
+                                    "KL_plot.png")))
 ```
 
 *Setting 2: observed data is down-sampled CTA-seq data*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq",
-                                  c("tv_plot_2.png",
-                                    "sq_hellinger_plot_2.png",
-                                    "KL_plot_2.png")))
-```
-
-\newpage
-
-*2. Hagemann-Jensen smartseq-3 PBMCs*
-
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "HJ_ss3",
+knitr::include_graphics(file.path(fig_dir, "cta_seq_downsampled",
                                   c("tv_plot.png",
                                     "sq_hellinger_plot.png",
                                     "KL_plot.png")))
@@ -100,7 +90,40 @@ knitr::include_graphics(file.path(fig_dir, "HJ_ss3",
 
 \newpage
 
-*3. Hahaut FLASH-seq retinal organoid cells*
+*B. Simulated data with SymSim*
+
+```{r, out.width="49%", fig.show="hold", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "symsim",
+                                  c("tv_plot.png",
+                                    "sq_hellinger_plot.png",
+                                    "KL_plot.png")))
+```
+
+\newpage
+
+*C. Zeisel et al. mouse cortex and hippocampus cells*
+
+```{r, out.width="49%", fig.show="hold", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "zeisel",
+                                  c("tv_plot.png",
+                                    "sq_hellinger_plot.png",
+                                    "KL_plot.png")))
+```
+
+\newpage
+
+*D. Hagemann-Jensen smartseq-3 PBMCs*
+
+```{r, out.width="49%", fig.show="hold", fig.align="center"}
+knitr::include_graphics(file.path(fig_dir, "hj_ss3",
+                                  c("tv_plot.png",
+                                    "sq_hellinger_plot.png",
+                                    "KL_plot.png")))
+```
+
+\newpage
+
+*E. Hahaut FLASH-seq retinal organoid cells*
 
 ```{r, out.width="49%", fig.show="hold", fig.align="center"}
 knitr::include_graphics(file.path(fig_dir, "flash_seq",
@@ -108,16 +131,3 @@ knitr::include_graphics(file.path(fig_dir, "flash_seq",
                                     "sq_hellinger_plot.png",
                                     "KL_plot.png")))
 ```
-
-\newpage
-
-
-*4. Simualted data with SymSim*
-
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "B_SymSim",
-                                  c("tv_plot.png",
-                                    "sq_hellinger_plot.png",
-                                    "KL_plot.png")))
-```
-

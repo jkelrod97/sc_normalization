@@ -24,8 +24,10 @@ library(NewWave)
 #                                  order get_estimates runs them
 #   2. Distances and divergences   get_distances, TV, squared Hellinger, KL
 #   3. Plotting                    plot_distances, plot_helper, save_plot,
-#                                  estimator_colors
-#   4. Helper functions            general, estimator, distance, and NPMLE helpers
+#                                  estimator_colors, pare_estimators
+#   4. Dataset pipeline            dataset_paths, get_dataset, save_prepared,
+#                                  downsample_to_depths, render_dataset
+#   5. Helper functions            general, estimator, distance, and NPMLE helpers
 
 # =====================================================================
 # 1. ESTIMATORS
@@ -878,8 +880,205 @@ estimator_colors <- c(
   bayNorm_NW = "black"
 )
 
+# ---------------------------------------------------------------------
+# pare_estimators: Keep only the reduced set of estimators, with readable names
+#
+# The reduced set is the same for every dataset: Good-Turing, NPMLE, Sanity,
+# Empirical Bayes, bayNorm, SAVER, and Laplace, plus GLM-PCA and NewWave at
+# L = 1 and at the largest L that ran for this dataset. Labels show the actual L.
+#
+# Arguments:
+#   - df: data frame of distances (output of get_distances)
+#
+# Returns: list with
+#   - df: df with only the reduced estimators, renamed (estimator is a factor)
+#   - colors: named vector of fill colors for the renamed estimators
+# ---------------------------------------------------------------------
+pare_estimators <- function(df) {
+  # GLM-PCA / NewWave versions at L = 1 and the largest L present in df
+  low_high <- function(prefix, label) {
+    present <- unique(grep(paste0("^", prefix, "_[0-9]+$"), df$estimator, value = TRUE))
+    if (!length(present)) return(character(0))
+    L <- sort(as.numeric(sub(paste0(prefix, "_"), "", present)))
+    keep <- unique(c(L[L == 1], max(L)))
+    setNames(paste0(label, " (L = ", keep, ")"), paste0(prefix, "_", keep))
+  }
+  # Map names of estimators to better names for plotting
+  name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
+                eb = "Empirical Bayes", bayNorm_mean = "bayNorm", SAVER = "SAVER",
+                low_high("glmpca", "GLM-PCA"), low_high("NewWave", "NewWave"),
+                laplace = "Laplace")
+  # Only keep estimators that are actually in df
+  name_map <- name_map[names(name_map) %in% df$estimator]
+
+  # Pare down estimators and rename
+  df_pared <- df %>%
+    filter(estimator %in% names(name_map)) %>%
+    mutate(estimator = factor(name_map[estimator], levels = name_map))
+
+  # Recode colors
+  colors <- estimator_colors[names(name_map)]
+  names(colors) <- name_map
+
+  list(df = df_pared, colors = colors)
+}
+
 # =====================================================================
-# 4. HELPER FUNCTIONS
+# 4. DATASET PIPELINE
+# Each dataset has a preparation notebook (notebooks/prep/) that ends with
+# save_prepared(). notebooks/analysis.Rmd then runs the same analysis on every
+# dataset; render_dataset() renders it for one dataset. Datasets are listed in
+# datasets.R.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# dataset_paths: Standard file locations for one dataset
+#
+# Arguments:
+#   - id: dataset id (a name in `datasets`, from datasets.R)
+#
+# Returns: list of paths
+#   - results: results/<id>/ (everything computed for this dataset)
+#   - prepared, estimates, distances: RDS files in results/<id>/
+#   - sanity_counts, sanity_out: Sanity input file and output folder
+#   - plots: plots/<id>/
+#   - report: reports/<id>.html
+# ---------------------------------------------------------------------
+dataset_paths <- function(id) {
+  results <- here::here("results", id)
+  list(results       = results,
+       prepared      = file.path(results, "prepared.RDS"),
+       estimates     = file.path(results, "estimates.RDS"),
+       distances     = file.path(results, "distances.RDS"),
+       sanity_counts = file.path(results, "sanity", "counts.txt"),
+       sanity_out    = file.path(results, "sanity", "output"),
+       plots         = here::here("plots", id),
+       report        = here::here("reports", paste0(id, ".html")))
+}
+
+# ---------------------------------------------------------------------
+# get_dataset: Look up one dataset's settings
+#
+# Arguments:
+#   - id: dataset id
+#   - registry: list of datasets (default: `datasets`, from datasets.R)
+#
+# Returns: the dataset's list of settings (title, prep, excluded), with any
+#   missing settings filled in with defaults
+# ---------------------------------------------------------------------
+get_dataset <- function(id, registry = datasets) {
+  if (!id %in% names(registry)) {
+    stop("Unknown dataset id \"", id, "\". Known ids: ", paste(names(registry), collapse = ", "))
+  }
+  modifyList(list(id = id, title = id, prep = NA, excluded = character(0)),
+             registry[[id]])
+}
+
+# ---------------------------------------------------------------------
+# save_prepared: Save a dataset's observed counts and ground truth for analysis
+#
+# Called at the end of each preparation notebook. Keeps only genes observed in
+# `obs`, converts `truth` to cell-wise proportions for those genes, and saves
+# both to results/<id>/prepared.RDS, which notebooks/analysis.Rmd reads.
+#
+# Arguments:
+#   - id: dataset id
+#   - obs: genes x cells matrix (or sparse Matrix) of observed counts
+#   - truth: genes x cells matrix of true counts, with the same genes and cells
+#       as obs (same row and column names, in the same order)
+#
+# Returns: the saved list (invisibly), with id, obs, gp (true proportions),
+#   n_genes_total, and truth_depths
+# ---------------------------------------------------------------------
+save_prepared <- function(id, obs, truth) {
+  stopifnot(identical(dim(obs), dim(truth)),
+            identical(rownames(obs), rownames(truth)),
+            identical(colnames(obs), colnames(truth)))
+
+  # Observed genes
+  observed_genes <- get_observed_genes(obs)
+
+  prepared <- list(
+    id            = id,
+    # Observed counts only for observed genes
+    obs           = obs[observed_genes, , drop = FALSE],
+    # Ground-truth proportions only for observed genes
+    gp            = cell_props(truth[observed_genes, , drop = FALSE]),
+    n_genes_total = nrow(obs),
+    truth_depths  = colSums(truth)
+  )
+
+  path <- dataset_paths(id)$prepared
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(prepared, path)
+  message("Saved ", id, ": ", length(observed_genes), " observed genes (of ",
+          nrow(obs), ") x ", ncol(obs), " cells -> ", path)
+  invisible(prepared)
+}
+
+# ---------------------------------------------------------------------
+# downsample_to_depths: Down-sample deep cells to match a set of shallower depths
+#
+# Rank matching: the deepest cell is down-sampled to the largest target depth,
+# the second deepest to the second largest, and so on. Ties in cell depth are
+# broken by column order (earlier columns get the smaller target).
+#
+# Arguments:
+#   - counts: genes x cells matrix (or sparse Matrix) of deep counts
+#   - target_depths: numeric vector of depths to match, one per cell (any order)
+#   - seed: random seed, set right before down-sampling
+#
+# Returns: down-sampled genes x cells matrix (same class as returned by
+#   DropletUtils::downsampleMatrix)
+# ---------------------------------------------------------------------
+downsample_to_depths <- function(counts, target_depths, seed = 13) {
+  depths <- colSums(counts)
+  stopifnot(length(depths) == length(target_depths))
+
+  # Down-sampling proportion for each cell (in column order), by rank matching
+  prop_vec <- sort(target_depths)[rank(depths, ties.method = "first")] / depths
+
+  # Proportions must be in (0, 1]
+  stopifnot(all(prop_vec > 0 & prop_vec <= 1))
+
+  # Down-sample
+  set.seed(seed)
+  downsampleMatrix(counts, prop_vec, bycol = TRUE)
+}
+
+# ---------------------------------------------------------------------
+# render_dataset: Run the analysis for one dataset
+#
+# Renders notebooks/analysis.Rmd for this dataset, producing reports/<id>.html,
+# plots in plots/<id>/, and results in results/<id>/. Estimates already saved in
+# results/<id>/estimates.RDS are reused unless rerun = TRUE.
+#
+# Arguments:
+#   - id: dataset id (its preparation notebook must have been run first)
+#   - rerun: if TRUE, recompute all estimates instead of reusing saved ones
+#
+# Returns: path to the rendered report (invisibly)
+# ---------------------------------------------------------------------
+render_dataset <- function(id, rerun = FALSE) {
+  paths <- dataset_paths(id)
+  if (!file.exists(paths$prepared)) {
+    stop("No prepared data for \"", id, "\" (", paths$prepared, "). ",
+         "Run its preparation notebook first.")
+  }
+  message("Rendering analysis for ", id, " ...")
+  rmarkdown::render(here::here("notebooks", "analysis.Rmd"),
+                    params            = list(id = id, rerun = rerun),
+                    output_file       = basename(paths$report),
+                    output_dir        = dirname(paths$report),
+                    knit_root_dir     = here::here(),
+                    intermediates_dir = tempdir(),
+                    envir             = new.env(),
+                    quiet             = TRUE)
+  invisible(paths$report)
+}
+
+# =====================================================================
+# 5. HELPER FUNCTIONS
 # =====================================================================
 
 # ----- General helpers ------------------------------------------------

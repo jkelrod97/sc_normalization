@@ -1,12 +1,16 @@
 ---
-title: "SC Normalization notebook B: SymSim simulated data"
+title: "SC Normalization prep notebook B: SymSim simulated data"
 output: html_notebook
 ---
 
 In this project, we compare several single-cell normalization methods.
 
-Each notebook tests the methods on a different data set. In this second notebook,
-we consider simulated data generated with SymSim (Zhang et al. 2019).
+Each dataset has a preparation notebook like this one, which builds the dataset's
+"true" and "observed" counts and saves them. The analysis itself (estimates, distances,
+and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
+
+In this second notebook, we prepare simulated data generated with SymSim (Zhang et al. 2019).
+The dataset id is `symsim` (see `datasets.R`).
 
 SymSim is an R package developed by the Yosef lab at UC Berkeley. It simulates scRNA-seq data
 in two steps. First, it generates "true" transcript counts for each cell using a kinetic model of gene expression.
@@ -16,7 +20,7 @@ to turn these into "observed" counts.
 To evaluate these methods, we treat the simulated true counts as the "true counts" and the simulated
 observed counts as our "measured counts". Unlike with real data, here we know the ground truth exactly.
 
-We begin by loading necessary packages, setting the project path, sourcing custom functions,
+We begin by loading necessary packages, sourcing custom functions,
 and increasing the allowed memory.
 
 ```{r}
@@ -24,11 +28,8 @@ and increasing the allowed memory.
 library(dplyr)
 library(SymSim)
 
-# Set project path
-project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
-
 # Source custom functions
-source(paste0(project_path, "/sc_normalization_functions.R"))
+source(here::here("sc_normalization_functions.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
@@ -84,74 +85,12 @@ rownames(true_counts_res$counts) <- gene_names
 colnames(true_counts_res$counts) <- cell_names
 ```
 
-Let's get names of observed genes and filter to only include these. Also get version of ground truth with only these genes.
+Finally, we save the observed and true counts for analysis. `save_prepared()` keeps only the observed genes, converts the true counts to proportions, and saves both to `results/symsim/prepared.RDS`.
 
 ```{r}
-# Get observed genes
-observed_genes <- rownames(observed_counts$counts)[rowSums(observed_counts$counts) != 0]
-# Subset observed data to only include these genes
-obs <- Matrix(observed_counts$counts[observed_genes, ])
-# Subset ground proportions to only include these genes
-gp <- cell_props(true_counts_res$counts[observed_genes, ])
+save_prepared("symsim",
+              obs = Matrix(observed_counts$counts),
+              truth = true_counts_res$counts)
 ```
 
-Let's get our estimates from the observed data.
-
-```{r}
-# Note: To use preloaded estimates, uncomment the lines reading in the RDS file along with the "preload" argument in get_estimates. Otherwise, all estimates will be recalculated.
-
-# estimates <- readRDS(paste0(project_path, "/data/B_SymSim/RDS_files/estimates.RDS"))
-estimates <- get_estimates(obs,
-                            # preload = estimates,
-                           sanity_counts_path = paste0(project_path, "/data/B_SymSim/sanity/symsim.txt"),
-                           sanity_out_dir = paste0(project_path, "/data/B_SymSim/sanity/output"))
-saveRDS(estimates, paste0(project_path, "/data/B_SymSim/RDS_files/estimates.RDS"))
-```
-
-Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
-
-```{r}
-df <- get_distances(gp, estimates)
-```
-
-Plot it
-
-```{r}
-distance_plots <- plot_distances(df, add_to_title = "SymSim data")
-
-# Take a look
-distance_plots
-
-# Save as png
-png_path <- paste0(project_path, "/plots/B_SymSim/")
-mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
-```
-
-We also generate plots with a reduced set of estimators for visual simplicity.
-
-```{r}
-# Map names of estimators to better names for plotting
-name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
-              eb = "Empirical Bayes", bayNorm_mean = "bayNorm", SAVER = "SAVER",
-              glmpca_1 = "GLM-PCA (L = 1)", glmpca_100 = "GLM-PCA \n(L = 100)     ",
-              NewWave_1 = "NewWave (L = 1)", NewWave_20 = "NewWave (L = 20)",
-              laplace = "Laplace")
-
-# Pare down estimators and rename
-df_pared <- df %>%
-  filter(estimator %in% names(name_map)) %>%
-  mutate(estimator = factor(name_map[estimator], levels = name_map))
-
-# Recode colors
-estimator_colors_pared <- estimator_colors[names(name_map)]
-names(estimator_colors_pared) <- name_map
-
-# Get pared down plots
-pared_plots <- plot_distances(df_pared, add_to_title = "SymSim data", COLORS = estimator_colors_pared)
-
-# Take a look
-pared_plots
-
-# Save as png
-mapply(save_plot, PLOT = pared_plots, NAME = names(pared_plots), MoreArgs = list(path = png_path, suffix = "_pared"), SIMPLIFY = F)
-```
+To run the analysis, use `render_dataset("symsim")` (or `run_all.R`).

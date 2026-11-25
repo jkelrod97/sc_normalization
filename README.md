@@ -1,5 +1,57 @@
 Code to accompany "Benchmarking scRNA-seq normalization methods for accurate gene expression proportion recovery" (Elrod & Townes, 2026)
 
-Custom R functions used for this analysis are in sc_normalization_functions.R. 
+## File structure
 
-R Markdown notebooks are stored in the notebooks folder. Notebook 0 generates a summary of the whole analysis. Each remaining notebook corresponds to a different dataset. 
+```
+sc_normalization/
+├── sc_normalization_functions.R   Custom R functions: estimators, distances, plotting, and the dataset pipeline
+├── datasets.R                     List of datasets and their settings (one entry per dataset id)
+├── run_all.R                      Runs the analysis for every dataset (or just some)
+└── notebooks/
+    ├── 0_writeup.Rmd              Summary of the whole analysis
+    ├── analysis.Rmd               The analysis, run once per dataset
+    └── prep/                      One preparation notebook per dataset
+        ├── A_cta_seq.Rmd          CTA-seq (Fahrenberger et al. 2025): ids cta_seq_10x and cta_seq_downsampled
+        ├── B_symsim.Rmd           SymSim simulated data: id symsim
+        ├── C_zeisel.Rmd           Zeisel et al. (2015) mouse cortex and hippocampus: id zeisel
+        ├── D_hj_ss3.Rmd           Hagemann-Jensen et al. (2020) Smart-seq3 PBMCs: id hj_ss3
+        └── E_flash_seq.Rmd        Hahaut et al. (2022) FLASH-seq retinal organoids: id flash_seq
+```
+
+These folders are created locally when the analysis runs, and are not tracked in this repository:
+
+```
+├── data/<dataset>/        Original data (orig_data/) and intermediate files from preparation (prep_files/)
+├── results/<id>/          Prepared data, estimates, distances, and Sanity files for each dataset
+├── plots/<id>/            Plots for each dataset (*_pared.png use the reduced set of estimators)
+└── reports/<id>.html      The analysis report for each dataset
+```
+
+Old files are kept in `_archive` folders.
+
+## How the analysis is organized
+
+Each dataset goes through two steps:
+
+1. **Preparation** (`notebooks/prep/`): one notebook per dataset loads the data, does QC, and builds the "true" and "observed" counts (for example, by down-sampling deeply sequenced cells). It ends with `save_prepared()`, which saves them to `results/<id>/prepared.RDS`.
+2. **Analysis** (`notebooks/analysis.Rmd`): the same notebook runs on every dataset. It computes every estimator, the distances to the ground truth, and the plots, and produces one report per dataset.
+
+Each dataset has an id (listed in `datasets.R`), which names its folders in `results/`, `plots/`, and `reports/`.
+
+## Running the analysis
+
+Run each dataset's preparation notebook first. Then, from the project folder:
+
+```
+Rscript run_all.R                  # all datasets
+Rscript run_all.R zeisel hj_ss3    # only these datasets
+Rscript run_all.R --rerun zeisel   # recompute all estimates for zeisel
+```
+
+or, from R, `render_dataset("zeisel")`. Estimates already saved for a dataset are reused, so only missing estimators are computed unless `--rerun` (or `rerun = TRUE`) is given.
+
+## Adding a dataset
+
+1. Write a preparation notebook in `notebooks/prep/` that ends with `save_prepared("<id>", obs = <observed counts>, truth = <true counts>)`
+2. Add an entry for `<id>` to `datasets.R`
+3. Run the preparation notebook, then `Rscript run_all.R <id>`

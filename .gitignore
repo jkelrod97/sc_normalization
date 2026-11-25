@@ -10,6 +10,8 @@ data/
 *.DS_Store
 scratchwork/
 plots/
+results/
+reports/
 *.png
 *.PNG
 empirical_bayes_practice/

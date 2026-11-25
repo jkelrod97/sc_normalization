@@ -1,0 +1,140 @@
+---
+title: "SC Normalization analysis: `r params$id`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+params:
+  id: "symsim"
+  rerun: FALSE
+---
+
+In this project, we compare several single-cell normalization methods.
+
+This notebook runs the same analysis on every dataset. Each dataset is first prepared by its own notebook in `notebooks/prep/`, which saves the observed counts and ground truth with `save_prepared()`. Here, we estimate cell-wise proportions with every method, compare them to the ground truth, and plot the results.
+
+To run this notebook for one dataset, use `render_dataset("<id>")`, or run `run_all.R` for all datasets. The dataset ids are listed in `datasets.R`.
+
+We begin by sourcing custom functions (which load the packages we need) and the list of datasets, and increasing the allowed memory.
+
+```{r setup, message = FALSE, warning = FALSE}
+# Source custom functions and the list of datasets
+source(here::here("sc_normalization_functions.R"))
+source(here::here("datasets.R"))
+
+# Increase memory max
+mem.maxVSize(2000000)
+
+# Settings and file paths for this dataset
+ds <- get_dataset(params$id)
+paths <- dataset_paths(params$id)
+
+# Show plots at the size they are saved
+knitr::opts_chunk$set(fig.width = 20, fig.height = 10, out.width = "100%")
+```
+
+## Dataset: `r ds$title`
+
+Prepared by `notebooks/prep/`*`r ds$prep`*.
+
+```{r load-data}
+# Load observed counts and ground-truth proportions (observed genes only)
+prepared <- readRDS(paths$prepared)
+obs <- prepared$obs
+gp <- prepared$gp
+
+# Size of the dataset
+cat(nrow(obs), "observed genes (of", prepared$n_genes_total, "total) x", ncol(obs), "cells\n")
+
+# Library depths of the ground truth and observed counts
+quantile(prepared$truth_depths)
+quantile(colSums(obs))
+
+# Sparsity of the observed counts
+quantile(sparsity(obs))
+```
+
+## Estimates
+
+Estimates already saved for this dataset are reused, so only missing estimators are computed. To recompute everything, use `render_dataset("`r params$id`", rerun = TRUE)`.
+
+```{r estimates}
+# Reuse saved estimates unless rerun = TRUE
+preload <- if (!params$rerun && file.exists(paths$estimates)) readRDS(paths$estimates) else NULL
+if (!is.null(preload)) cat("Reusing saved estimates for:", paste(names(preload), collapse = ", "), "\n")
+
+# Get estimates (skips any already in preload)
+dir.create(paths$sanity_out, recursive = TRUE, showWarnings = FALSE)
+estimates <- get_estimates(obs,
+                           preload = preload,
+                           sanity_counts_path = paths$sanity_counts,
+                           sanity_out_dir = paths$sanity_out,
+                           excluded = ds$excluded)
+
+# Save as RDS
+saveRDS(estimates, paths$estimates)
+
+# Estimators in this run, and any that failed
+cat("Estimators:", paste(names(estimates), collapse = ", "), "\n")
+if (!is.null(attr(estimates, "failures"))) print(attr(estimates, "failures"))
+```
+
+## Distances
+
+Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
+
+```{r distances}
+df <- get_distances(gp, estimates)
+
+# Save as RDS
+saveRDS(df, paths$distances)
+
+# Median of each distance, by estimator
+df %>%
+  group_by(estimator) %>%
+  summarise(across(c(tv_dist, sq_hellinger_dist, KL_div), median)) %>%
+  arrange(tv_dist) %>%
+  knitr::kable(digits = 4, caption = "Median distance by estimator (sorted by TV distance)")
+```
+
+## Plots: all estimators
+
+```{r plots}
+distance_plots <- plot_distances(df, add_to_title = ds$title)
+
+# Take a look
+distance_plots
+
+# Save as png
+dir.create(paths$plots, recursive = TRUE, showWarnings = FALSE)
+invisible(mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots),
+                 MoreArgs = list(path = paste0(paths$plots, "/"))))
+```
+
+## Plots: reduced set of estimators
+
+We also generate plots with a reduced set of estimators for visual simplicity. The reduced set is the same for every dataset (see `pare_estimators()`).
+
+```{r pared-plots}
+# Pare down estimators and rename
+pared <- pare_estimators(df)
+
+# Get pared down plots
+pared_plots <- plot_distances(pared$df, add_to_title = ds$title, COLORS = pared$colors)
+
+# Take a look
+pared_plots
+
+# Save as png
+invisible(mapply(save_plot, PLOT = pared_plots, NAME = names(pared_plots),
+                 MoreArgs = list(path = paste0(paths$plots, "/"), suffix = "_pared")))
+```
+
+## Reproducibility
+
+```{r session-info}
+cat("Dataset id:", params$id, "\n")
+cat("Rendered:", format(Sys.time()), "\n")
+cat("Random seed (reset before each estimator):", formals(get_estimates)$seed, "\n")
+sessionInfo()
+```

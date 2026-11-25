@@ -1,15 +1,18 @@
 ---
-title: "SC Normalization notebook D: Hagemann-Jensen et al. (2020) Smart-seq3, human PBMCs (observed genes only)"
+title: "SC Normalization prep notebook D: Hagemann-Jensen et al. (2020) Smart-seq3, human PBMCs"
 output: html_notebook
 ---
 
 In this project, we compare several single-cell normalization methods. 
 
-Each notebook tests the methods on a different data set. In this fourth notebook, 
-we consider smartseq-3 PBMC data from Hagemann-Jensen et al. (2020). This is
-the original smartseq-3 paper.
+Each dataset has a preparation notebook like this one, which builds the dataset's
+"true" and "observed" counts and saves them. The analysis itself (estimates, distances,
+and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 
-We begin by loading necessary packages, setting the project path, sourcing custom functions,
+In this fourth notebook, we prepare smartseq-3 PBMC data from Hagemann-Jensen et al. (2020). This is
+the original smartseq-3 paper. The dataset id is `hj_ss3` (see `datasets.R`).
+
+We begin by loading necessary packages, sourcing custom functions,
 and increasing the allowed memory. 
 
 ```{r}
@@ -18,14 +21,11 @@ library(dplyr)
 library(Seurat)
 library(scater)
 
-# Set project path
-project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
-
-# Path to RDS files for this notebook
-rds_path <- paste0(project_path, "/data/HJ_ss3/RDS_files")
+# Path to intermediate RDS files for this notebook
+prep_path <- here::here("data", "hj_ss3", "prep_files")
 
 # Source custom functions
-source(paste0(project_path, "/sc_normalization_functions.R"))
+source(here::here("sc_normalization_functions.R"))
 
 # Increase memory max
 mem.maxVSize(2000000)
@@ -35,7 +35,7 @@ Load in smart-seq3 data.
 
 ```{r}
 # Path to data
-path_to_HJ_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/")
+path_to_HJ_dat <- paste0(here::here("data", "hj_ss3", "orig_data"), "/")
 
 # Load in Smart-seq3 data
 ss3 <- read.table(paste0(path_to_HJ_dat, "HCA.UMIcounts.PBMC.txt"),
@@ -67,7 +67,7 @@ We filter out unexpressed genes and do some basic QC (removing low quality cells
 
 ```{r}
 # Path to data
-path_to_tenx_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/tenx/")
+path_to_tenx_dat <- paste0(here::here("data", "hj_ss3", "orig_data", "tenx"), "/")
 
 # # Load in 10x data
 # tenx <- Read10X(path_to_tenx_dat)
@@ -119,9 +119,9 @@ path_to_tenx_dat <- paste0(project_path, "/data/HJ_ss3/orig_data/tenx/")
 #     RunUMAP(dims = 1:20)
 # 
 # 
-# saveRDS(tenx_obj, paste0(rds_path, "/tenx_obj.RDS"))
+# saveRDS(tenx_obj, paste0(prep_path, "/tenx_obj.RDS"))
 #
-# tenx_obj <- readRDS(paste0(rds_path, "/tenx_obj.RDS"))
+# tenx_obj <- readRDS(paste0(prep_path, "/tenx_obj.RDS"))
 ```
 
 We annotate the 10x cells.
@@ -201,9 +201,9 @@ We annotate the 10x cells.
 # )
 # 
 # # Save as RDS
-# saveRDS(tenx_obj, paste0(rds_path, "/tenx_obj_1.RDS"))
+# saveRDS(tenx_obj, paste0(prep_path, "/tenx_obj_1.RDS"))
 
-tenx_obj <- readRDS(paste0(rds_path, "/tenx_obj_1.RDS"))
+tenx_obj <- readRDS(paste0(prep_path, "/tenx_obj_1.RDS"))
 
 # # We recode ss3 cell types to match, and remove cell types that we don't see in the tenx data.
 # ss3_obj <- subset(ss3_obj, !(original_annotation %in% c("HEK",
@@ -227,9 +227,9 @@ tenx_obj <- readRDS(paste0(rds_path, "/tenx_obj_1.RDS"))
 #   )
 # )
 # 
-# saveRDS(ss3_obj, paste0(rds_path, "/ss3_obj.RDS"))
+# saveRDS(ss3_obj, paste0(prep_path, "/ss3_obj.RDS"))
 
-ss3_obj <- readRDS(paste0(rds_path, "/ss3_obj.RDS"))
+ss3_obj <- readRDS(paste0(prep_path, "/ss3_obj.RDS"))
 ```
 
 We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells.
@@ -241,127 +241,31 @@ ss3_idx <- which(colSums(ss3_obj@assays$RNA$counts) > 15000)
 # Extract
 ss3_samp <- ss3_obj[, ss3_idx]
 
-# Save as RDS
-saveRDS(ss3_samp, paste0(rds_path, "/ss3_samp.RDS"))
-
-# Read in RDS
-ss3_samp <- readRDS(paste0(rds_path, "/ss3_samp.RDS"))
-
 # Get the shallowest 10x cells: exactly as many as there are ss3 cells
 # (order() avoids picking up extra cells when depths are tied)
 tenx_idx <- order(colSums(tenx_obj@assays$RNA$counts))[seq_along(ss3_idx)]
 
 # Now take sample cells from tenx
 tenx_samp <- tenx_obj[, tenx_idx]
-
-# Save RDS
-saveRDS(tenx_samp, paste0(rds_path, "/tenx_samp.RDS"))
-
-# Read in RDS
-tenx_samp <- readRDS(paste0(rds_path, "/tenx_samp.RDS"))
 ```
 
 Now, we downsample.
 
 ```{r}
-# Library depths
-ss3_depths <- colSums(ss3_samp@assays$RNA$counts)
+# 10x library depths (the depths to match)
 tenx_depths <- colSums(tenx_samp@assays$RNA$counts)
-stopifnot(length(ss3_depths) == length(tenx_depths))
 
-# Vector to store downsampling proportion (in ss3_samp column order)
-# Rank matching: the deepest ss3 cell gets the deepest 10x depth, and so on
-prop_vec <- sort(tenx_depths)[rank(ss3_depths, ties.method = "first")] / ss3_depths
-
-# Proportions must be in (0, 1]
-stopifnot(all(prop_vec > 0 & prop_vec <= 1))
-
-# Down-sample
-set.seed(13) # For reproducibility
-ss3_downsampled <- downsampleMatrix(ss3_samp@assays$RNA$counts,
-                                    prop_vec,
-                                    bycol = TRUE)
-
-# Save as RDS
-saveRDS(ss3_downsampled, paste0(rds_path, "/ss3_downsampled.RDS"))
-
-# Load in RDS
-ss3_downsampled <- readRDS(paste0(rds_path, "/ss3_downsampled.RDS"))
+# Down-sample by rank matching: the deepest ss3 cell gets the deepest 10x depth,
+# and so on (see downsample_to_depths())
+ss3_downsampled <- downsample_to_depths(ss3_samp@assays$RNA$counts, tenx_depths)
 ```
 
-Get observed genes, and filter observed counts and ground proportions to only include these.
+Finally, we save the observed and true counts for analysis. `save_prepared()` keeps only the observed genes, converts the true counts to proportions, and saves both to `results/hj_ss3/prepared.RDS`.
 
 ```{r}
-# Observed genes in down-sampled Smart-seq3 data
-observed_genes <- get_observed_genes(ss3_downsampled)
-
-# Get ground-truth proportions only for genes observed in down-sampled Smart-seq3 data
-gp <- ss3_samp@assays$RNA$counts[observed_genes, ] %>% cell_props()
-
-# Get down-sampled Smart-seq3 counts only for genes observed in down-sampled Smart-seq3 data
-ss3_downsampled <- ss3_downsampled[observed_genes, ]
+save_prepared("hj_ss3",
+              obs = ss3_downsampled,
+              truth = ss3_samp@assays$RNA$counts)
 ```
 
-Get estimates
-
-```{r}
-# Read in RDS with estimates
-# Note: To use preloaded estimates, uncomment the lines reading in the RDS file along with the "preload" argument in get_estimates. Otherwise, all estimates will be recalculated.
-# estimates <- readRDS(paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
-
-estimates <- get_estimates(ss3_downsampled,
-                           # preload = estimates,
-                           sanity_counts_path = paste0(project_path, "/data/HJ_ss3/sanity/ss3_downsampled.txt"),
-                           sanity_out_dir = paste0(project_path, "/data/HJ_ss3/sanity/output/"))
-
-# Save as RDS
-saveRDS(estimates, paste0(project_path, "/data/HJ_ss3/RDS_files/estimates.RDS"))
-```
-
-Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
-
-```{r}
-df <- get_distances(gp, estimates)
-```
-
-Plot it
-
-```{r}
-distance_plots <- plot_distances(df, add_to_title = "HJ et al. Smartseq-3 data \n (downsampled to match 10x depths)")
-
-# Take a look
-distance_plots
-
-# Save as png
-png_path <- paste0(project_path, "/plots/HJ_ss3/")
-mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots), MoreArgs = list(path = png_path), SIMPLIFY = F)
-```
-
-We also generate plots with a reduced set of estimators for visual simplicity.
-
-```{r}
-# Map names of estimators to better names for plotting
-name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
-              eb = "Empirical Bayes", bayNorm_mean = "bayNorm", SAVER = "SAVER",
-              glmpca_1 = "GLM-PCA (L = 1)", glmpca_100 = "GLM-PCA \n(L = 100)     ",
-              NewWave_1 = "NewWave (L = 1)", NewWave_20 = "NewWave (L = 20)",
-              laplace = "Laplace")
-
-# Pare down estimators and rename
-df_pared <- df %>%
-  filter(estimator %in% names(name_map)) %>%
-  mutate(estimator = factor(name_map[estimator], levels = name_map))
-
-# Recode colors
-estimator_colors_pared <- estimator_colors[names(name_map)]
-names(estimator_colors_pared) <- name_map
-
-# Get pared down plots
-pared_plots <- plot_distances(df_pared, add_to_title = "HJ et al. Smartseq-3 data \n (low-depth downsampling)", COLORS = estimator_colors_pared)
-
-# Take a look
-pared_plots
-
-# Save as png
-mapply(save_plot, PLOT = pared_plots, NAME = names(pared_plots), MoreArgs = list(path = png_path, suffix = "_pared"), SIMPLIFY = F)
-```
+To run the analysis, use `render_dataset("hj_ss3")` (or `run_all.R`).

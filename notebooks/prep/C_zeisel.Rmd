@@ -1,0 +1,129 @@
+---
+title: "SC Normalization prep notebook C: Zeisel et al. (2015), mouse cortex and hippocampus"
+output: html_notebook
+---
+
+In this project, we compare several single-cell normalization methods. 
+
+Each dataset has a preparation notebook like this one, which builds the dataset's
+"true" and "observed" counts and saves them. The analysis itself (estimates, distances,
+and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
+
+In this third notebook, we prepare mouse cortex and hippocampus scRNA-seq data from Zeisel et al. 2015.
+The dataset id is `zeisel` (see `datasets.R`).
+
+We begin by loading necessary packages, sourcing custom functions,
+and increasing the allowed memory. 
+
+```{r}
+# Load packages
+library(dplyr)
+library(scater)
+
+# Source custom functions
+source(here::here("sc_normalization_functions.R"))
+
+# Increase memory max
+mem.maxVSize(2000000)
+```
+
+Load in data.
+
+```{r}
+# Load package
+library(scRNAseq)
+
+# Get dataset as SingleCellExperiment object
+sce <- ZeiselBrainData()
+```
+
+Let's do some basic QC (removing low quality cells) before we pick our high- and low-depth cells.
+
+We compute the QC metrics with scater directly on the SingleCellExperiment, rather than through a Seurat object, because Seurat would rename the gene names that contain underscores.
+
+```{r}
+# Mitochondrial genes (mouse genes use the lowercase "mt-" prefix)
+mt_genes <- grep("^mt-", rownames(sce), value = TRUE)
+
+# Calculate QC metrics for each cell:
+#    - sum: total number of RNA transcripts detected per cell (nCount_RNA)
+#    - detected: number of unique genes expressed per cell (nFeature_RNA)
+#    - subsets_mt_percent: percentage of counts from mitochondrial genes (percent.mt)
+qc <- perCellQCMetrics(sce, subsets = list(mt = mt_genes))
+colData(sce) <- cbind(colData(sce), qc)
+
+# Take a look
+plotColData(sce, y = "detected")
+plotColData(sce, y = "sum")
+plotColData(sce, y = "subsets_mt_percent")
+
+# Identify cells as "outliers" if median absolute deviation for these metrics >= 3
+qc.nCount_RNA <- isOutlier(sce$sum, log = TRUE, type = "both")
+qc.nFeature_RNA <- isOutlier(sce$detected, log = TRUE, type = "both")
+qc.percent.mt <- isOutlier(sce$subsets_mt_percent, log = FALSE, type = "higher")
+
+# Indicator for whether a cell is an outlier by at least one of these metrics
+outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
+
+# How many cells do we have before filtering?
+print(paste0("cells before filtering: ", ncol(sce))) # 3005
+
+# Remove outliers
+sce <- sce[, !outlier_status]
+
+# How many cells do we have after filtering?
+print(paste0("cells after filtering: ", ncol(sce))) # 2874
+
+# Check plots again
+plotColData(sce, y = "detected")
+plotColData(sce, y = "sum")
+plotColData(sce, y = "subsets_mt_percent")
+```
+
+Now, we pick the high-depth cells (our "true counts") and the low-depth cells (whose depths we will mimic).
+
+```{r}
+# Extract counts matrix
+zeisel_counts <- as.matrix(counts(sce))
+
+# Get the top 200 cells (according to total RNA count)
+zeisel_top_200_cells <- 
+  zeisel_counts %>%
+    colSums() %>%
+    sort(decreasing = TRUE) %>%
+    head(200) %>%
+    names()
+zeisel_top_200_counts <- zeisel_counts[, zeisel_top_200_cells]
+
+# Filter out unexpressed genes
+expressed_genes <- rownames(zeisel_top_200_counts)[rowSums(zeisel_top_200_counts) > 0]
+zeisel_top_200_counts <- zeisel_top_200_counts[expressed_genes, ]
+
+# Now, get the shallowest 200 depths
+zeisel_bottom_200_depths <-
+  zeisel_counts %>%
+  colSums() %>%
+  sort(decreasing = FALSE) %>%
+  head(200)
+```
+
+Now, we downsample the high-depth cells to match the depths of the low-depth cells.
+
+```{r}
+# Down-sample by rank matching: the deepest cell is paired with the deepest of
+# the shallow cells, and so on (see downsample_to_depths())
+zeisel_downsampled <- downsample_to_depths(zeisel_top_200_counts, zeisel_bottom_200_depths)
+
+# Check that downsampled depths match the low-depth cells
+stopifnot(all(sort(colSums(zeisel_downsampled)) == sort(zeisel_bottom_200_depths)))
+```
+
+Finally, we save the observed and true counts for analysis. `save_prepared()` keeps only the observed genes, converts the true counts to proportions, and saves both to `results/zeisel/prepared.RDS`.
+
+```{r}
+save_prepared("zeisel",
+              obs = zeisel_downsampled,
+              truth = zeisel_top_200_counts)
+```
+
+To run the analysis, use `render_dataset("zeisel")` (or `run_all.R`).

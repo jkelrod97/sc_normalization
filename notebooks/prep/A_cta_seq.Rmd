@@ -1,0 +1,151 @@
+---
+title: "SC Normalization prep notebook A: CTA-seq"
+output: html_notebook
+---
+
+In this project, we compare several single-cell normalization methods. 
+
+Each dataset has a preparation notebook like this one, which builds the dataset's
+"true" and "observed" counts and saves them. The analysis itself (estimates, distances,
+and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
+
+In this first notebook, we prepare CTA-seq data from Fahrenberger et al. (2025).
+
+To evaluate these methods, we consider two different settings, each saved as its own
+dataset (see `datasets.R`):
+
+1.    (`cta_seq_10x`) We treat the ultra-deep sequenced cells as the "true counts." We
+then extract these same 18 cells from the typical sequencing counts as our "measured counts".  
+2.    (`cta_seq_downsampled`) We treat the ultra-deep sequenced cells as the "true counts." We
+then down-sample each of these 18 cells to match its library depth in the 10x data.
+
+We want to compare the results from the two settings above. We want to know if 10x capture efficiency 
+is truly random, or if it might differ by gene. If it is truly random, 1. and 2. should provide similar results.
+
+We begin by loading necessary packages, sourcing custom functions,
+and increasing the allowed memory. 
+
+```{r}
+# Load packages
+library(dplyr)
+library(DropletUtils)
+library(rstatix) # used in the (commented-out) chi-squared test below
+
+# Path to data for this notebook
+cta_path <- here::here("data", "cta_seq")
+
+# Source custom functions
+source(here::here("sc_normalization_functions.R"))
+
+# Increase memory max
+mem.maxVSize(2000000)
+```
+
+Now, we load in the CTA-seq data (18 cells) and the typically sequenced data (20,215 cells). 
+
+In setting 1, we extract the 18 cells measured by CTA-seq from the typical 10x run so that we can directly compare the two sequencing runs.
+
+For setting 2, we down-sample the CTA-seq data such that the library depth of each cell matches its library depth in the 10x data. Since each cell was measured by both technologies, the down-sampling proportion for cell a is simply (10x depth of cell a) / (CTA-seq depth of cell a).
+
+```{r}
+# Load in ultra-deep sequenced cells (18)
+cta_seq_deep <- readRDS(file.path(cta_path, "orig_data", "GSM8302824_umi_tools_corrected_deep_counts.RDS")) %>%
+  tibble::column_to_rownames(var = names(.)[1]) %>%
+  as.matrix()
+
+######## SETTING 1
+# Load in typically sequenced cells (20,215)
+cta_seq_typical <- data.table::fread(
+  file.path(cta_path, "orig_data", "GSM8302823_cta-seq_typical.csv.gz"),
+  sep = ";",
+  data.table = FALSE  # return a regular data.frame
+) %>%
+  tibble::column_to_rownames(var = names(.)[1]) %>%
+  as.matrix() %>%
+  `colnames<-`(gsub("\\.", "-", colnames(.)))
+
+# Pull 18 cells from CTA-seq experiment out of typical run
+cta_seq_typical_small <- cta_seq_typical %>%
+  .[rownames(cta_seq_deep), colnames(cta_seq_deep)]
+
+########  SETTING 2
+# Library depths for each cell (columns of both matrices are in the same order)
+deep_depths <- colSums(cta_seq_deep)
+typical_depths <- colSums(cta_seq_typical_small)
+
+# Take a look at the library depths
+
+# CTA-seq depths range from 16,049-94,440
+quantile(deep_depths)
+# 10X depths range from 1,805-13,878
+quantile(typical_depths)
+
+# Down-sampling proportion for each cell: 10x depth / CTA-seq depth
+prop_vec <- typical_depths / deep_depths
+# Down-sampling proportions range from 0.03-0.28
+quantile(prop_vec)
+
+# Proportions must be in (0, 1]
+stopifnot(all(prop_vec > 0 & prop_vec <= 1))
+
+# Down-sample each cell to its 10x depth
+set.seed(13) # For reproducibility
+downsampled_cta_seq <- downsampleMatrix(cta_seq_deep,
+                                        prop_vec,
+                                        bycol = TRUE) %>%
+  as.matrix()
+
+# Check that depths now match 10x depths (up to rounding)
+plot(colSums(downsampled_cta_seq) ~ typical_depths)
+abline(0, 1)
+
+# Compare sparsity by cell: ultra-deep, 10x, and down-sampled CTA-seq
+
+# CTA-seq sparsity: 0.39-0.73
+quantile(sparsity(cta_seq_deep))
+# 10x sparsity: 0.76-0.94
+quantile(sparsity(cta_seq_typical_small))
+# Down-sampled CTA-seq sparsity: 0.73-0.93
+quantile(sparsity(downsampled_cta_seq))
+```
+
+Finally, we save the observed and true counts for each setting. `save_prepared()` keeps only the genes observed in that setting, converts the true counts to proportions, and saves both to `results/<id>/prepared.RDS`.
+
+```{r}
+# Setting 1: 10x counts as observed data
+save_prepared("cta_seq_10x",
+              obs = cta_seq_typical_small,
+              truth = cta_seq_deep)
+
+# Setting 2: down-sampled CTA-seq counts as observed data
+save_prepared("cta_seq_downsampled",
+              obs = downsampled_cta_seq,
+              truth = cta_seq_deep)
+```
+
+To run the analysis, use `render_dataset("cta_seq_10x")` and `render_dataset("cta_seq_downsampled")` (or `run_all.R`).
+
+An additional question: We are curious as to whether 10x capture is truly random, or whether it may differ depending on the gene. 
+
+To investigate this, we perform a Chi-squared goodness-of-fit test on each pair of CTA-seq and 10x proportions.
+
+Since many of our counts are small, the Chi-squared distribution may not be a good fit. To get around this problem, we build our own distribution of Chi-squared statistics (Monte Carlo approach) after sampling from the expected CTA-seq proportions, and then calculate the p-value for the observed counts using this distribution. For all but one cell, we fail to reject the null (that the 10x data is a random sample from the 'ground truth' CTA-seq distribution).
+
+```{r}
+# chisq_test_output <-
+#   mapply(function(tenx_cell, cta_cell){
+#     obs_gen <- cta_cell[cta_cell != 0] %>% names()
+#     tenx_cell <- tenx_cell[obs_gen]; cta_cell <- cta_cell[obs_gen]
+#     chisq_test(x = tenx_cell, p = cta_cell, rescale.p = T, simulate.p.value = T)},
+#          asplit(cta_seq_typical_small, 2),
+#          asplit(cell_props(cta_seq_deep), 2), SIMPLIFY = F)
+# 
+# # Save as txt
+# sink(file.path(cta_path, "goodness_of_fit", "chisq_test.txt"))
+# 
+# # Print
+# chisq_test_output %>% lapply(print)
+# 
+# # Close the connection
+# sink(NULL)
+```
