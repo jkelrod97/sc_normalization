@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization notebook 0: Write-up (observed genes only)"
+title: "SC Normalization notebook 0: Write-up"
 output:
   pdf_document: default
   html_notebook: default
