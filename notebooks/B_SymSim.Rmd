@@ -43,13 +43,32 @@ ngenes <- 8000
 ncells <- 200
 
 # Simulate true counts
+#    - evf_type = "one.population": all cells come from a single homogeneous
+#      population (no distinct cell types or trajectories)
+#    - Sigma = 0.4: standard deviation of the cell-level "extrinsic variability
+#      factors" (EVFs) that drive cell-to-cell variation in expression
+#      (0.4 is the SymSim default)
+#    - randseed = 0: random seed used internally by SymSim
+# Returns a list: [[1]] true counts (genes x cells), [[2]] gene-level metadata,
+# [[3]] cell-level metadata, [[4]] the kinetic parameters used for each gene
 true_counts_res <- SimulateTrueCounts(ncells_total=ncells, ngenes=ngenes, evf_type="one.population", Sigma=0.4, randseed=0)
 
+# Load SymSim's built-in pool of real gene lengths (needed to model gene-length
+# bias during amplification and sequencing)
 data(gene_len_pool)
 # Set seed explicitly so gene lengths and observed counts are reproducible
 # (rather than relying on SimulateTrueCounts' internal set.seed)
 set.seed(13)
+# Assign a length to each simulated gene
 gene_len <- sample(gene_len_pool, ngenes, replace = FALSE)
+
+# Simulate observed counts by applying the technical steps of a real experiment
+# (mRNA capture, amplification, sequencing) to the true counts
+#    - protocol = "UMI": mimic a UMI-based protocol (like 10x), so PCR
+#      duplicates are collapsed and we count molecules rather than reads
+#    - alpha_mean / alpha_sd: mean and std of each cell's mRNA capture
+#      efficiency (on average, 10% of transcripts are captured)
+#    - depth_mean / depth_sd: mean and std of each cell's sequencing depth
 observed_counts <- True2ObservedCounts(true_counts=true_counts_res[[1]], meta_cell=true_counts_res[[3]], protocol="UMI", alpha_mean=0.1, alpha_sd=0.05, gene_len=gene_len, depth_mean=1e5, depth_sd=3e3)
 
 # Let's name our genes and cells
