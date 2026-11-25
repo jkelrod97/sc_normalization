@@ -1,9 +1,9 @@
 # Functions for comparing single-cell normalization methods.
 #
 # Some functions are adapted from the Python code accompanying Han et al. (2025),
-# https://arxiv.org/abs/2509.07355: KL_div, emp_count, the NPMLE functions
-# (estimate_NPMLE through likelihood_matrix), and estimate_GT_modified_fast.
-# Each is marked "Adapted from Han et al. (2025)" below.
+# https://arxiv.org/abs/2509.07355: KL_div, emp_count, estimate_NPMLE and its
+# helper functions, and estimate_GT_modified_fast. Each is marked
+# "Adapted from Han et al. (2025)" below.
 #
 # Several other estimators are wrappers around existing methods: bayNorm, SAVER,
 # Sanity, fastglmpca (GLM-PCA), and NewWave.
@@ -20,356 +20,43 @@ library(Matrix)
 library(fastglmpca)
 library(NewWave)
 
-# KL divergence (in bits)
-# Adapted from Han et al. (2025): KL_div
-KL_div <- function(P, Q) {
-  if (any(Q == 0)) {
-    stop("Q contains zeros. Our intention is to only consider nonzero estimates.")
-  } else {
-    # We only consider genes that are true non-zeros
-    # (True zeros contribute ~0 to KL divergence)
-    mask <- (P > 0)
-    # Return KL divergence
-    return (P[mask] %*%  log2(P[mask] / Q[mask]))
-  }
-}
-
-# KL divergence for matrix
-KL_div_mat <- function(PMAT, QMAT) {
-  # Get KL divergence for each cell
-  out_vec <- sapply(seq_len(ncol(PMAT)), function(j) KL_div(PMAT[, j], QMAT[, j]))
-  # Restore cell IDs
-  names(out_vec) <- colnames(PMAT)
-  # Return
-  out_vec
-}
-
-# Warn if the columns of PMAT or QMAT do not sum to 1
-check_col_sums <- function(PMAT, QMAT) {
-  if (any(round(colSums(PMAT), 5) != 1)) {
-    warning("Columns of PMAT do not sum to 1")
-  }
-  if (any(round(colSums(QMAT), 5) != 1)) {
-    warning("Columns of QMAT do not sum to 1")
-  }
-}
-
-# TV distance (over matrices)
-TV_dist_mat <- function(PMAT, QMAT, WARNING = T) {
-  if (WARNING) check_col_sums(PMAT, QMAT)
-  # Cell-wise TV distance
-  0.5 * colSums(abs(PMAT - QMAT))
-}
-
-# H^2 distance (over matrices)
-hellinger_sq_mat <- function(PMAT, QMAT, WARNING = T) {
-  if (WARNING) check_col_sums(PMAT, QMAT)
-  # Cell-wise Hellinger^2 distance
-  0.5 * colSums((sqrt(PMAT) - sqrt(QMAT))^2)
-}
-
-# Return the frequency of each count
-# Adapted from Han et al. (2025): emp_count
-emp_count <- function(obs) {
-  tab <- table(obs)
-  tab[order(as.numeric(names(tab)))]
-}
-
-# laplace_scaled
-# Equivalent to exponentiating Seurat's NormalizeData() output, log1p(x / depth * 1e4),
-# and renormalizing: scale each cell to 10,000 counts, add a pseudocount of 1,
-# then convert to proportions
-estimate_laplace_scaled <- function(mat, scale.factor = 1e4) {
-  mat <- as.matrix(mat)
-  cell_props(sweep(mat, 2, colSums(mat) / scale.factor, "/") + 1)
-}
+# Contents:
+#   1. Estimators                  get_estimates, then each estimator in the
+#                                  order get_estimates runs them
+#   2. Distances and divergences   get_distances, TV, squared Hellinger, KL
+#   3. Plotting                    plot_distances, plot_helper, save_plot,
+#                                  estimator_colors
+#   4. Helper functions            general, estimator, distance, and NPMLE helpers
 
 # =====================================================================
-# NPMLE
-# Adapted from Han et al. (2025): estimate_NPMLE and the helper functions
-# below it, through likelihood_matrix (bayes_rule, npmle_poisson_fw,
-# merge_atoms_weights, get_mu_npmle_new, get_mu_npmle_EM, update_atoms_new,
-# FOC_function, mixture_density, avg_loglikelihood, likelihood_matrix)
-# =====================================================================
-estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
-  # Empirical count table (frequency of each unique count)
-  emp <- emp_count(N_obs)
-  # Get unique elements
-  unique_elements <- emp %>% names() %>% as.numeric()
-  # Get counts for each unique element
-  counts <- emp %>% c() %>% setNames(NULL)
-  # Fit the NPMLE prior. progress_tol = 1e-8 (rather than smaller) so the early
-  # stop in npmle_poisson_fw() can trigger: smaller values sit below optim()'s
-  # numerical drift once the log-likelihood has plateaued.
-  res <- npmle_poisson_fw(counts, unique_elements, weight_tol = 1e-6, atom_tol = 1e-5, progress_tol = 1e-8, iter_max = 20, verbose = verbose)
-  lambdas_npmle1 <- res$atoms_best; mu0_npmle1 <- res$weights_best
-  regfunc_npmle1 <- bayes_rule(lambdas_npmle1, mu0_npmle1, N_obs)
-  regfunc_npmle1[N_obs == 0] <- regfunc_npmle1[N_obs == 0] + smoothing_zero # smoothing the estimated probability for unseens
-  return ( (regfunc_npmle1 / sum(regfunc_npmle1)) %>% setNames(names(N_obs)))
-}
-
-bayes_rule <- function(prior_atoms, prior_weights, obs) {
-  # Get unique observations
-  unique_obs <- sort(unique(obs))
-  # Indices of raw observations that map to unique observations
-  inverse_indices <- match(obs, unique_obs)
-  # Initialize Bayes estimate
-  bayes_estimate <- rep(0, length(unique_obs))
-  # Keep positive atoms only
-  prior_atoms_pos <- prior_atoms[prior_atoms > 0]
-  # Keep weights for positive atoms only
-  prior_weights_pos <- prior_weights[prior_atoms > 0]
-  # Loop over unique observations
-  for (i in 1:length(unique_obs)) {
-    # Unique observation at index i
-    y <- unique_obs[i]
-    # For zeros
-    if (y == 0) {
-      bayes_estimate[i] <- sum(prior_weights * exp(-prior_atoms) * prior_atoms) / sum(prior_weights * exp(-prior_atoms))
-    } else {
-      num_log <- -prior_atoms_pos + (y + 1) * log(prior_atoms_pos)
-      denom_log <- -prior_atoms_pos + y * log(prior_atoms_pos)
-      num_log_max <- max(num_log)
-      bayes_estimate[i] <- sum(prior_weights_pos * exp(num_log - num_log_max)) / sum(prior_weights_pos * exp(denom_log - num_log_max))
-    }
-  }
-  return(bayes_estimate[inverse_indices])
-}
-
-
-npmle_poisson_fw <- function(counts, unique_elements, weight_tol = 1e-6, atom_tol = 1e-6, progress_tol = 1e-6, iter_max = 20, verbose = TRUE) {
-  sample_size <- sum(counts)
-  
-  # Initialize with empirical distribution
-  atoms <- unique_elements
-  weights <- counts / sample_size
-  
-  atoms_best <- atoms
-  weights_best <- weights
-  
-  obj <- avg_loglikelihood(atoms, weights, unique_elements, counts)
-  
-  iter <- 0
-  if (verbose) {
-    print(paste0("Initial average LL = ", obj))
-  }
-  
-  while (iter < iter_max) {
-    # Update atoms by discovering a new one
-    atoms <- update_atoms_new(atoms, weights, counts, unique_elements, verbose)
-    res_w <- get_mu_npmle_new(atoms, weights, unique_elements, counts/sum(counts))
-    if (!res_w$success) {
-      # SWITCH TO EM if FW failed
-      weights <- get_mu_npmle_EM(atoms, weights, unique_elements, counts/sum(counts), EM_iter = 20000)
-    } else {
-      weights <- res_w$weights
-    }
-
-    # merge atoms that are too close to each other
-    maw <- merge_atoms_weights(atoms,weights,atom_tol)
-    atoms <- maw$merged_atoms; weights <- maw$merged_weights
-
-    # Drop atoms with tiny weights
-    mask <- weights >= weight_tol
-    atoms <- atoms[mask]
-    weights <- weights[mask]
-    
-    obj_new <- avg_loglikelihood(atoms, weights, unique_elements, counts)
-    
-    # Record this iteration's improvement before obj is updated below,
-    # so we can test it against progress_tol further down
-    improved <- obj_new - obj
-    
-    if (obj_new > obj) {
-      atoms_best <- atoms
-      weights_best <- weights
-      obj <- obj_new
-    }
-    
-    # check stopping criterion
-    iter <- iter + 1
-    if (verbose) {
-      print(paste0("iteration ", iter, ", average LL = ", obj_new))
-    }
-    
-    # Stop early once an iteration improves the objective by less than
-    # progress_tol (i.e., the log-likelihood has plateaued)
-    if (improved < progress_tol) break
-    
-  }
-  
-  return(list(atoms_best = atoms_best,
-              weights_best = weights_best))
-}
-
-merge_atoms_weights <- function(atoms, weights, atom_tol = 1e-3) {
-  merged_atoms <- atoms[1]
-  merged_weights <- weights[1]
-  
-  if (length(atoms) > 1) {
-    for (i in 2:length(atoms)) {
-      if (atoms[i] - tail(merged_atoms, 1) < atom_tol) {
-        # Combine the weights and update the position to the larger atom
-        merged_weights[length(merged_weights)] <- merged_weights[length(merged_weights)] + weights[i]
-        merged_atoms[length(merged_atoms)] <- atoms[i]
-      } else {
-        # Otherwise, keep the current atom and weight
-        merged_atoms <- c(merged_atoms, atoms[i])
-        merged_weights <- c(merged_weights, weights[i])
-      }
-    }
-  }
-  return(list(merged_atoms = merged_atoms,
-              merged_weights = merged_weights))
-}
-
-get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
-  m <- length(lambdas)
-  
-  if (length(mu0) != m) {
-    # Number of lambdas has changed, reinit mu0
-    mu0 <- rep(1, m) / m
-  }
-  
-  # Precompute the Poisson likelihood matrix once, outside target()/jac().
-  # It depends only on Xs and lambdas, which are fixed for the whole optim()
-  # call (only mu varies), so there is no need to rebuild it on every evaluation.
-  #   M  = P(Xs | lambdas), dim (length(Xs) x m)   -- used by jac()
-  #   Mt = t(M),            dim (m x length(Xs))   -- used by target()/jac()
-  M  <- outer(Xs, lambdas, dpois)
-  Mt <- t(M)
-  
-  # define target
-  target <- function(mu) {
-    # Negative average log-likelihood (small constants avoid log(0))
-    mup <- mu + 1e-10
-    ret <- log(mup %*% Mt + 1e-20) %*% matrix(Phat)
-    return (-(ret - log(sum(mup))))
-  }
-  
-  # define jac
-  jac <- function(mu) {
-    # Gradient of target() with respect to mu
-    mup <- mu + 1e-10
-    ret <- (Phat / (mup %*% Mt + 1e-20)) %*% M - (1 / sum(mup))
-    return ( -ret)
-  }
-  
-  
-  result <- optim(fn = target,
-                  par = mu0,
-                  method = "L-BFGS-B",
-                  gr = jac,
-                  lower = rep(0, m),
-                  upper = rep(Inf, m),
-                  control = list(
-                    pgtol = 1e-6,      # matches scipy gtol (from tol=1e-6)
-                    factr = 1e7,       # matches scipy default ftol ≈ 2.22e-9
-                    lmm   = 10,        # matches scipy maxcor=10
-                    maxit = 15000      # matches scipy default maxiter
-                  ))
-  
-  return(list(success = (result$convergence == 0),
-              weights = result$par / sum(result$par)))
-  }
-
-get_mu_npmle_EM <- function(lambdas, mu0, Xs, Phat, EM_iter = 20000, tol = 1e-10) {
-  m <- length(lambdas)
-  if (length(mu0) != m) mu0 <- rep(1, m) / m
-  A <- likelihood_matrix(lambdas, Xs)        # (n_unique, m)
-  Phat <- Phat / sum(Phat)
-  mu <- mu0
-  for (i in 1:EM_iter) {
-    Amu <- as.vector(A %*% mu)
-    mu_new <- as.vector(t(A) %*% (Phat / Amu)) * mu
-    # Stop early once the weights have stopped changing
-    converged <- max(abs(mu_new - mu)) < tol
-    mu <- mu_new
-    if (converged) break
-  }
-  mu / sum(mu)
-}
-
-update_atoms_new <- function(atoms, weights, counts, unique_elements, verbose = FALSE) {
-  x <- seq(from = 0, to = max(unique_elements), length.out = (10 * max(unique_elements))) 
-  y <- FOC_function(x, atoms, weights, counts, unique_elements)
-  new_atom <- x[which.max(y)]
-  
-  if (verbose) {
-    print(paste0("max FOC: ", max(y)))
-  }
-  
-  if (!(new_atom %in% atoms)) {
-    new_atoms <- c(atoms, new_atom)
-  } else {
-    new_atoms = atoms
-  }
-  return (sort(new_atoms))
-}
-
-FOC_function <- function(theta, atoms, weights, counts, unique_elements) {
-  fitted_mixture <- mixture_density(atoms, weights, unique_elements)
-  poisson_pmfs <- outer(unique_elements, theta, dpois)
-  results <- (counts / (fitted_mixture + 1e-50)) %*% poisson_pmfs / sum(counts)
-  return (results)
-} 
-
-mixture_density <- function(prior_atoms, prior_weights, obs) {
-  mixture_values <- prior_weights %*% t(outer(obs, prior_atoms, dpois))
-  return (mixture_values)
-}
-
-avg_loglikelihood <- function(atoms, weights, unique_elements, counts) {
-  sample_size <- sum(counts)
-  A <- likelihood_matrix(atoms, unique_elements)
-  if (any(is.nan(A))) {
-    stop("A contains NaN values")
-  }
-  obj <- matrix(counts, nrow = 1) %*% log(1e-99 + A %*% as.matrix(weights)) / sample_size
-  return (obj)
-}
-
-likelihood_matrix <- function(atoms, unique_elements) {
-  outer(unique_elements, atoms, dpois)
-}
-# =====================================================================
-# End of NPMLE functions adapted from Han et al. (2025)
+# 1. ESTIMATORS
+# get_estimates runs every estimator on a counts matrix. The estimators
+# follow in the order get_estimates runs them.
 # =====================================================================
 
-# Modified Good-Turing
-# Adapted from Han et al. (2025): estimate_GT_modified, vectorized over the
-# unique counts for speed
-# If t > freq(t + 1), return the empirical count t; otherwise return the
-# (add-one smoothed) GT estimate. A t + 1 that is never observed has freq 0.
-estimate_GT_modified_fast <- function(N_obs) {
-  # Frequencies of each unique count
-  PX <- emp_count(N_obs)
-  # Unique counts only
-  counts <- as.numeric(names(PX))          
-  
-  # Vectorized GT over the UNIQUE counts (rather than N_obs)
-  # For each observed unique count t, get the frequency of t + 1
-  next_ct  <- c(PX[as.character(counts + 1)])
-  # If t + 1 is never observed, its frequency is 0 (as in Han et al.'s PX.get(t + 1, 0))
-  next_ct[is.na(next_ct)] <- 0
-  # Frequency of each observed unique count t
-  this_ct  <- PX[as.character(counts)]      # P(t)
-  # Logical indicating whether to use the empirical count (if t > freq(t + 1))
-  use_emp  <- counts > next_ct
-  
-  # Get GT value for all unique counts
-  gt_val   <- ((next_ct + 1) / this_ct) * (counts + 1)
-  # Replace with empirical count if specified
-  est_by_count <- ifelse(use_emp, counts, gt_val)
-  names(est_by_count) <- as.character(counts)
-  
-  # Map each observation back to its count's estimate
-  regfunc_robbins <- est_by_count[as.character(N_obs)] %>% setNames(NULL)
-  # Turn into proportion
-  (regfunc_robbins / sum(regfunc_robbins)) %>% setNames(names(N_obs))
-}
-
-# Function that gets all estimates for a matrix
+# ---------------------------------------------------------------------
+# get_estimates: Run every estimator on a counts matrix and collect the results
+#
+# Each estimator runs only if it is not already in `preload` and not in
+# `excluded`. An estimator that errors is skipped (and recorded) rather than
+# stopping the run. Estimators that return exact zeros are dropped, and a
+# ready-to-paste `excluded` vector is printed for the next run.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - preload: optional named list of estimates from a previous run (as returned
+#       by get_estimates); these estimators are not recomputed
+#   - sanity_bin: path to the Sanity binary
+#   - sanity_counts_path: file path to save counts for Sanity (including .txt extension)
+#   - sanity_out_dir: path to the Sanity output folder
+#   - excluded: character vector of estimator names to skip,
+#       e.g. c("glmpca_50", "glmpca_100")
+#   - seed: random seed, reset before each estimator runs, so every estimator
+#       is reproducible regardless of which others were preloaded or skipped
+#
+# Returns: named list of genes x cells matrices of estimated proportions, one per
+#   estimator. If any estimator failed, attr(, "failures") holds the error messages.
+# ---------------------------------------------------------------------
 get_estimates <- function(mat,
                           preload = NULL,
                           sanity_bin = "/Users/juliaelrod/Sanity/bin/Sanity_macOS",
@@ -377,16 +64,6 @@ get_estimates <- function(mat,
                           sanity_out_dir,
                           excluded = character(0),
                           seed = 13) {
-  # Arguments:
-  # - mat: matrix of observed counts
-  # - sanity_bin: path to sanity bin
-  # - sanity_counts_path: path to save counts (including .txt extension) for sanity
-  # - sanity_out_dir: path to sanity output folder
-  # - excluded: character vector of estimator names to skip,
-  #   e.g. c("glmpca_50", "glmpca_100")
-  # - seed: random seed, reset before each estimator runs, so every estimator
-  #   is reproducible regardless of which others were preloaded or skipped
-  
   # Check preload
   if (!is.null(preload)) {
     if (!is.list(preload)) {
@@ -536,13 +213,116 @@ get_estimates <- function(mat,
   return (estimates)
 }
 
-estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
-  # Arguments:
-  # - mat: matrix of observed counts
-  # - sanity_bin: path to sanity bin
-  # - counts_path: file path to save counts (including .txt extension)
-  # - out_dir: path to save sanity output folder
+# ---------------------------------------------------------------------
+# estimate_laplace_scaled: Laplace (add-one) smoothing after scaling to a common depth
+#
+# Scale each cell to scale.factor counts, add a pseudocount of 1, then convert
+# to proportions. Equivalent to exponentiating Seurat's NormalizeData() output,
+# log1p(x / depth * scale.factor), and renormalizing.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - scale.factor: total counts each cell is scaled to before adding 1 (default 10,000)
+#
+# Returns: genes x cells matrix of estimated proportions (each column sums to 1)
+# ---------------------------------------------------------------------
+estimate_laplace_scaled <- function(mat, scale.factor = 1e4) {
+  mat <- as.matrix(mat)
+  cell_props(sweep(mat, 2, colSums(mat) / scale.factor, "/") + 1)
+}
+
+# ---------------------------------------------------------------------
+# estimate_GT_modified_fast: Modified Good-Turing estimate for one cell
+#
+# If t > freq(t + 1), use the empirical count t; otherwise use the (add-one
+# smoothed) Good-Turing estimate (freq(t + 1) + 1) / freq(t) * (t + 1). A t + 1
+# that is never observed has frequency 0. Computed once per unique count
+# (rather than once per gene) for speed.
+#
+# Adapted from Han et al. (2025): estimate_GT_modified
+#
+# Arguments:
+#   - N_obs: numeric vector of observed counts for one cell (one entry per gene)
+#
+# Returns: numeric vector of estimated proportions, same length and names as N_obs
+# ---------------------------------------------------------------------
+estimate_GT_modified_fast <- function(N_obs) {
+  # Frequencies of each unique count
+  PX <- emp_count(N_obs)
+  # Unique counts only
+  counts <- as.numeric(names(PX))          
   
+  # Vectorized GT over the UNIQUE counts (rather than N_obs)
+  # For each observed unique count t, get the frequency of t + 1
+  next_ct  <- c(PX[as.character(counts + 1)])
+  # If t + 1 is never observed, its frequency is 0 (as in Han et al.'s PX.get(t + 1, 0))
+  next_ct[is.na(next_ct)] <- 0
+  # Frequency of each observed unique count t
+  this_ct  <- PX[as.character(counts)]      # P(t)
+  # Logical indicating whether to use the empirical count (if t > freq(t + 1))
+  use_emp  <- counts > next_ct
+  
+  # Get GT value for all unique counts
+  gt_val   <- ((next_ct + 1) / this_ct) * (counts + 1)
+  # Replace with empirical count if specified
+  est_by_count <- ifelse(use_emp, counts, gt_val)
+  names(est_by_count) <- as.character(counts)
+  
+  # Map each observation back to its count's estimate
+  regfunc_robbins <- est_by_count[as.character(N_obs)] %>% setNames(NULL)
+  # Turn into proportion
+  (regfunc_robbins / sum(regfunc_robbins)) %>% setNames(names(N_obs))
+}
+
+# ---------------------------------------------------------------------
+# estimate_NPMLE: NPMLE (nonparametric maximum likelihood) empirical Bayes estimate for one cell
+#
+# Fits a discrete prior on the Poisson rates by NPMLE (npmle_poisson_fw), then
+# estimates each gene by its posterior mean under that prior (bayes_rule).
+#
+# Adapted from Han et al. (2025): estimate_NPMLE
+#
+# Arguments:
+#   - N_obs: numeric vector of observed counts for one cell (one entry per gene)
+#   - smoothing_zero: amount added to the estimates for zero counts before normalizing
+#   - verbose: if TRUE, print the log-likelihood at each iteration
+#
+# Returns: numeric vector of estimated proportions, same length and names as N_obs
+# ---------------------------------------------------------------------
+estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
+  # Empirical count table (frequency of each unique count)
+  emp <- emp_count(N_obs)
+  # Get unique elements
+  unique_elements <- emp %>% names() %>% as.numeric()
+  # Get counts for each unique element
+  counts <- emp %>% c() %>% setNames(NULL)
+  # Fit the NPMLE prior. progress_tol = 1e-8 (rather than smaller) so the early
+  # stop in npmle_poisson_fw() can trigger: smaller values sit below optim()'s
+  # numerical drift once the log-likelihood has plateaued.
+  res <- npmle_poisson_fw(counts, unique_elements, weight_tol = 1e-6, atom_tol = 1e-5, progress_tol = 1e-8, iter_max = 20, verbose = verbose)
+  lambdas_npmle1 <- res$atoms_best; mu0_npmle1 <- res$weights_best
+  regfunc_npmle1 <- bayes_rule(lambdas_npmle1, mu0_npmle1, N_obs)
+  regfunc_npmle1[N_obs == 0] <- regfunc_npmle1[N_obs == 0] + smoothing_zero # smoothing the estimated probability for unseens
+  return ( (regfunc_npmle1 / sum(regfunc_npmle1)) %>% setNames(names(N_obs)))
+}
+
+# ---------------------------------------------------------------------
+# estimate_sanity: Sanity estimate (runs the Sanity binary)
+#
+# Writes the counts to a text file, runs Sanity on it (4 threads), and reads back
+# the log transcription quotients. These are exponentiated and renormalized,
+# since Sanity's normalization does not quite sum to 1.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - sanity_bin: path to the Sanity binary
+#   - counts_path: file path to save counts (including .txt extension)
+#   - out_dir: path to the Sanity output folder (created if it doesn't exist)
+#
+# Returns: genes x cells matrix of estimated proportions, with 0 for any gene Sanity
+#   does not return
+# ---------------------------------------------------------------------
+estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
   # If out_dir doesn't exist, create it
   if(!dir.exists(out_dir)) {
     dir.create(out_dir)
@@ -580,25 +360,58 @@ estimate_sanity <- function(mat, sanity_bin, counts_path, out_dir) {
   return (full_mat)
 }
 
-# Fit a negative binomial to each cell's counts and return the size parameter r.
-# Under the Gamma-Poisson model, this is the prior Gamma shape alpha0 for that cell.
-fit_nb_alpha0 <- function(mat) {
-  pbapply(as.matrix(mat), 2, function(x) fitdistr(x, "negative binomial")$estimate[["size"]])
-}
-
-# Empirical Bayes shrinkage (Gamma-Poisson), with a separate prior for each cell.
-# The posterior mean for each gene is (y + alpha0) / (1 + beta0). beta0 is constant
-# within a cell, so it cancels when we normalize, and the estimated proportions
-# are just (y + alpha0) normalized.
+# ---------------------------------------------------------------------
+# estimate_eb: Empirical Bayes shrinkage (Gamma-Poisson), with a separate prior for each cell
+#
+# The posterior mean for each gene is (y + alpha0) / (1 + beta0). beta0 is
+# constant within a cell, so it cancels when we normalize, and the estimated
+# proportions are just (y + alpha0) normalized.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - alpha0: numeric vector of prior Gamma shapes, one per cell
+#       (default: fit_nb_alpha0(mat))
+#
+# Returns: genes x cells matrix of estimated proportions (each column sums to 1)
+# ---------------------------------------------------------------------
 estimate_eb <- function(mat, alpha0 = fit_nb_alpha0(mat)) {
   cell_props(sweep(as.matrix(mat), 2, alpha0, "+"))
 }
 
-# Same as estimate_eb, but with one global alpha0 (mean over cells) for all cells
+# ---------------------------------------------------------------------
+# estimate_eb_global_alpha: Empirical Bayes shrinkage with one global prior for all cells
+#
+# Same as estimate_eb, but every cell uses the same alpha0: the mean of the
+# per-cell alpha0 values.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - alpha0: numeric vector of prior Gamma shapes, one per cell; their mean is used
+#       (default: fit_nb_alpha0(mat))
+#
+# Returns: genes x cells matrix of estimated proportions (each column sums to 1)
+# ---------------------------------------------------------------------
 estimate_eb_global_alpha <- function(mat, alpha0 = fit_nb_alpha0(mat)) {
   cell_props(as.matrix(mat) + mean(alpha0))
 }
 
+# ---------------------------------------------------------------------
+# estimate_bayNorm: bayNorm estimate (posterior mean version)
+#
+# Runs bayNorm with per-cell capture efficiencies. By default each cell's capture
+# efficiency is `capture` scaled by its depth relative to the mean depth.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - Conditions: optional vector of condition labels, one per cell; if given,
+#       bayNorm is run separately within each condition
+#   - capture: mean capture efficiency
+#   - sqCapture: if TRUE, scale capture by the squared relative depth instead
+#   - flatCapture: if TRUE, use the same capture efficiency for every cell
+#       (takes precedence over sqCapture)
+#
+# Returns: genes x cells matrix of estimated proportions (each column sums to 1)
+# ---------------------------------------------------------------------
 estimate_bayNorm <- function(mat, Conditions = NULL, capture = 0.06, sqCapture = F, flatCapture = F) {
   # First calculate vector of B_js
   if (!sqCapture & !flatCapture) {
@@ -642,6 +455,20 @@ estimate_bayNorm <- function(mat, Conditions = NULL, capture = 0.06, sqCapture =
   out_norm
 }
 
+# ---------------------------------------------------------------------
+# estimate_saver: SAVER estimate
+#
+# Resets the parallel backend before and after running, so a failed run cannot
+# leave stale workers behind for the next call.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - Conditions: optional vector of condition labels, named by cell; if given,
+#       SAVER is run separately within each condition
+#   - CORES: number of cores for SAVER to use
+#
+# Returns: genes x cells matrix of estimated proportions (each column sums to 1)
+# ---------------------------------------------------------------------
 estimate_saver <- function(mat, Conditions = NULL, CORES = 4) {
   # Start from a known-clean parallel state
   # If a previous run (yours or someone else's) left a dead backend registered,
@@ -682,7 +509,17 @@ estimate_saver <- function(mat, Conditions = NULL, CORES = 4) {
   cell_props(est_mat)
 }
 
-
+# ---------------------------------------------------------------------
+# estimate_glmpca: GLM-PCA estimate (Poisson GLM-PCA via fastglmpca)
+#
+# Fits a Poisson GLM-PCA with K latent factors and returns the fitted means.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - K: number of latent factors
+#
+# Returns: genes x cells matrix of estimated proportions (each column sums to 1)
+# ---------------------------------------------------------------------
 estimate_glmpca <- function(mat, K) {
   # Initialize
   fit0 <- init_glmpca_pois(mat, K = K)
@@ -699,6 +536,18 @@ estimate_glmpca <- function(mat, K) {
   fitted_counts %>% cell_props()
 }
 
+# ---------------------------------------------------------------------
+# estimate_newWave: NewWave estimate
+#
+# Fits a NewWave (negative binomial) model with K latent factors and returns the
+# fitted means. Prints how long the fit took.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - K: number of latent factors
+#
+# Returns: genes x cells matrix of estimated proportions (each column sums to 1)
+# ---------------------------------------------------------------------
 estimate_newWave <- function(mat, K = 2) {
   # Start timer
   tic()
@@ -718,6 +567,18 @@ estimate_newWave <- function(mat, K = 2) {
   mu_norm
 }
 
+# ---------------------------------------------------------------------
+# estimate_bayNorm_NW: bayNorm-style posterior mean with a NewWave prior
+#
+# Uses a NewWave fit (K = 1) as the negative binomial prior on the true counts,
+# with capture efficiencies from bayNorm::BetaFun (mean 0.06). Each gene's
+# estimate is the posterior mean of its true count given the observed count.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#
+# Returns: genes x cells matrix of estimated proportions (each column sums to 1)
+# ---------------------------------------------------------------------
 estimate_bayNorm_NW <- function (mat) 
 {
     # Fit NewWave model
@@ -760,28 +621,25 @@ estimate_bayNorm_NW <- function (mat)
     p_mean
   }
 
-# Get cell-wise proportions
-cell_props <- function(mat) {
-  mat0 <- sweep(mat, 2, colSums(mat), "/")
-  # Set any NaNs to 0
-  mat0[is.nan(mat0)] <- 0
-  # Return
-  mat0
-}
+# =====================================================================
+# 2. DISTANCES AND DIVERGENCES
+# get_distances computes every distance for every estimator. The distance
+# functions follow in the order get_distances uses them.
+# =====================================================================
 
-
-# Get list of observed genes given a counts matrix
-get_observed_genes <- function(mat){rownames(mat)[(rowSums(mat) != 0)]}
-
-# Function that calculates cell-wise sparsity of a counts matrix (rounded to 2 decimal places)
-sparsity <- function(mat) {
-  round((1 - colMeans(mat != 0)), 2)
-}
-
-# Function to get distances
+# ---------------------------------------------------------------------
+# get_distances: Compute TV distance, squared Hellinger distance, and KL divergence
+# between the true proportions and each estimator, for every cell
+#
+# Arguments:
+#   - ground_proportions: genes x cells matrix of true proportions
+#   - estimates_list: named list of genes x cells matrices of estimated proportions
+#       (as returned by get_estimates)
+#
+# Returns: tibble with one row per estimator and cell, and columns cell_id, estimator,
+#   tv_dist, sq_hellinger_dist, and KL_div
+# ---------------------------------------------------------------------
 get_distances <- function(ground_proportions, estimates_list) {
-  # ground_proportions is a g x n matrix of true proportions for each gene/cell
-  # estimates_list is a list where each element is a g x n matrix containing estimates for ground_proportions
   if (!grepl("matrix", class(Matrix(ground_proportions)), ignore.case = T)) {
     stop("ground_proportions must be a matrix or sparse Matrix object.")
   }
@@ -813,9 +671,95 @@ get_distances <- function(ground_proportions, estimates_list) {
     reduce(full_join, by = c("cell_id", "estimator"))
 }
 
+# ---------------------------------------------------------------------
+# TV_dist_mat: Total variation distance for each cell (column)
+#
+# Arguments:
+#   - PMAT, QMAT: genes x cells matrices of proportions (same dimensions)
+#   - WARNING: if TRUE, warn when columns do not sum to 1
+#
+# Returns: numeric vector of TV distances, one per cell
+# ---------------------------------------------------------------------
+TV_dist_mat <- function(PMAT, QMAT, WARNING = T) {
+  if (WARNING) check_col_sums(PMAT, QMAT)
+  # Cell-wise TV distance
+  0.5 * colSums(abs(PMAT - QMAT))
+}
+
+# ---------------------------------------------------------------------
+# hellinger_sq_mat: Squared Hellinger distance for each cell (column)
+#
+# Arguments:
+#   - PMAT, QMAT: genes x cells matrices of proportions (same dimensions)
+#   - WARNING: if TRUE, warn when columns do not sum to 1
+#
+# Returns: numeric vector of squared Hellinger distances, one per cell
+# ---------------------------------------------------------------------
+hellinger_sq_mat <- function(PMAT, QMAT, WARNING = T) {
+  if (WARNING) check_col_sums(PMAT, QMAT)
+  # Cell-wise Hellinger^2 distance
+  0.5 * colSums((sqrt(PMAT) - sqrt(QMAT))^2)
+}
+
+# ---------------------------------------------------------------------
+# KL_div_mat: KL divergence KL(P || Q) for each cell (column)
+#
+# Arguments:
+#   - PMAT: genes x cells matrix of true proportions
+#   - QMAT: genes x cells matrix of estimated proportions (no zeros)
+#
+# Returns: numeric vector of KL divergences (in bits), one per cell, named by cell
+# ---------------------------------------------------------------------
+KL_div_mat <- function(PMAT, QMAT) {
+  # Get KL divergence for each cell
+  out_vec <- sapply(seq_len(ncol(PMAT)), function(j) KL_div(PMAT[, j], QMAT[, j]))
+  # Restore cell IDs
+  names(out_vec) <- colnames(PMAT)
+  # Return
+  out_vec
+}
+
+# ---------------------------------------------------------------------
+# KL_div: KL divergence KL(P || Q) for one cell, in bits
+#
+# Sums only over genes with P > 0 (true zeros contribute nothing). Stops with an
+# error if Q contains zeros, since we only consider nonzero estimates.
+#
+# Adapted from Han et al. (2025): KL_div
+#
+# Arguments:
+#   - P: numeric vector of true proportions
+#   - Q: numeric vector of estimated proportions, same length as P
+#
+# Returns: KL divergence (a 1 x 1 matrix)
+# ---------------------------------------------------------------------
+KL_div <- function(P, Q) {
+  if (any(Q == 0)) {
+    stop("Q contains zeros. Our intention is to only consider nonzero estimates.")
+  } else {
+    # We only consider genes that are true non-zeros
+    # (True zeros contribute ~0 to KL divergence)
+    mask <- (P > 0)
+    # Return KL divergence
+    return (P[mask] %*%  log2(P[mask] / Q[mask]))
+  }
+}
+
+# =====================================================================
+# 3. PLOTTING
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# plot_distances: Boxplots comparing the estimators on each distance
+#
+# Arguments:
+#   - df: data frame of distances (output of get_distances)
+#   - add_to_title: optional text added to the second line of each plot title
+#   - COLORS: named vector of fill colors, one per estimator
+#
+# Returns: list of three ggplots: tv_plot, sq_hellinger_plot, and KL_plot
+# ---------------------------------------------------------------------
 plot_distances <- function(df, add_to_title = NULL, COLORS = estimator_colors) {
-  # Input is the output from get_distances
-  
   # TV Distance
   tv_plot <- plot_helper(df,
                          estimator_string = "tv_dist",
@@ -843,6 +787,24 @@ plot_distances <- function(df, add_to_title = NULL, COLORS = estimator_colors) {
        "KL_plot" = KL_plot)
 }
 
+# ---------------------------------------------------------------------
+# plot_helper: Boxplot of one distance by estimator
+#
+# Estimators are ordered by their median distance. KL divergence is plotted
+# on a log10 scale.
+#
+# Arguments:
+#   - df: data frame of distances (output of get_distances)
+#   - estimator_string: name of the distance column to plot ("tv_dist",
+#       "sq_hellinger_dist", or "KL_div")
+#   - ylabel: y-axis label, also used in the title
+#   - add_to_title: optional text added to the second line of the title
+#   - COLORS: named vector of fill colors, one per estimator
+#   - angle: angle of the x-axis labels
+#   - x_axis_size: text size of the x-axis labels
+#
+# Returns: ggplot object
+# ---------------------------------------------------------------------
 plot_helper <- function(df, 
                         estimator_string,
                         ylabel,
@@ -869,22 +831,29 @@ plot_helper <- function(df,
   df_plot
 }
 
+# ---------------------------------------------------------------------
+# save_plot: Save a plot as a PNG
+#
+# Arguments:
+#   - PLOT: ggplot object
+#   - NAME: file name, without extension
+#   - path: folder to save in (ending in "/")
+#   - suffix: optional text appended to NAME
+#   - height, width: plot size in inches
+#
+# Returns: the saved file path (invisibly, from ggsave). The file is saved to
+#   paste0(path, NAME, suffix, ".png").
+# ---------------------------------------------------------------------
 save_plot <- function(PLOT, NAME, path, suffix = NULL, height = 10, width = 20){
   ggsave(paste0(path, NAME, suffix, ".png"), PLOT, height = height, width = width)
 }
 
-# Function to flatten list into data frame
-flatten_dist <- function(x, value_name) {
-  out <- imap(x, function(v, est) {
-    tibble(cell_id = names(v), estimator = est, value = unname(v))
-  }) |>
-    list_rbind()
-  names(out)[names(out) == "value"] <- value_name
-  out
-}
-
-# For plotting
-
+# ---------------------------------------------------------------------
+# estimator_colors: Default fill color for each estimator in the plots
+#
+# A named character vector (not a function), used as the default COLORS in
+# plot_distances and plot_helper.
+# ---------------------------------------------------------------------
 estimator_colors <- c(
   npmle       = "#1b9e77",
   laplace     = "#d95f02",
@@ -910,3 +879,494 @@ estimator_colors <- c(
   NewWave_20 = "slategray2",
   bayNorm_NW = "black"
 )
+
+# =====================================================================
+# 4. HELPER FUNCTIONS
+# =====================================================================
+
+# ----- General helpers ------------------------------------------------
+
+# ---------------------------------------------------------------------
+# cell_props: Convert counts to cell-wise proportions
+#
+# Divides each column by its sum. Cells with no counts (0 / 0 = NaN) are set to 0.
+#
+# Arguments:
+#   - mat: genes x cells matrix of counts (or other nonnegative values)
+#
+# Returns: genes x cells matrix of proportions
+# ---------------------------------------------------------------------
+cell_props <- function(mat) {
+  mat0 <- sweep(mat, 2, colSums(mat), "/")
+  # Set any NaNs to 0
+  mat0[is.nan(mat0)] <- 0
+  # Return
+  mat0
+}
+
+# ---------------------------------------------------------------------
+# get_observed_genes: Genes with at least one nonzero count
+#
+# Arguments:
+#   - mat: genes x cells matrix of counts, with gene names as row names
+#
+# Returns: character vector of gene names
+# ---------------------------------------------------------------------
+get_observed_genes <- function(mat){rownames(mat)[(rowSums(mat) != 0)]}
+
+# ---------------------------------------------------------------------
+# sparsity: Fraction of zero counts in each cell, rounded to 2 decimal places
+#
+# Arguments:
+#   - mat: genes x cells matrix of counts
+#
+# Returns: numeric vector, one value per cell
+# ---------------------------------------------------------------------
+sparsity <- function(mat) {
+  round((1 - colMeans(mat != 0)), 2)
+}
+
+# ---------------------------------------------------------------------
+# emp_count: Frequency of each unique count
+#
+# Adapted from Han et al. (2025): emp_count
+#
+# Arguments:
+#   - obs: numeric vector of counts
+#
+# Returns: table of frequencies, named by count and sorted by count
+# ---------------------------------------------------------------------
+emp_count <- function(obs) {
+  tab <- table(obs)
+  tab[order(as.numeric(names(tab)))]
+}
+
+# ----- Estimator helpers ----------------------------------------------
+
+# ---------------------------------------------------------------------
+# fit_nb_alpha0: Per-cell prior shape for the empirical Bayes estimators
+#
+# Fits a negative binomial to each cell's counts and returns the size parameter r.
+# Under the Gamma-Poisson model, this is the prior Gamma shape alpha0 for that cell.
+#
+# Arguments:
+#   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#
+# Returns: numeric vector of alpha0 values, one per cell
+# ---------------------------------------------------------------------
+fit_nb_alpha0 <- function(mat) {
+  pbapply(as.matrix(mat), 2, function(x) fitdistr(x, "negative binomial")$estimate[["size"]])
+}
+
+# ----- Distance helpers -----------------------------------------------
+
+# ---------------------------------------------------------------------
+# check_col_sums: Warn if the columns of PMAT or QMAT do not sum to 1 (to 5 decimal places)
+#
+# Arguments:
+#   - PMAT, QMAT: genes x cells matrices of proportions
+#
+# Returns: nothing; called for its warnings
+# ---------------------------------------------------------------------
+check_col_sums <- function(PMAT, QMAT) {
+  if (any(round(colSums(PMAT), 5) != 1)) {
+    warning("Columns of PMAT do not sum to 1")
+  }
+  if (any(round(colSums(QMAT), 5) != 1)) {
+    warning("Columns of QMAT do not sum to 1")
+  }
+}
+
+# ---------------------------------------------------------------------
+# flatten_dist: Turn a list of per-cell distances into a long data frame
+#
+# Arguments:
+#   - x: named list (one element per estimator) of numeric vectors named by cell
+#   - value_name: name for the distance column
+#
+# Returns: tibble with columns cell_id, estimator, and <value_name>
+# ---------------------------------------------------------------------
+flatten_dist <- function(x, value_name) {
+  out <- imap(x, function(v, est) {
+    tibble(cell_id = names(v), estimator = est, value = unname(v))
+  }) |>
+    list_rbind()
+  names(out)[names(out) == "value"] <- value_name
+  out
+}
+
+# ----- NPMLE helpers (used by estimate_NPMLE) -------------------------
+
+# ---------------------------------------------------------------------
+# npmle_poisson_fw: Fit the NPMLE of the prior on the Poisson rates
+#
+# Starts from the empirical distribution, then repeats: add the atom that most
+# improves the likelihood (update_atoms_new), re-optimize the weights
+# (get_mu_npmle_new, falling back to get_mu_npmle_EM), merge atoms that are
+# too close together, and drop atoms with tiny weights. Stops after iter_max
+# iterations or once the average log-likelihood improves by less than progress_tol.
+#
+# Adapted from Han et al. (2025): npmle_poisson_fw
+#
+# Arguments:
+#   - counts: frequency of each unique count
+#   - unique_elements: the unique counts, in the same order as counts
+#   - weight_tol: atoms with weight below this are dropped
+#   - atom_tol: atoms closer together than this are merged
+#   - progress_tol: stop once an iteration improves the average log-likelihood by less than this
+#   - iter_max: maximum number of iterations
+#   - verbose: if TRUE, print the log-likelihood at each iteration
+#
+# Returns: list with atoms_best and weights_best: the prior with the highest
+#   average log-likelihood
+# ---------------------------------------------------------------------
+npmle_poisson_fw <- function(counts, unique_elements, weight_tol = 1e-6, atom_tol = 1e-6, progress_tol = 1e-6, iter_max = 20, verbose = TRUE) {
+  sample_size <- sum(counts)
+  
+  # Initialize with empirical distribution
+  atoms <- unique_elements
+  weights <- counts / sample_size
+  
+  atoms_best <- atoms
+  weights_best <- weights
+  
+  obj <- avg_loglikelihood(atoms, weights, unique_elements, counts)
+  
+  iter <- 0
+  if (verbose) {
+    print(paste0("Initial average LL = ", obj))
+  }
+  
+  while (iter < iter_max) {
+    # Update atoms by discovering a new one
+    atoms <- update_atoms_new(atoms, weights, counts, unique_elements, verbose)
+    res_w <- get_mu_npmle_new(atoms, weights, unique_elements, counts/sum(counts))
+    if (!res_w$success) {
+      # SWITCH TO EM if FW failed
+      weights <- get_mu_npmle_EM(atoms, weights, unique_elements, counts/sum(counts), EM_iter = 20000)
+    } else {
+      weights <- res_w$weights
+    }
+
+    # merge atoms that are too close to each other
+    maw <- merge_atoms_weights(atoms,weights,atom_tol)
+    atoms <- maw$merged_atoms; weights <- maw$merged_weights
+
+    # Drop atoms with tiny weights
+    mask <- weights >= weight_tol
+    atoms <- atoms[mask]
+    weights <- weights[mask]
+    
+    obj_new <- avg_loglikelihood(atoms, weights, unique_elements, counts)
+    
+    # Record this iteration's improvement before obj is updated below,
+    # so we can test it against progress_tol further down
+    improved <- obj_new - obj
+    
+    if (obj_new > obj) {
+      atoms_best <- atoms
+      weights_best <- weights
+      obj <- obj_new
+    }
+    
+    # check stopping criterion
+    iter <- iter + 1
+    if (verbose) {
+      print(paste0("iteration ", iter, ", average LL = ", obj_new))
+    }
+    
+    # Stop early once an iteration improves the objective by less than
+    # progress_tol (i.e., the log-likelihood has plateaued)
+    if (improved < progress_tol) break
+    
+  }
+  
+  return(list(atoms_best = atoms_best,
+              weights_best = weights_best))
+}
+
+# ---------------------------------------------------------------------
+# update_atoms_new: Add one new atom to the prior
+#
+# Searches a grid of 10 * max(unique_elements) points on [0, max(unique_elements)]
+# and adds the point that maximizes the first-order condition (FOC_function).
+#
+# Adapted from Han et al. (2025): update_atoms_new
+#
+# Arguments:
+#   - atoms, weights: current prior atoms and weights
+#   - counts: frequency of each unique count
+#   - unique_elements: the unique counts
+#   - verbose: if TRUE, print the maximum FOC value
+#
+# Returns: sorted vector of atoms, including the new one (if it is not already present)
+# ---------------------------------------------------------------------
+update_atoms_new <- function(atoms, weights, counts, unique_elements, verbose = FALSE) {
+  x <- seq(from = 0, to = max(unique_elements), length.out = (10 * max(unique_elements))) 
+  y <- FOC_function(x, atoms, weights, counts, unique_elements)
+  new_atom <- x[which.max(y)]
+  
+  if (verbose) {
+    print(paste0("max FOC: ", max(y)))
+  }
+  
+  if (!(new_atom %in% atoms)) {
+    new_atoms <- c(atoms, new_atom)
+  } else {
+    new_atoms = atoms
+  }
+  return (sort(new_atoms))
+}
+
+# ---------------------------------------------------------------------
+# FOC_function: First-order condition for adding an atom at each theta
+#
+# For each candidate theta, the derivative of the average log-likelihood in the
+# direction of a point mass at theta (values above 1 mean adding it would help).
+#
+# Adapted from Han et al. (2025): FOC_function
+#
+# Arguments:
+#   - theta: numeric vector of candidate atoms
+#   - atoms, weights: current prior atoms and weights
+#   - counts: frequency of each unique count
+#   - unique_elements: the unique counts
+#
+# Returns: 1 x length(theta) matrix of FOC values
+# ---------------------------------------------------------------------
+FOC_function <- function(theta, atoms, weights, counts, unique_elements) {
+  fitted_mixture <- mixture_density(atoms, weights, unique_elements)
+  poisson_pmfs <- outer(unique_elements, theta, dpois)
+  results <- (counts / (fitted_mixture + 1e-50)) %*% poisson_pmfs / sum(counts)
+  return (results)
+} 
+
+# ---------------------------------------------------------------------
+# mixture_density: Poisson mixture probability at each observation
+#
+# Adapted from Han et al. (2025): mixture_density
+#
+# Arguments:
+#   - prior_atoms, prior_weights: prior atoms and weights
+#   - obs: numeric vector of counts
+#
+# Returns: 1 x length(obs) matrix of mixture probabilities
+# ---------------------------------------------------------------------
+mixture_density <- function(prior_atoms, prior_weights, obs) {
+  mixture_values <- prior_weights %*% t(outer(obs, prior_atoms, dpois))
+  return (mixture_values)
+}
+
+# ---------------------------------------------------------------------
+# get_mu_npmle_new: Optimize the prior weights for fixed atoms (L-BFGS-B)
+#
+# Maximizes the average log-likelihood over the weights with optim(), using
+# settings that match the scipy defaults in Han et al.'s code.
+#
+# Adapted from Han et al. (2025): get_mu_npmle_new
+#
+# Arguments:
+#   - lambdas: prior atoms (held fixed)
+#   - mu0: starting weights (reset to uniform if the number of atoms changed)
+#   - Xs: the unique counts
+#   - Phat: empirical proportion of each unique count
+#
+# Returns: list with success (TRUE if optim converged) and weights (normalized to sum to 1)
+# ---------------------------------------------------------------------
+get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
+  m <- length(lambdas)
+  
+  if (length(mu0) != m) {
+    # Number of lambdas has changed, reinit mu0
+    mu0 <- rep(1, m) / m
+  }
+  
+  # Precompute the Poisson likelihood matrix once, outside target()/jac().
+  # It depends only on Xs and lambdas, which are fixed for the whole optim()
+  # call (only mu varies), so there is no need to rebuild it on every evaluation.
+  #   M  = P(Xs | lambdas), dim (length(Xs) x m)   -- used by jac()
+  #   Mt = t(M),            dim (m x length(Xs))   -- used by target()/jac()
+  M  <- outer(Xs, lambdas, dpois)
+  Mt <- t(M)
+  
+  # define target
+  target <- function(mu) {
+    # Negative average log-likelihood (small constants avoid log(0))
+    mup <- mu + 1e-10
+    ret <- log(mup %*% Mt + 1e-20) %*% matrix(Phat)
+    return (-(ret - log(sum(mup))))
+  }
+  
+  # define jac
+  jac <- function(mu) {
+    # Gradient of target() with respect to mu
+    mup <- mu + 1e-10
+    ret <- (Phat / (mup %*% Mt + 1e-20)) %*% M - (1 / sum(mup))
+    return ( -ret)
+  }
+  
+  
+  result <- optim(fn = target,
+                  par = mu0,
+                  method = "L-BFGS-B",
+                  gr = jac,
+                  lower = rep(0, m),
+                  upper = rep(Inf, m),
+                  control = list(
+                    pgtol = 1e-6,      # matches scipy gtol (from tol=1e-6)
+                    factr = 1e7,       # matches scipy default ftol ≈ 2.22e-9
+                    lmm   = 10,        # matches scipy maxcor=10
+                    maxit = 15000      # matches scipy default maxiter
+                  ))
+  
+  return(list(success = (result$convergence == 0),
+              weights = result$par / sum(result$par)))
+  }
+
+# ---------------------------------------------------------------------
+# get_mu_npmle_EM: Optimize the prior weights for fixed atoms (EM)
+#
+# Fallback for when get_mu_npmle_new fails to converge.
+#
+# Adapted from Han et al. (2025): get_mu_npmle_EM
+#
+# Arguments:
+#   - lambdas: prior atoms (held fixed)
+#   - mu0: starting weights (reset to uniform if the number of atoms changed)
+#   - Xs: the unique counts
+#   - Phat: empirical proportion of each unique count
+#   - EM_iter: maximum number of EM iterations
+#   - tol: stop once no weight changes by more than this
+#
+# Returns: numeric vector of weights, normalized to sum to 1
+# ---------------------------------------------------------------------
+get_mu_npmle_EM <- function(lambdas, mu0, Xs, Phat, EM_iter = 20000, tol = 1e-10) {
+  m <- length(lambdas)
+  if (length(mu0) != m) mu0 <- rep(1, m) / m
+  A <- likelihood_matrix(lambdas, Xs)        # (n_unique, m)
+  Phat <- Phat / sum(Phat)
+  mu <- mu0
+  for (i in 1:EM_iter) {
+    Amu <- as.vector(A %*% mu)
+    mu_new <- as.vector(t(A) %*% (Phat / Amu)) * mu
+    # Stop early once the weights have stopped changing
+    converged <- max(abs(mu_new - mu)) < tol
+    mu <- mu_new
+    if (converged) break
+  }
+  mu / sum(mu)
+}
+
+# ---------------------------------------------------------------------
+# merge_atoms_weights: Merge atoms that are too close together
+#
+# Assumes atoms are sorted. Each atom within atom_tol of the previous kept atom is
+# merged into it: the weights are summed and the larger atom's position is kept.
+#
+# Adapted from Han et al. (2025): merge_atoms_weights
+#
+# Arguments:
+#   - atoms: sorted vector of prior atoms
+#   - weights: prior weights, in the same order as atoms
+#   - atom_tol: atoms closer together than this are merged
+#
+# Returns: list with merged_atoms and merged_weights
+# ---------------------------------------------------------------------
+merge_atoms_weights <- function(atoms, weights, atom_tol = 1e-3) {
+  merged_atoms <- atoms[1]
+  merged_weights <- weights[1]
+  
+  if (length(atoms) > 1) {
+    for (i in 2:length(atoms)) {
+      if (atoms[i] - tail(merged_atoms, 1) < atom_tol) {
+        # Combine the weights and update the position to the larger atom
+        merged_weights[length(merged_weights)] <- merged_weights[length(merged_weights)] + weights[i]
+        merged_atoms[length(merged_atoms)] <- atoms[i]
+      } else {
+        # Otherwise, keep the current atom and weight
+        merged_atoms <- c(merged_atoms, atoms[i])
+        merged_weights <- c(merged_weights, weights[i])
+      }
+    }
+  }
+  return(list(merged_atoms = merged_atoms,
+              merged_weights = merged_weights))
+}
+
+# ---------------------------------------------------------------------
+# avg_loglikelihood: Average log-likelihood of the observed counts under a Poisson mixture
+#
+# Adapted from Han et al. (2025): avg_loglikehood
+#
+# Arguments:
+#   - atoms, weights: prior atoms and weights
+#   - unique_elements: the unique counts
+#   - counts: frequency of each unique count
+#
+# Returns: average log-likelihood (a 1 x 1 matrix)
+# ---------------------------------------------------------------------
+avg_loglikelihood <- function(atoms, weights, unique_elements, counts) {
+  sample_size <- sum(counts)
+  A <- likelihood_matrix(atoms, unique_elements)
+  if (any(is.nan(A))) {
+    stop("A contains NaN values")
+  }
+  obj <- matrix(counts, nrow = 1) %*% log(1e-99 + A %*% as.matrix(weights)) / sample_size
+  return (obj)
+}
+
+# ---------------------------------------------------------------------
+# likelihood_matrix: Poisson probabilities P(X = x | lambda) for every count and atom
+#
+# Adapted from Han et al. (2025): likelihood_matrix
+#
+# Arguments:
+#   - atoms: prior atoms (Poisson rates)
+#   - unique_elements: the unique counts
+#
+# Returns: length(unique_elements) x length(atoms) matrix
+# ---------------------------------------------------------------------
+likelihood_matrix <- function(atoms, unique_elements) {
+  outer(unique_elements, atoms, dpois)
+}
+
+# ---------------------------------------------------------------------
+# bayes_rule: Posterior mean E[lambda | X = x] under a discrete prior
+#
+# Used by estimate_NPMLE to turn the fitted prior into estimates.
+#
+# Adapted from Han et al. (2025): bayes_rule
+#
+# Arguments:
+#   - prior_atoms, prior_weights: prior atoms and weights
+#   - obs: numeric vector of observed counts
+#
+# Returns: numeric vector of posterior means, same length as obs
+# ---------------------------------------------------------------------
+bayes_rule <- function(prior_atoms, prior_weights, obs) {
+  # Get unique observations
+  unique_obs <- sort(unique(obs))
+  # Indices of raw observations that map to unique observations
+  inverse_indices <- match(obs, unique_obs)
+  # Initialize Bayes estimate
+  bayes_estimate <- rep(0, length(unique_obs))
+  # Keep positive atoms only
+  prior_atoms_pos <- prior_atoms[prior_atoms > 0]
+  # Keep weights for positive atoms only
+  prior_weights_pos <- prior_weights[prior_atoms > 0]
+  # Loop over unique observations
+  for (i in 1:length(unique_obs)) {
+    # Unique observation at index i
+    y <- unique_obs[i]
+    # For zeros
+    if (y == 0) {
+      bayes_estimate[i] <- sum(prior_weights * exp(-prior_atoms) * prior_atoms) / sum(prior_weights * exp(-prior_atoms))
+    } else {
+      num_log <- -prior_atoms_pos + (y + 1) * log(prior_atoms_pos)
+      denom_log <- -prior_atoms_pos + y * log(prior_atoms_pos)
+      num_log_max <- max(num_log)
+      bayes_estimate[i] <- sum(prior_weights_pos * exp(num_log - num_log_max)) / sum(prior_weights_pos * exp(denom_log - num_log_max))
+    }
+  }
+  return(bayes_estimate[inverse_indices])
+}
