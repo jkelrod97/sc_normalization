@@ -107,6 +107,7 @@ estimates <- get_estimates(obs,
                            sanity_out_dir = paste0(project_path, "/data/B_SymSim/sanity/output"))
 saveRDS(estimates, paste0(project_path, "/data/B_SymSim/RDS_files/estimates.RDS"))
 ```
+
 Now, we calculate total variation distance, squared Hellinger distance, and KL divergence for each estimator / cell combination.
 
 ```{r}
@@ -145,6 +146,7 @@ df_pared <- df %>%
 estimator_colors_pared <- estimator_colors[names(name_map)]
 names(estimator_colors_pared) <- name_map
 
+# Get pared down plots
 pared_plots <- plot_distances(df_pared, add_to_title = "SymSim data", COLORS = estimator_colors_pared)
 
 # Take a look
