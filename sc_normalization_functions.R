@@ -1,4 +1,13 @@
-# Adapted from python code by Han et al. 2025 https://arxiv.org/abs/2509.07355
+# Functions for comparing single-cell normalization methods.
+#
+# Some functions are adapted from the Python code accompanying Han et al. (2025),
+# https://arxiv.org/abs/2509.07355 (npmle_original_python_code/KL_regret_new.py):
+# KL_div, emp_count, the NPMLE functions (estimate_NPMLE through
+# likelihood_matrix), and estimate_GT_modified_fast. Each is marked
+# "Adapted from Han et al. (2025)" below.
+#
+# Several other estimators are wrappers around existing methods: bayNorm, SAVER,
+# Sanity, fastglmpca (GLM-PCA), and NewWave.
 
 # Load packages
 library(pbapply)
@@ -12,7 +21,8 @@ library(Matrix)
 library(fastglmpca)
 library(NewWave)
 
-# KL divergence
+# KL divergence (in bits)
+# Adapted from Han et al. (2025): KL_div
 KL_div <- function(P, Q) {
   if (any(Q == 0)) {
     stop("Q contains zeros. Our intention is to only consider nonzero estimates.")
@@ -60,6 +70,7 @@ hellinger_sq_mat <- function(PMAT, QMAT, WARNING = T) {
 }
 
 # Return the frequency of each count
+# Adapted from Han et al. (2025): emp_count
 emp_count <- function(obs) {
   tab <- table(obs)
   tab[order(as.numeric(names(tab)))]
@@ -74,7 +85,13 @@ estimate_laplace_scaled <- function(mat, scale.factor = 1e4) {
   cell_props(sweep(mat, 2, colSums(mat) / scale.factor, "/") + 1)
 }
 
+# =====================================================================
 # NPMLE
+# Adapted from Han et al. (2025): estimate_NPMLE and the helper functions
+# below it, through likelihood_matrix (bayes_rule, npmle_poisson_fw,
+# merge_atoms_weights, get_mu_npmle_new, get_mu_npmle_EM, update_atoms_new,
+# FOC_function, mixture_density, avg_loglikelihood, likelihood_matrix)
+# =====================================================================
 estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
   # Empirical count table (frequency of each unique count)
   emp <- emp_count(N_obs)
@@ -316,10 +333,15 @@ avg_loglikelihood <- function(atoms, weights, unique_elements, counts) {
 likelihood_matrix <- function(atoms, unique_elements) {
   outer(unique_elements, atoms, dpois)
 }
-
+# =====================================================================
+# End of NPMLE functions adapted from Han et al. (2025)
+# =====================================================================
 
 # Modified Good-Turing
-# When there is no t + 1, or if t > freq(t + 1), return the empirical frequency
+# Adapted from Han et al. (2025): estimate_GT_modified, vectorized over the
+# unique counts for speed
+# If t > freq(t + 1), return the empirical count t; otherwise return the
+# (add-one smoothed) GT estimate. A t + 1 that is never observed has freq 0.
 estimate_GT_modified_fast <- function(N_obs) {
   # Frequencies of each unique count
   PX <- emp_count(N_obs)
@@ -327,13 +349,14 @@ estimate_GT_modified_fast <- function(N_obs) {
   counts <- as.numeric(names(PX))          
   
   # Vectorized GT over the UNIQUE counts (rather than N_obs)
-  # For each observed unique count t, get the frequency of that t + 1 
-  # If there are no observed t + 1, NA
-  next_ct  <- PX[as.character(counts + 1)]  # P(t+1), NA if absent
+  # For each observed unique count t, get the frequency of t + 1
+  next_ct  <- c(PX[as.character(counts + 1)])
+  # If t + 1 is never observed, its frequency is 0 (as in Han et al.'s PX.get(t + 1, 0))
+  next_ct[is.na(next_ct)] <- 0
   # Frequency of each observed unique count t
   this_ct  <- PX[as.character(counts)]      # P(t)
-  # Logical indicating whether to use observed frequency (if next count is NA, or if t > p(t + 1))
-  use_emp  <- is.na(next_ct) | (counts > next_ct)
+  # Logical indicating whether to use the empirical count (if t > freq(t + 1))
+  use_emp  <- counts > next_ct
   
   # Get GT value for all unique counts
   gt_val   <- ((next_ct + 1) / this_ct) * (counts + 1)
