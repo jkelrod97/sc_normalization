@@ -17,22 +17,17 @@
 # =====================================================================
 
 # Load packages
-library(dplyr)
 library(pbapply)
 library(Seurat)
-library(SeuratDisk)
 library(DropletUtils)
 library(tictoc)
 library(tidyverse)
 library(MASS)
-library(tidytext)
 library(bayNorm)
 library(SAVER)
 library(Matrix)
 library(fastglmpca)
 library(NewWave)
-library(transformGamPoi)
-library(fido)
 
 # KL divergence
 KL_div <- function(P, Q) {
@@ -71,18 +66,6 @@ TV_dist_mat <- function(PMAT, QMAT, WARNING = T) {
   0.5 * colSums(abs(PMAT - QMAT))
 }
 
-# Hellinger distance (over matrices)
-hellinger_mat <- function(PMAT, QMAT) {
-  if (any(round(colSums(PMAT), 5) != 1)) {
-    warning("Columns of PMAT do not sum to 1")
-  }
-  if (any(round(colSums(QMAT), 5) != 1)) {
-    warning("Columns of QMAT do not sum to 1")
-  }
-  # Cell-wise Hellinger distance
-  sqrt(0.5 * colSums((sqrt(PMAT) - sqrt(QMAT))^2))
-}
-
 # H^2 distance (over matrices)
 hellinger_sq_mat <- function(PMAT, QMAT, WARNING = T) {
   if (WARNING) {
@@ -102,12 +85,6 @@ emp_count <- function(obs) {
   tab[order(as.numeric(names(tab)))]
 }
 
-# Add c estimator
-estimate_addc <- function(N_obs, c) {
-  N_obs_smoothed <- N_obs + c
-  return (N_obs_smoothed / sum(N_obs_smoothed))
-}
-
 # laplace_scaled (Seurat)
 estimate_laplace_scaled <- function(mat) {
   obj <- CreateSeuratObject(mat) %>%
@@ -116,15 +93,6 @@ estimate_laplace_scaled <- function(mat) {
     sweep(2, colSums(exp(obj@assays$RNA$data)), "/")
   norm_mat  
 }
-
-# # Oracle estimate
-# estimate_oracle <- function(N_obs, n, P_true) {
-#   lambda_true <- P_true * n
-#   k <- length(N_obs)
-#   mu_true <- rep(1, length(lambas)) / k
-#   regfun_oracle1 <- bayes_rule(lambdas_true, mu_true, n_obs)
-#   return (regfunc_oracle1 / sum(regfunc_oracle1))
-# }
 
 # NPMLE
 estimate_NPMLE <- function(N_obs, smoothing_zero = 0, verbose = TRUE) {
@@ -274,10 +242,6 @@ get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
     mu0 <- rep(1, m) / m
   }
   
-  loglam <- rep(0, m)
-  loglam[lambdas > 0] <- log(lambdas[lambdas > 0])
-  loglam[lambdas == 0] <- -1e100
-  
   # ---- CHANGED (speed) ----
   # Precompute the Poisson likelihood matrix ONCE, outside target()/jac().
   # It depends only on Xs and lambdas, both of which are fixed for the whole
@@ -322,17 +286,6 @@ get_mu_npmle_new <- function(lambdas, mu0, Xs, Phat) {
                     lmm   = 10,        # matches scipy maxcor=10
                     maxit = 15000      # matches scipy default maxiter
                   ))
-  
-  # # Always check convergence
-  # if (result$convergence != 0) {
-  #   warning("optim did not converge: ", result$message)
-  # }
-  # 
-  # if (result$convergence != 0) {
-  #   warning("Optimization failed: ", result$message)
-  # } else {
-  #   message("Optimization succeeded: ", result$message)
-  # }
   
   return(list(success = (result$convergence == 0),
               weights = result$par / sum(result$par)))
@@ -395,51 +348,6 @@ likelihood_matrix <- function(atoms, unique_elements) {
 }
 
 
-# Smooth GT
-# Avoids zero probability issue, but p(t + 1) is allowed to be greater than p(t)
-estimate_GT_smoothed <- function(N_obs) {
-  N_total <- sum(N_obs)
-  PX <- emp_count(N_obs)
-  regfunc_robbins <- lapply(N_obs,
-                            function(t) {
-                              if (is.na(PX[as.character(t + 1)])) {PX[as.character(t + 1)] <- 0}
-                             return ((((PX[as.character(t + 1)]) + 1) / (PX[as.character(t)]) * (t + 1) / N_total) %>% setNames(NULL))
-                            }) %>%
-    unlist()
-  return (regfunc_robbins / sum(regfunc_robbins))
-}
-
-
-# Modified GT
-# Avoids zero probability issue, but p(t + 1) is allowed to be greater than p(t)
-# When there is no t + 1, return empirical frequency. 
-# Or if t > freq(t + 1)
-estimate_GT_modified <- function(N_obs) {
-  PX <- emp_count(N_obs)
-  # # Print out which estimates are GT and which are emp freq
-  # lapply(as.numeric(names(PX)),
-  #                     function(t) {
-  #                       if (is.na(PX[as.character(t + 1)]) | (t > PX[as.character(t + 1)])) {
-  #                         print(paste0("t = ", t, ": empirical freq"))
-  #                         return ()
-  #                       } else {
-  #                         print(paste0("t = ", t, ": GT est"))
-  #                         return ()
-  #                       }
-  #                     }
-  # )
-  # Get estimates
-  regfunc_robbins <- lapply(N_obs,
-                            function(t) {
-                              if (is.na(PX[as.character(t + 1)]) | (t > PX[as.character(t + 1)])) {
-                                return (t)
-                              } else {
-                                return ((((PX[as.character(t + 1)]) + 1) / (PX[as.character(t)]) * (t + 1)) %>% setNames(NULL))
-                              }
-                            }) %>% unlist()
-  return((regfunc_robbins / sum(regfunc_robbins)) %>% setNames(names(N_obs)))
-}
-
 # Faster version (by Claude)
 estimate_GT_modified_fast <- function(N_obs) {
   # Frequencies of each unique count
@@ -468,49 +376,12 @@ estimate_GT_modified_fast <- function(N_obs) {
   (regfunc_robbins / sum(regfunc_robbins)) %>% setNames(names(N_obs))
 }
 
-# estimate_npmle_scaled <- function(mat, scale.factor = 10000) {
-#   # Get constants for scaling
-#   s <- 10000 / colSums(mat)
-#   # First, scale
-#   mat_scaled <- sweep(mat, 2, s, "*")
-#   # Round to integers
-#   mat_rounded <- round(mat_scaled)
-#   # Turn into a vector
-#   mat_vec <- as.vector(mat_rounded)
-#   # Apply NPMLE
-#   npmle_vec <- estimate_NPMLE(mat_vec)
-#   # Put back in matrix
-#   npmle_mat <- Matrix(npmle_vec, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat))
-#   # Rescale so columns sum to 1
-#   out_mat <- npmle_mat %>% sweep(2, colSums(npmle_mat), "/")
-#   # Return
-#   out_mat
-# }
-
-# Original GT
-estimate_GT <- function(N_obs) {
-  PX <- emp_count(N_obs)
-  regfunc_robbins <- lapply(N_obs,
-                            function(t) {
-                              ((PX[as.character(t + 1)]) / (PX[as.character(t)]) * (t + 1)) %>% setNames(NULL)
-                            }) %>% unlist()
-  if (is.na(sum(regfunc_robbins))) {
-    stop("Error: GT is not defined")
-  } else {
-    return (regfunc_robbins / sum(regfunc_robbins))
-  }
-}
-
 # Function that gets all estimates for a matrix
 get_estimates <- function(mat,
                           preload = NULL,
                           sanity_bin = "/Users/juliaelrod/Sanity/bin/Sanity_macOS",
                           sanity_counts_path,
                           sanity_out_dir,
-                          dims = 1:5, 
-                          resolution = 0.8,
-                          npcs = 50,
-                          bayNorm_conditions = NULL,
                           excluded = character(0),
                           seed = 13) {
   # Arguments:
@@ -884,37 +755,6 @@ estimate_newWave <- function(mat, K = 2) {
   mu_norm
 }
 
-estimate_resid_trans <- function(mat) {
-  out <- residual_transform(as.matrix(mat))
-  out_exp <- out %>% exp()
-  out_norm <- out_exp %>% sweep(2, colSums(out_exp), "/")
-  out_norm
-}
-
-# estimate_pibble <- function(mat) {
-#   # Design matrix
-#   X <- t(model.matrix(~1, data = as.data.frame(mat)))
-#   
-#   # Sparse counts matrix
-#   Y <- Matrix(mat)
-#   
-#   # Specify a prior on the covariance between log-ratios  
-#   n_genes <- nrow(Y)
-#   upsilon <- n_genes+3 
-#   Omega <- Diagonal(n_genes)
-#   G <- cbind(Diagonal(n_genes-1), -1)
-#   Xi <- (upsilon-n_genes)*G%*%Omega%*%t(G)
-#   
-#   # Specify prior parameters
-#   Theta <- matrix(0, nrow(Y)-1, 1)
-#   Gamma <- Diagonal(1)
-#   
-#   # Set priors
-#   priors <- pibble(NULL, X, upsilon, Theta, Gamma, Xi)  
-#   
-#   # 
-# }
-
 estimate_bayNorm_NW <- function (mat) 
 {
     # Fit NewWave model
@@ -968,9 +808,6 @@ cell_props <- function(mat) {
 
 # Get list of observed genes given a counts matrix
 get_observed_genes <- function(mat){rownames(mat)[(rowSums(mat) != 0)]}
-
-# Get list of unobserved genes given a counts matrix
-get_unobserved_genes <- function(mat){rownames(mat)[(rowSums(mat) == 0)]}
 
 # Function that calculates cell-wise sparsity of a counts matrix (rounded to 2 decimal places)
 sparsity <- function(mat) {
@@ -1054,7 +891,6 @@ plot_helper <- function(df,
     y = .data[[estimator_string]],
     fill = estimator)) +
     geom_boxplot() +
-    scale_x_reordered() +
     scale_fill_manual(values = COLORS) +
     xlab("Estimator") +
     ylab(ylabel) +
@@ -1085,24 +921,15 @@ flatten_dist <- function(x, value_name) {
 
 # For plotting
 
-# More colors I can use:
-# "indianred1"
-# "purple2"
-# "black"
-# "cadetblue3"
-
 estimator_colors <- c(
   npmle       = "#1b9e77",
   laplace     = "#d95f02",
   gt_modified = "#7570b3",
   sanity      = "#66a61e",
-  GTestimate = "lightpink",
   eb = "gold",
   eb_global_alpha = "gold3",
   bayNorm_mean = "lavender",
-  bayNorm_mean_cond = "blue",
   SAVER = "sienna",
-  SAVER_cond = "bisque2",
   glmpca_1 = "magenta",
   glmpca_2 = "magenta4",
   glmpca_5 = "plum",
@@ -1117,114 +944,5 @@ estimator_colors <- c(
   NewWave_6 = "cyan3",
   NewWave_12 = "cyan",
   NewWave_20 = "slategray2",
-  bayNorm_0.03 = "indianred",
-  bayNorm_0.1 = "indianred1",
-  bayNorm_0.01 = "indianred4",
-  bayNorm_0.005 = "salmon2",
-  bayNorm_sqCapture = "salmon3",
-  bayNorm_flatCapture = "salmon4",
-  bayNorm_flatCapture_0.03 = "rosybrown3",
   bayNorm_NW = "black"
 )
-
-# library(Matrix)
-# 
-# # ---------------------------------------------------------------------------
-# # Core: Poisson NPMLE with exposures
-# #   x_i ~ Poisson(e_i * lambda_i),   lambda_i ~ G  (G discrete on a grid)
-# #   x: counts, e: exposures, w: multiplicity of each (x, e) row
-# # ---------------------------------------------------------------------------
-# npmle_pois_exposure <- function(x, e, w = rep(1, length(x)),
-#                                 grid = NULL, K = 100,
-#                                 max_iter = 1000, tol = 1e-8) {
-#   # Step 1: build the support grid for lambda.
-#   # The grid needs 0 plus log-spaced points covering the observed rates x/e.
-#   if (is.null(grid)) {
-#     r  <- x / e
-#     hi <- max(r) * 1.1
-#     lo <- max(min(r[r > 0]) / 10, 1e-8)
-#     grid <- c(0, exp(seq(log(lo), log(hi), length.out = K - 1)))
-#   }
-#   K <- length(grid)
-#   
-#   # Step 2: log-likelihood of each row at each grid point (n x K).
-#   # Each row has its own exposure, which is where depth enters.
-#   logL <- outer(seq_along(x), seq_len(K),
-#                 function(i, k) dpois(x[i], e[i] * grid[k], log = TRUE))
-#   
-#   # Subtract the row max for numerical stability; add it back in the log-lik.
-#   m <- apply(logL, 1, max)
-#   L <- exp(logL - m)
-#   
-#   # Step 3: EM on the mixing weights pi.
-#   #   E-step: posterior over grid points for each row, proportional to pi_k * L_ik
-#   #   M-step: pi_k = weighted average of those posteriors
-#   W      <- sum(w)
-#   pi_k   <- rep(1 / K, K)
-#   ll_old <- -Inf
-#   for (it in seq_len(max_iter)) {
-#     f    <- pmax(as.vector(L %*% pi_k), 1e-300)   # marginal likelihood per row
-#     ll   <- sum(w * (log(f) + m))
-#     pi_k <- pi_k * as.vector(crossprod(L, w / f)) / W
-#     if (abs(ll - ll_old) < tol * abs(ll)) break
-#     ll_old <- ll
-#   }
-#   
-#   # Step 4: posterior mean E[lambda | x, e] for each row.
-#   f         <- as.vector(L %*% pi_k)
-#   post_mean <- as.vector(L %*% (pi_k * grid)) / f
-#   
-#   list(grid = grid, pi = pi_k, post_mean = post_mean,
-#        loglik = ll, iter = it)
-# }
-# 
-# # ---------------------------------------------------------------------------
-# # Matrix wrapper: genes x cells count matrix, size factors as exposures
-# # ---------------------------------------------------------------------------
-# npmle_exposure_matrix <- function(mat, size_factors = NULL, ...) {
-#   mat <- as(mat, "dgCMatrix")
-#   G <- nrow(mat); C <- ncol(mat)
-#   
-#   # Step 1: exposures. Default is library size relative to the median cell,
-#   # so lambda is on the scale of "counts in a typical cell".
-#   if (is.null(size_factors)) {
-#     cs <- colSums(mat)
-#     size_factors <- cs / median(cs)
-#   }
-#   
-#   # Step 2: collapse to unique (count, cell) combinations.
-#   # The posterior mean depends only on (x_ij, s_j), so duplicates are redundant.
-#   trip <- summary(mat)                                   # i, j, x for nonzeros
-#   id   <- trip$x * C + (trip$j - 1)                      # encode (x, j) as one number
-#   u    <- unique(id)
-#   ux   <- u %/% C
-#   uj   <- u %%  C + 1
-#   ucnt <- tabulate(match(id, u), nbins = length(u))
-#   
-#   # Zeros: one row per cell, weighted by how many zeros that cell has.
-#   zcnt <- G - diff(mat@p)
-#   zj   <- which(zcnt > 0)
-#   
-#   # Step 3: fit one prior on everything.
-#   fit <- npmle_pois_exposure(
-#     x = c(ux, rep(0, length(zj))),
-#     e = size_factors[c(uj, zj)],
-#     w = c(ucnt, zcnt[zj]),
-#     ...
-#   )
-#   
-#   # Step 4: map posterior means back into a (dense) genes x cells matrix.
-#   n_nz      <- length(u)
-#   post_nz   <- fit$post_mean[seq_len(n_nz)]
-#   post_zero <- numeric(C)
-#   post_zero[zj] <- fit$post_mean[n_nz + seq_along(zj)]
-#   
-#   out <- matrix(rep(post_zero, each = G), nrow = G, ncol = C,
-#                 dimnames = dimnames(mat))
-#   out[cbind(trip$i, trip$j)] <- post_nz[match(id, u)]
-#   
-#   # Step 5: normalize columns to proportions, as your original did.
-#   out <- sweep(out, 2, colSums(out), "/")
-#   
-#   out
-# }
