@@ -3,11 +3,27 @@ title: "SC Normalization notebook 0: Write-up"
 output:
   pdf_document: default
   html_notebook: default
+geometry: margin=0.6in
 ---
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = FALSE)
 fig_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/plots"
+
+# Plot files for each dataset, in display order (TV, squared Hellinger, KL)
+plot_files <- c("tv_plot.png", "sq_hellinger_plot.png", "KL_plot.png")
+
+# Show the three distance plots for one dataset, stacked vertically.
+# The PNGs are 2:1 (saved at 20 x 10 in), so 6 in wide -> 3 in tall each,
+# which lets all three plus a section header fit on one page.
+show_plots <- function(dataset){
+  knitr::include_graphics(file.path(fig_dir, dataset, plot_files))
+}
+
+# Shared chunk options for the figure chunks
+knitr::opts_template$set(dist_plots = list(
+  out.width = "6in", fig.align = "center", fig.show = "hold"
+))
 ```
 
 In this write-up for our single-cell normalization project, we get estimates for observed genes only, then compute the total variation distance and squared Hellinger distance between the estimated and ground truth counts distribution for each cell. 
@@ -64,66 +80,48 @@ $$
 
 \newpage
 
-*A. CTA-seq data*
+### A. CTA-seq data, setting 1: observed data is 10x
 
-*Setting 1: observed data is 10x*
-
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq_10x",
-                                  c("tv_plot.png",
-                                    "sq_hellinger_plot.png",
-                                    "KL_plot.png")))
-```
-
-*Setting 2: observed data is down-sampled CTA-seq data*
-
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "cta_seq_downsampled",
-                                  c("tv_plot.png",
-                                    "sq_hellinger_plot.png",
-                                    "KL_plot.png")))
+```{r, opts.label="dist_plots"}
+show_plots("cta_seq_10x")
 ```
 
 \newpage
 
-*B. Simulated data with SymSim*
+### A. CTA-seq data, setting 2: observed data is down-sampled CTA-seq data
 
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "symsim",
-                                  c("tv_plot.png",
-                                    "sq_hellinger_plot.png",
-                                    "KL_plot.png")))
+```{r, opts.label="dist_plots"}
+show_plots("cta_seq_downsampled")
 ```
 
 \newpage
 
-*C. Zeisel et al. mouse cortex and hippocampus cells*
+### B. Simulated data with SymSim
 
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "zeisel",
-                                  c("tv_plot.png",
-                                    "sq_hellinger_plot.png",
-                                    "KL_plot.png")))
+```{r, opts.label="dist_plots"}
+show_plots("symsim")
 ```
 
 \newpage
 
-*D. Hagemann-Jensen smartseq-3 PBMCs*
+### C. Zeisel et al. mouse cortex and hippocampus cells
 
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "hj_ss3",
-                                  c("tv_plot.png",
-                                    "sq_hellinger_plot.png",
-                                    "KL_plot.png")))
+```{r, opts.label="dist_plots"}
+show_plots("zeisel")
 ```
 
 \newpage
 
-*E. Hahaut FLASH-seq retinal organoid cells*
+### D. Hagemann-Jensen Smart-seq3 PBMCs
 
-```{r, out.width="49%", fig.show="hold", fig.align="center"}
-knitr::include_graphics(file.path(fig_dir, "flash_seq",
-                                  c("tv_plot.png",
-                                    "sq_hellinger_plot.png",
-                                    "KL_plot.png")))
+```{r, opts.label="dist_plots"}
+show_plots("hj_ss3")
+```
+
+\newpage
+
+### E. Hahaut FLASH-seq retinal organoid cells
+
+```{r, opts.label="dist_plots"}
+show_plots("flash_seq")
 ```

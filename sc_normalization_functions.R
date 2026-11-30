@@ -766,6 +766,7 @@ plot_distances <- function(df, add_to_title = NULL, COLORS = estimator_colors) {
   tv_plot <- plot_helper(df,
                          estimator_string = "tv_dist",
                          ylabel = "Total variation distance",
+                         axis_label = "TVD",
                          add_to_title = add_to_title,
                          COLORS = COLORS)
   
@@ -773,6 +774,7 @@ plot_distances <- function(df, add_to_title = NULL, COLORS = estimator_colors) {
   sq_hellinger_plot <- plot_helper(df,
                                    estimator_string = "sq_hellinger_dist",
                                    ylabel = "Squared Hellinger distance",
+                                   axis_label = "Sq. Hellinger dist.",
                                    add_to_title = add_to_title,
                                    COLORS = COLORS)
   
@@ -799,7 +801,9 @@ plot_distances <- function(df, add_to_title = NULL, COLORS = estimator_colors) {
 #   - df: data frame of distances (output of get_distances)
 #   - estimator_string: name of the distance column to plot ("tv_dist",
 #       "sq_hellinger_dist", or "KL_div")
-#   - ylabel: y-axis label, also used in the title
+#   - ylabel: full name of the distance, used in the title
+#   - axis_label: y-axis label (defaults to ylabel); a short label keeps the
+#       axis title from running into the plot title
 #   - add_to_title: optional text added to the second line of the title
 #   - COLORS: named vector of fill colors, one per estimator
 #   - angle: angle of the x-axis labels
@@ -811,6 +815,7 @@ plot_distances <- function(df, add_to_title = NULL, COLORS = estimator_colors) {
 plot_helper <- function(df, 
                         estimator_string,
                         ylabel,
+                        axis_label = ylabel,
                         add_to_title = NULL,
                         COLORS = estimator_colors,
                         angle = 45,
@@ -823,7 +828,7 @@ plot_helper <- function(df,
     geom_boxplot() +
     scale_fill_manual(values = COLORS) +
     xlab("Estimator") +
-    ylab(ylabel) +
+    ylab(axis_label) +
     theme_bw() +
     theme(legend.position = "none",
           title = element_text(size = 35)) +
