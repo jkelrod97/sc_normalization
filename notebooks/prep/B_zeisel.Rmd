@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization prep notebook C: Zeisel et al. (2015), mouse cortex and hippocampus"
+title: "SC Normalization prep notebook B: Zeisel et al. (2015), mouse cortex and hippocampus"
 output: html_notebook
 ---
 
@@ -9,7 +9,7 @@ Each dataset has a preparation notebook like this one, which builds the dataset'
 "true" and "observed" counts and saves them. The analysis itself (estimates, distances,
 and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 
-In this third notebook, we prepare mouse cortex and hippocampus scRNA-seq data from Zeisel et al. 2015.
+In this second notebook, we prepare mouse cortex and hippocampus scRNA-seq data from Zeisel et al. 2015.
 The dataset id is `zeisel` (see `datasets.R`).
 
 We begin by loading necessary packages, setting the project path, sourcing custom functions,

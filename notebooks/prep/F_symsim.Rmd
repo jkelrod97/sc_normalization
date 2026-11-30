@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization prep notebook B: SymSim simulated data"
+title: "SC Normalization prep notebook F: SymSim simulated data"
 output: html_notebook
 ---
 
@@ -9,7 +9,7 @@ Each dataset has a preparation notebook like this one, which builds the dataset'
 "true" and "observed" counts and saves them. The analysis itself (estimates, distances,
 and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 
-In this second notebook, we prepare simulated data generated with SymSim (Zhang et al. 2019).
+In this sixth notebook, we prepare simulated data generated with SymSim (Zhang et al. 2019).
 The dataset id is `symsim` (see `datasets.R`).
 
 SymSim is an R package developed by the Yosef lab at UC Berkeley. It simulates scRNA-seq data

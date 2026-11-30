@@ -48,11 +48,11 @@ mem.maxVSize(2000000)
 
 # Datasets with at least 97 cells (CTA-seq, with 18 cells, is too small),
 # with short names for the plot titles
-n_cells_datasets <- c(symsim    = "SymSim",
-                      zeisel    = "Zeisel",
+n_cells_datasets <- c(zeisel    = "Zeisel",
                       hj_ss3    = "Smart-seq3",
                       flash_seq = "FLASH-seq",
-                      mcscrb    = "mcSCRB-seq")
+                      mcscrb    = "mcSCRB-seq",
+                      symsim    = "SymSim")
 
 # Number of cells in each sample
 sample_sizes <- c(15, 30, 60)

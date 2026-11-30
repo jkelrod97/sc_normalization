@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization prep notebook D: Hagemann-Jensen et al. (2020) Smart-seq3, human PBMCs"
+title: "SC Normalization prep notebook C: Hagemann-Jensen et al. (2020) Smart-seq3, human PBMCs"
 output: html_notebook
 ---
 
@@ -9,7 +9,7 @@ Each dataset has a preparation notebook like this one, which builds the dataset'
 "true" and "observed" counts and saves them. The analysis itself (estimates, distances,
 and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 
-In this fourth notebook, we prepare smartseq-3 PBMC data from Hagemann-Jensen et al. (2020). This is
+In this third notebook, we prepare smartseq-3 PBMC data from Hagemann-Jensen et al. (2020). This is
 the original smartseq-3 paper. The dataset id is `hj_ss3` (see `datasets.R`).
 
 We begin by loading necessary packages, setting the project path, sourcing custom functions,

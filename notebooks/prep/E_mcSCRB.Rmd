@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization prep notebook F: mcSCRB-seq, mouse JM8 embryonic stem cells (Bagnoli et al. 2018)"
+title: "SC Normalization prep notebook E: mcSCRB-seq, mouse JM8 embryonic stem cells (Bagnoli et al. 2018)"
 output: html_notebook
 ---
 
@@ -9,10 +9,10 @@ Each dataset has a preparation notebook like this one, which builds the dataset'
 "true" and "observed" counts and saves them. The analysis itself (estimates, distances,
 and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 
-In this sixth notebook, we prepare mcSCRB-seq data from mouse JM8 embryonic stem cells (Bagnoli et al. 2018, GEO: GSE103568). The cells were cultured in serum + LIF + 2i, with ERCC spike-ins added (ERCCs are not in the count file).
+In this fifth notebook, we prepare mcSCRB-seq data from mouse JM8 embryonic stem cells (Bagnoli et al. 2018, GEO: GSE103568). The cells were cultured in serum + LIF + 2i, with ERCC spike-ins added (ERCCs are not in the count file).
 mcSCRB-seq is a plate-based, 3'-tagged method with UMIs. The dataset id is `mcscrb` (see `datasets.R`).
 
-There is no 10x dataset of JM8 cells, so, as in notebook D, we use a 10x dataset of similar cells to guide downsampling: E14 mouse embryonic stem cells (GEO: GSE264348). We will not use this dataset directly, but the library depths of its shallowest cells are the depths we downsample the mcSCRB-seq cells to.
+There is no 10x dataset of JM8 cells, so, as in notebook C, we use a 10x dataset of similar cells to guide downsampling: E14 mouse embryonic stem cells (GEO: GSE264348). We will not use this dataset directly, but the library depths of its shallowest cells are the depths we downsample the mcSCRB-seq cells to.
 
 We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory.
@@ -100,7 +100,7 @@ hist(log10(mcscrb_depths), breaks = 30, main = "mcSCRB-seq depths (log10 UMIs pe
 
 We also load in the 10x data: E14 mouse embryonic stem cells (129/Ola background) grown in serum + LIF, profiled with 10x Genomics Chromium Single Cell 3' v3 and sequenced on a NextSeq 2000 (GEO: GSE264348, sample GSM8216630). The files were downloaded from GEO into `data/mcSCRB-seq/orig_data/tenx_GSE264348/` and renamed to the names `Read10X()` expects (`barcodes.tsv.gz`, `features.tsv.gz`, `matrix.mtx.gz`).
 
-The GEO matrix is the raw Cell Ranger matrix (all 6.8 million barcodes, most of them empty droplets), so we first call cells with `emptyDrops()` (FDR <= 0.001, treating barcodes with at most 100 UMIs as empty). This gives 2,851 cells. We then remove low-quality cells as in notebooks C and D (3 MADs on log depth, log number of genes, and percent mitochondrial), which leaves 2,271 cells with a median depth of about 43,000 UMIs per cell.
+The GEO matrix is the raw Cell Ranger matrix (all 6.8 million barcodes, most of them empty droplets), so we first call cells with `emptyDrops()` (FDR <= 0.001, treating barcodes with at most 100 UMIs as empty). This gives 2,851 cells. We then remove low-quality cells as in notebooks B and C (3 MADs on log depth, log number of genes, and percent mitochondrial), which leaves 2,271 cells with a median depth of about 43,000 UMIs per cell.
 
 Cell calling takes a few minutes, so the 10x depths are saved to `prep_files/tenx_depths.RDS` and reused on later runs. Delete that file to recompute.
 

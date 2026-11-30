@@ -14,11 +14,11 @@ sc_normalization/
     ├── analysis.Rmd               The analysis, run once per dataset
     └── prep/                      One preparation notebook per dataset
         ├── A_cta_seq.Rmd          CTA-seq (Fahrenberger et al. 2025): ids cta_seq_10x and cta_seq_downsampled
-        ├── B_symsim.Rmd           SymSim simulated data: id symsim
-        ├── C_zeisel.Rmd           Zeisel et al. (2015) mouse cortex and hippocampus: id zeisel
-        ├── D_hj_ss3.Rmd           Hagemann-Jensen et al. (2020) Smart-seq3 PBMCs: id hj_ss3
-        ├── E_flash_seq.Rmd        Hahaut et al. (2022) FLASH-seq retinal organoids: id flash_seq
-        └── F_mcSCRB.Rmd           Bagnoli et al. (2018) mcSCRB-seq mouse embryonic stem cells: id mcscrb
+        ├── B_zeisel.Rmd           Zeisel et al. (2015) mouse cortex and hippocampus: id zeisel
+        ├── C_hj_ss3.Rmd           Hagemann-Jensen et al. (2020) Smart-seq3 PBMCs: id hj_ss3
+        ├── D_flash_seq.Rmd        Hahaut et al. (2022) FLASH-seq retinal organoids: id flash_seq
+        ├── E_mcSCRB.Rmd           Bagnoli et al. (2018) mcSCRB-seq mouse embryonic stem cells: id mcscrb
+        └── F_symsim.Rmd           SymSim simulated data: id symsim
 ```
 
 These folders are created locally when the analysis runs, and are not tracked in this repository:

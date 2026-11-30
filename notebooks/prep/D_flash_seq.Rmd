@@ -1,5 +1,5 @@
 ---
-title: "SC Normalization prep notebook E: Hahaut et al. (2022) FLASH-seq, retinal organoids"
+title: "SC Normalization prep notebook D: Hahaut et al. (2022) FLASH-seq, retinal organoids"
 output: html_notebook
 ---
 
@@ -9,7 +9,7 @@ Each dataset has a preparation notebook like this one, which builds the dataset'
 "true" and "observed" counts and saves them. The analysis itself (estimates, distances,
 and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 
-In this fifth notebook, we prepare FLASH-seq retinal organoid cells from Hahaut et al. (2022).
+In this fourth notebook, we prepare FLASH-seq retinal organoid cells from Hahaut et al. (2022).
 The dataset id is `flash_seq` (see `datasets.R`).
 
 To evaluate these methods, we treat the deep sequenced cells as the "true counts." We
