@@ -38,8 +38,8 @@ library(NewWave)
 # ---------------------------------------------------------------------
 # get_estimates: Run every estimator on a counts matrix and collect the results
 #
-# Each estimator runs only if it is not already in `preload` and not in
-# `excluded`. An estimator that errors is skipped (and recorded) rather than
+# Each estimator runs only if it is not already in `preload`, not in
+# `excluded`, and (if `include` is given) in `include`. An estimator that errors is skipped (and recorded) rather than
 # stopping the run. Estimators that return exact zeros are dropped, and a
 # ready-to-paste `excluded` vector is printed for the next run.
 #
@@ -52,6 +52,8 @@ library(NewWave)
 #   - sanity_out_dir: path to the Sanity output folder
 #   - excluded: character vector of estimator names to skip,
 #       e.g. c("glmpca_50", "glmpca_100")
+#   - include: optional character vector of estimator names to run; if given,
+#       every other estimator is skipped, e.g. c("bayNorm_mean", "SAVER")
 #   - seed: random seed, reset before each estimator runs, so every estimator
 #       is reproducible regardless of which others were preloaded or skipped
 #
@@ -64,6 +66,7 @@ get_estimates <- function(mat,
                           sanity_counts_path,
                           sanity_out_dir,
                           excluded = character(0),
+                          include = NULL,
                           seed = 13) {
   # Check preload
   if (!is.null(preload)) {
@@ -84,6 +87,9 @@ get_estimates <- function(mat,
   # Only adds new value if not already in list; skips estimators that error out
   add_est <- function(lst, name, value, when = TRUE) {
     attr(lst, "expected") <- union(attr(lst, "expected"), name)
+    
+    # If `include` is given, silently skip everything not in it
+    if (!is.null(include) && !name %in% include) return(lst)
     
     # Skip manually excluded estimators. `value` is a lazy promise that is
     # never forced here, so the estimator is not computed at all.
@@ -127,6 +133,11 @@ get_estimates <- function(mat,
       warning("Names in `excluded` that match no estimator: ",
               paste(unknown, collapse = ", "))
     }
+    unknown <- setdiff(include, attr(lst, "expected"))
+    if (length(unknown)) {
+      warning("Names in `include` that match no estimator: ",
+              paste(unknown, collapse = ", "))
+    }
     
     stale <- setdiff(names(lst), attr(lst, "expected"))
     if (length(stale)) message("Dropping stale estimators: ", paste(stale, collapse = ", "))
@@ -135,6 +146,7 @@ get_estimates <- function(mat,
     # If an excluded estimator is already in the preloaded list, drop it too,
     # so the output never contains anything you asked to skip
     lst[intersect(names(lst), excluded)] <- NULL
+    if (!is.null(include)) lst[setdiff(names(lst), include)] <- NULL
     
     attr(lst, "expected") <- NULL
     lst

@@ -135,3 +135,41 @@ show_plots("flash_seq")
 ```{r, opts.label="dist_plots"}
 show_plots("mcscrb")
 ```
+
+\newpage
+
+### Experiment: does the number of cells decide whether SAVER or bayNorm wins?
+
+SAVER and bayNorm are consistently among the best estimators, but which of the two is better depends on the dataset. On the full datasets, bayNorm is better on the datasets with fewer cells (CTA-seq, 18 cells; Smart-seq3, 97 cells), and SAVER is better on the datasets with more cells (130 to 247). Within a dataset, the same method wins for most cells.
+
+One explanation is how the two methods set their prior. bayNorm uses one prior per gene, shared by all cells (up to scaling by depth). SAVER gives each cell its own prior mean for a gene, predicted from that cell's other genes by regressions fit across cells. With many cells and real structure (cell types, co-expressed genes), SAVER's prior is centered closer to each cell's own profile. With few cells, the regressions are poorly estimated, and bayNorm's simpler prior may be better.
+
+To test this, we take random subsets of 15, 30, and 60 cells from each dataset with at least 97 cells (B--F), and rerun SAVER and bayNorm on each subset (`experiments/n_cells.R`). The observed counts and ground truth of each cell are the same as in the main analysis. As in the main analysis, genes with no observed counts in a subset are dropped, and the ground truth is renormalized over the remaining genes. We draw 20 random subsets for each size. Within each replicate, the subsets are nested (the 15 cells are among the 30, which are among the 60).
+
+For each subset, we compute each method's median distance across cells, and the ratio SAVER / bayNorm of these medians. A ratio below 1 means SAVER is better, and above 1 means bayNorm is better. The table shows the mean ratio across the 20 subsets, and the percent of all cells (pooled over subsets) where SAVER is closer to the truth than bayNorm. The last row for each dataset is the full dataset.
+
+```{r n-cells-table}
+suppressPackageStartupMessages({library(dplyr); library(tidyr)})
+n_cells_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/results/experiments/n_cells"
+readRDS(file.path(n_cells_dir, "table.RDS")) %>%
+  select(dataset, n_cells, full, metric, mean_ratio, pct_saver_closer) %>%
+  pivot_wider(names_from = metric, values_from = c(mean_ratio, pct_saver_closer)) %>%
+  transmute(Dataset = dataset,
+            Cells = ifelse(full, paste(n_cells, "(full)"), as.character(n_cells)),
+            `Ratio, TV` = mean_ratio_tv_dist,
+            `Ratio, sq. Hellinger` = mean_ratio_sq_hellinger_dist,
+            `Ratio, KL` = mean_ratio_KL_div,
+            `% SAVER closer, TV` = pct_saver_closer_tv_dist,
+            `% SAVER closer, KL` = pct_saver_closer_KL_div) %>%
+  knitr::kable(digits = c(0, 0, 3, 3, 3, 0, 0),
+               caption = "SAVER / bayNorm: mean ratio of median distances, and percent of cells where SAVER is closer")
+```
+
+\newpage
+
+In each plot, the gray points are single subsets, the brown line joins the mean ratio at each size, and the black diamond is the full dataset.
+
+```{r, opts.label="dist_plots"}
+knitr::include_graphics(file.path(fig_dir, "experiments", "n_cells",
+                                  c("tv_ratio.png", "sq_hellinger_ratio.png", "KL_ratio.png")))
+```

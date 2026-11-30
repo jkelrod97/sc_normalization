@@ -7,6 +7,8 @@ sc_normalization/
 ├── sc_normalization_functions.R   Custom R functions: estimators, distances, plotting, and the dataset pipeline
 ├── datasets.R                     List of datasets and their settings (one entry per dataset id)
 ├── run_all.R                      Runs the analysis for every dataset (or just some)
+├── experiments/                   Follow-up experiments that reuse the prepared datasets
+│   └── n_cells.R                  Does the number of cells decide whether SAVER or bayNorm wins?
 └── notebooks/
     ├── 0_writeup.Rmd              Summary of the whole analysis
     ├── analysis.Rmd               The analysis, run once per dataset
@@ -15,7 +17,8 @@ sc_normalization/
         ├── B_symsim.Rmd           SymSim simulated data: id symsim
         ├── C_zeisel.Rmd           Zeisel et al. (2015) mouse cortex and hippocampus: id zeisel
         ├── D_hj_ss3.Rmd           Hagemann-Jensen et al. (2020) Smart-seq3 PBMCs: id hj_ss3
-        └── E_flash_seq.Rmd        Hahaut et al. (2022) FLASH-seq retinal organoids: id flash_seq
+        ├── E_flash_seq.Rmd        Hahaut et al. (2022) FLASH-seq retinal organoids: id flash_seq
+        └── F_mcSCRB.Rmd           Bagnoli et al. (2018) mcSCRB-seq mouse embryonic stem cells: id mcscrb
 ```
 
 These folders are created locally when the analysis runs, and are not tracked in this repository:
@@ -24,7 +27,9 @@ These folders are created locally when the analysis runs, and are not tracked in
 ├── data/<dataset>/        Original data (orig_data/) and intermediate files from preparation (prep_files/)
 ├── results/<id>/          Prepared data, estimates, distances, and Sanity files for each dataset
 ├── plots/<id>/            Plots for each dataset (*_pared.png use the reduced set of estimators)
-└── reports/<id>.html      The analysis report for each dataset
+├── reports/<id>.html      The analysis report for each dataset
+├── results/experiments/<name>/   Results of each experiment
+└── plots/experiments/<name>/     Plots of each experiment
 ```
 
 Old files are kept in `_archive` folders.
@@ -55,3 +60,17 @@ or, from R, `render_dataset("zeisel")`. Estimates already saved for a dataset ar
 1. Write a preparation notebook in `notebooks/prep/` that ends with `save_prepared("<id>", obs = <observed counts>, truth = <true counts>)`
 2. Add an entry for `<id>` to `datasets.R`
 3. Run the preparation notebook, then `Rscript run_all.R <id>`
+
+## Experiments
+
+Experiments in `experiments/` ask follow-up questions about the main results. Each is a script that reuses the prepared datasets (`results/<id>/prepared.RDS`), so the datasets' preparation notebooks and main analysis must be run first. Each saves its results to `results/experiments/<name>/` and its plots to `plots/experiments/<name>/`, and is summarized in the write-up.
+
+- `n_cells.R`: reruns SAVER and bayNorm on random subsets of 15, 30, and 60 cells (20 subsets per size) from each dataset with at least 97 cells, to test whether the number of cells decides which of the two is better.
+
+```
+Rscript experiments/n_cells.R                 # all datasets
+Rscript experiments/n_cells.R zeisel mcscrb   # only these datasets
+Rscript experiments/n_cells.R --rerun         # recompute all subsets
+```
+
+Subsets already saved are reused unless `--rerun` is given.
