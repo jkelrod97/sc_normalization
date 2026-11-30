@@ -39,6 +39,7 @@ B.  Simulated scRNA-seq data generated with the SymSim package (https://github.c
 C.  Mouse cortex and hippocampus cells (Zeisel et al. 2015). After basic QC (2,874 of 3,005 cells kept), we treat the 200 deepest cells as ground truth, and down-sample them to match the depths of the 200 shallowest cells in the same dataset (the deepest cell is matched to the deepest of the shallow cells, and so on).
 D.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells. We then down-sample these cells to match the shallowest depths from an example 10x PBMC dataset (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
 E.  FLASH-seq retinal organoid cells (Hahaut et al. 2022). There is an accompanying 10x dataset that we use to guide downsampling proportions.
+F.  mcSCRB-seq mouse JM8 embryonic stem cells (Bagnoli et al. 2018). We use the 130 mcSCRB-seq cells that passed the authors' QC (no additional QC) as ground truth; they have a median depth of about 65,000 UMIs per cell. There is no 10x dataset of JM8 cells, so we use a 10x dataset of E14 mouse embryonic stem cells (GEO: GSE264348) to guide downsampling: we down-sample the mcSCRB-seq cells to the depths of the 130 shallowest 10x cells (about 7,000 to 23,000 UMIs), matching by rank.
 
 **Normalization methods:**
 
@@ -125,4 +126,12 @@ show_plots("hj_ss3")
 
 ```{r, opts.label="dist_plots"}
 show_plots("flash_seq")
+```
+
+\newpage
+
+### F. Bagnoli mcSCRB-seq mouse embryonic stem cells
+
+```{r, opts.label="dist_plots"}
+show_plots("mcscrb")
 ```
