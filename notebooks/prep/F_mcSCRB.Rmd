@@ -9,7 +9,7 @@ Each dataset has a preparation notebook like this one, which builds the dataset'
 "true" and "observed" counts and saves them. The analysis itself (estimates, distances,
 and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 
-In this sixth notebook, we prepare mcSCRB-seq data from mouse JM8 embryonic stem cells (Bagnoli et al. 2018, GEO: GSE103568).
+In this sixth notebook, we prepare mcSCRB-seq data from mouse JM8 embryonic stem cells (Bagnoli et al. 2018, GEO: GSE103568). The cells were cultured in serum + LIF + 2i, with ERCC spike-ins added (ERCCs are not in the count file).
 mcSCRB-seq is a plate-based, 3'-tagged method with UMIs. The dataset id is `mcscrb` (see `datasets.R`).
 
 Unlike notebooks A, D, and E, there is no matched shallow dataset to guide downsampling, so we choose the downsampling depths ourselves.
@@ -22,7 +22,6 @@ and increasing the allowed memory.
 ```{r}
 # Load packages
 library(dplyr)
-library(scater)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
@@ -36,9 +35,18 @@ mem.maxVSize(2000000)
 
 Load in the mcSCRB-seq UMI counts. Rows are Ensembl gene IDs and columns are cell barcodes.
 
-The file has 249 cells and 22,556 genes (every gene has at least one count). The first 8 bases of the barcodes split the cells into 4 groups (45, 45, 74, and 85 cells), which are probably libraries or plates.
+The file has 249 cells and 22,556 genes (every gene has at least one count). It contains **both** protocols from the paper's SCRB-seq vs. mcSCRB-seq comparison, which used JM8 cells from one culture: for each method, one pool of 48 cells and one pool of 96 cells. The 249 cells are the cells that passed the authors' QC.
 
-**TODO (manual):** check on GEO (GSE103568) or in the paper that all 249 cells in this file are mcSCRB-seq JM8 cells, and what the 4 barcode groups are. If the file mixes protocols or conditions, subset to the cells you want before QC.
+The first 8 bases of each cell barcode are the library's i7 index, which identifies the method and pool. This comes from the authors' barcode annotation file (`Data/barcodes_QCfilter.txt` in https://github.com/cziegenhain/Bagnoli_2017), which matches the cells in this file exactly. There, mcSCRB-seq is labelled "SMURF".
+
+| i7 prefix | Method | Pool | Cells in file | Median reads/cell | Median UMIs/cell |
+|---|---|---|---|---|---|
+| ACTCGCTA | SCRB-seq | 48 | 45 | 3.2M | 53,814 |
+| GCTCATGA | SCRB-seq | 96 | 74 | 2.5M | 54,809 |
+| CGGAGCCT | mcSCRB-seq | 48 | 45 | 1.0M | 76,875 |
+| GGAGCTAC | mcSCRB-seq | 96 | 85 | 0.7M | 58,257 |
+
+We keep only the 130 mcSCRB-seq cells. The counts are at full sequencing depth (not downsampled).
 
 ```{r}
 # Path to data
@@ -54,76 +62,31 @@ mcscrb_counts <- read.table(paste0(path_to_mcscrb_dat, "GSE103568_JM8_UMIcounts.
 # Dimensions (genes x cells)
 dim(mcscrb_counts)
 
-# Barcode groups (first 8 bases of the cell barcode)
-barcode_group <- substr(colnames(mcscrb_counts), 1, 8)
-table(barcode_group)
+# i7 library index (first 8 bases of the cell barcode) -> method and pool
+# (from barcodes_QCfilter.txt in the authors' GitHub repo, cziegenhain/Bagnoli_2017)
+i7_libraries <- c(ACTCGCTA = "SCRB-seq, pool 48",
+                  GCTCATGA = "SCRB-seq, pool 96",
+                  CGGAGCCT = "mcSCRB-seq, pool 48",
+                  GGAGCTAC = "mcSCRB-seq, pool 96")
+library_label <- i7_libraries[substr(colnames(mcscrb_counts), 1, 8)]
+stopifnot(!anyNA(library_label))
+table(library_label)
+
+# Keep only the mcSCRB-seq cells
+mcscrb_counts <- mcscrb_counts[, startsWith(library_label, "mcSCRB-seq")]
+dim(mcscrb_counts) # 22556 x 130
+
 ```
 
-Let's do some basic QC (removing low quality cells).
-
-We compute the QC metrics with scater directly on the count matrix. Gene names are Ensembl IDs, so we cannot find mitochondrial genes with the "mt-" prefix. Instead, we use their Ensembl IDs: the 37 mouse mitochondrial genes are ENSMUSG00000064336 to ENSMUSG00000064372 (27 of them are in this file). With these, the median percent mitochondrial is about 6%.
-
-**TODO (manual):** look at the QC plots and decide whether the automatic thresholds (3 MADs) are sensible here, or whether you want fixed cutoffs. Also confirm the mitochondrial gene IDs (e.g., on Ensembl).
+We do **not** do any additional QC here. The 249 cells in the file are the cells that passed the authors' QC: they removed doublets (cells whose UMI counts were multiples of the main peak) and broken or failed libraries (cells whose Spearman correlations with other cells were visibly lower than average). See the Methods of Bagnoli et al. (2018) and the `QCpass` column of `barcodes_QCfilter.txt` in the authors' repo. We only remove genes that have no counts in the mcSCRB-seq cells.
 
 ```{r}
-# Mitochondrial genes, by Ensembl ID (mt-Tf, ENSMUSG00000064336, to mt-Tp, ENSMUSG00000064372)
-mt_genes <- intersect(sprintf("ENSMUSG%011d", 64336:64372), rownames(mcscrb_counts))
-length(mt_genes)
-
-# Calculate QC metrics for each cell:
-#    - sum: total number of UMIs per cell (nCount_RNA)
-#    - detected: number of unique genes expressed per cell (nFeature_RNA)
-#    - subsets_mt_percent: percentage of counts from mitochondrial genes (percent.mt)
-qc <- perCellQCMetrics(mcscrb_counts, subsets = list(mt = mt_genes))
-qc$barcode_group <- barcode_group
-
-# Take a look
-summary(as.data.frame(qc)[, c("sum", "detected", "subsets_mt_percent")])
-plotColData(SingleCellExperiment(colData = qc), y = "detected", x = "barcode_group")
-plotColData(SingleCellExperiment(colData = qc), y = "sum", x = "barcode_group")
-plotColData(SingleCellExperiment(colData = qc), y = "subsets_mt_percent", x = "barcode_group")
-
-# Identify cells as "outliers" if median absolute deviation for these metrics >= 3
-qc.nCount_RNA <- isOutlier(qc$sum, log = TRUE, type = "both")
-qc.nFeature_RNA <- isOutlier(qc$detected, log = TRUE, type = "both")
-qc.percent.mt <- isOutlier(qc$subsets_mt_percent, log = FALSE, type = "higher")
-
-# Indicator for whether a cell is an outlier by at least one of these metrics
-outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
-
-# How many cells do we have before filtering?
-print(paste0("cells before filtering: ", ncol(mcscrb_counts))) # 249
-
-# Remove outliers
-mcscrb_counts <- mcscrb_counts[, !outlier_status]
-qc <- qc[!outlier_status, ]
-
-# How many cells do we have after filtering?
-print(paste0("cells after filtering: ", ncol(mcscrb_counts))) # 224 (with the default 3-MAD thresholds)
-
-# Check plots again
-plotColData(SingleCellExperiment(colData = qc), y = "detected", x = "barcode_group")
-plotColData(SingleCellExperiment(colData = qc), y = "sum", x = "barcode_group")
-plotColData(SingleCellExperiment(colData = qc), y = "subsets_mt_percent", x = "barcode_group")
-
-# Remove genes with no counts in the remaining cells
+# Remove genes with no counts in the mcSCRB-seq cells
 mcscrb_counts <- mcscrb_counts[rowSums(mcscrb_counts) > 0, ]
 dim(mcscrb_counts)
 ```
 
-One gene, ENSMUSG00000098178, accounts for about 11% of all UMIs in the file. This ID is likely *Gm42418*, which overlaps a ribosomal RNA repeat and is often treated as a technical artifact in mouse data.
-
-**TODO (manual):** decide whether to keep or remove this gene (and check the ID on Ensembl). It will dominate the true proportions if kept. To remove it, uncomment the line below.
-
-```{r}
-# Top genes by share of all UMIs
-head(sort(rowSums(mcscrb_counts), decreasing = TRUE) / sum(mcscrb_counts), 10)
-
-# # Remove likely rRNA-overlapping artifact gene
-# mcscrb_counts <- mcscrb_counts[rownames(mcscrb_counts) != "ENSMUSG00000098178", ]
-```
-
-All cells that pass QC are our high-depth cells (the "true counts"). Before filtering, the median depth was about 59,000 UMIs per cell (5th to 95th percentile: about 21,000 to 110,000).
+All 130 mcSCRB-seq cells are our high-depth cells (the "true counts"). They have a median depth of about 65,000 UMIs per cell (range about 14,000 to 313,000) and 20,896 genes with at least one count.
 
 ```{r}
 # Depths of the high-depth cells
