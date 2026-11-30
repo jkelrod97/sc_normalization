@@ -3,28 +3,29 @@ title: "SC Normalization prep notebook F: mcSCRB-seq, mouse JM8 embryonic stem c
 output: html_notebook
 ---
 
-In this project, we compare several single-cell normalization methods. 
+In this project, we compare several single-cell normalization methods.
 
 Each dataset has a preparation notebook like this one, which builds the dataset's
 "true" and "observed" counts and saves them. The analysis itself (estimates, distances,
 and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 
-In this sixth notebook, we prepare mcSCRB-seq, mouse JM8 embryonic stem cells (Bagnoli et al. 2018). The dataset id is `msSCRB` (see `datasets.R`).
+In this sixth notebook, we prepare mcSCRB-seq data from mouse JM8 embryonic stem cells (Bagnoli et al. 2018, GEO: GSE103568).
+mcSCRB-seq is a plate-based, 3'-tagged method with UMIs. The dataset id is `mcscrb` (see `datasets.R`).
+
+Unlike notebooks A, D, and E, there is no matched shallow dataset to guide downsampling, so we choose the downsampling depths ourselves.
+
+**Things to do manually are marked with "TODO (manual)" below.**
 
 We begin by loading necessary packages, setting the project path, sourcing custom functions,
-and increasing the allowed memory. 
+and increasing the allowed memory.
 
 ```{r}
 # Load packages
 library(dplyr)
-library(Seurat)
 library(scater)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
-
-# Path to intermediate RDS files for this notebook
-prep_path <- paste0(project_path, "/data/hj_ss3/prep_files")
 
 # Source custom functions
 source(paste0(project_path, "/sc_normalization_functions.R"))
@@ -33,241 +34,132 @@ source(paste0(project_path, "/sc_normalization_functions.R"))
 mem.maxVSize(2000000)
 ```
 
-Load in smart-seq3 data.
+Load in the mcSCRB-seq UMI counts. Rows are Ensembl gene IDs and columns are cell barcodes.
+
+The file has 249 cells and 22,556 genes (every gene has at least one count). The first 8 bases of the barcodes split the cells into 4 groups (45, 45, 74, and 85 cells), which are probably libraries or plates.
+
+**TODO (manual):** check on GEO (GSE103568) or in the paper that all 249 cells in this file are mcSCRB-seq JM8 cells, and what the 4 barcode groups are. If the file mixes protocols or conditions, subset to the cells you want before QC.
 
 ```{r}
 # Path to data
-path_to_HJ_dat <- paste0(project_path, "/data/hj_ss3/orig_data/")
+path_to_mcscrb_dat <- paste0(project_path, "/data/mcSCRB-seq/orig_data/")
 
-# Load in Smart-seq3 data
-ss3 <- read.table(paste0(path_to_HJ_dat, "HCA.UMIcounts.PBMC.txt"),
-                  header = TRUE,
-                  row.names = 1,
-                  check.names = FALSE) %>%  # keep cell IDs exactly as in the file
+# Load in mcSCRB-seq UMI counts
+mcscrb_counts <- read.table(paste0(path_to_mcscrb_dat, "GSE103568_JM8_UMIcounts.txt.gz"),
+                            header = TRUE,
+                            row.names = 1,
+                            check.names = FALSE) %>%  # keep cell barcodes exactly as in the file
   as.matrix()
 
-# Load in annotations
-annot <- read.table(paste0(path_to_HJ_dat, "Smart3.PBMC.annotated.txt"),
-                    header = TRUE,
-                    sep = "\t")
-rownames(annot) <- annot$cellID
-annot$cellID <- NULL
+# Dimensions (genes x cells)
+dim(mcscrb_counts)
 
-# Create Seurat object
-ss3_obj <- CreateSeuratObject(ss3)
-# Match annotations to cells by cell ID (not by row order)
-stopifnot(all(colnames(ss3_obj) %in% rownames(annot)))
-# Add annotations to Seurat object
-ss3_obj$original_annotation <- annot[colnames(ss3_obj), "clusterName"]
+# Barcode groups (first 8 bases of the cell barcode)
+barcode_group <- substr(colnames(mcscrb_counts), 1, 8)
+table(barcode_group)
 ```
 
-We also load in the 10k Peripheral Blood Mononuclear Cells (PBMCs) from a Healthy Donor (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
+Let's do some basic QC (removing low quality cells).
 
-We will not use this data set directly, but the library depths will guide our downsampling approach for the smart-seq3 data.
+We compute the QC metrics with scater directly on the count matrix. Gene names are Ensembl IDs, so we cannot find mitochondrial genes with the "mt-" prefix. Instead, we use their Ensembl IDs: the 37 mouse mitochondrial genes are ENSMUSG00000064336 to ENSMUSG00000064372 (27 of them are in this file). With these, the median percent mitochondrial is about 6%.
 
-We filter out unexpressed genes and do some basic QC (removing low quality cells). We also perform the standard clustering pipeline.
+**TODO (manual):** look at the QC plots and decide whether the automatic thresholds (3 MADs) are sensible here, or whether you want fixed cutoffs. Also confirm the mitochondrial gene IDs (e.g., on Ensembl).
 
 ```{r}
-# Path to data
-path_to_tenx_dat <- paste0(project_path, "/data/hj_ss3/orig_data/tenx/")
+# Mitochondrial genes, by Ensembl ID (mt-Tf, ENSMUSG00000064336, to mt-Tp, ENSMUSG00000064372)
+mt_genes <- intersect(sprintf("ENSMUSG%011d", 64336:64372), rownames(mcscrb_counts))
+length(mt_genes)
 
-# # Load in 10x data
-# tenx <- Read10X(path_to_tenx_dat)
-# 
-# # Remove unexpressed genes
-# tenx <- tenx[rowSums(tenx) != 0, ]
-# 
-# # Put in Seurat object
-# tenx_obj <- CreateSeuratObject(tenx)
-# 
-# # Set percent.mt
-# tenx_obj[["percent.mt"]] <- PercentageFeatureSet(tenx_obj, pattern = "^MT-")
-# 
-# # Take a look
-# VlnPlot(tenx_obj, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3)
-# 
-# # Identify cells as "outliers" if median absolute deviation for these metrics >= 3
-# # Adaptive thresholds are calculated separately for each library
-# qc.nCount_RNA <- isOutlier(tenx_obj$nCount_RNA, log = TRUE, type = "both")
-# qc.nFeature_RNA  <- isOutlier(tenx_obj$nFeature_RNA, log = TRUE, type="both")
-# qc.percent.mt <- isOutlier(tenx_obj$percent.mt, log = FALSE, type = "higher")
-# 
-# # Indicator for whether a cell is an outlier by at least one of these metrics
-# tenx_obj$outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
-# 
-# # How many cells do we have before filtering?
-# print(paste0("cells before filtering: ", ncol(tenx_obj))) # 10985
-# 
-# # Remove outliers
-# tenx_obj <- subset(tenx_obj,
-#                      outlier_status == F)
-# # Remove outlier_status variable
-# tenx_obj$outlier_status <- NULL
-# 
-# # How many cells do we have after filtering?
-# print(paste0("cells after filtering: ", ncol(tenx_obj))) # 9807
-# 
-# # Take a look
-# VlnPlot(tenx_obj, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3)
-# 
-# # Perform standard clustering pipeline
-# tenx_obj <- tenx_obj %>%
-#     NormalizeData() %>%
-#     FindVariableFeatures() %>%
-#     ScaleData() %>%
-#     RunPCA(npcs = 50) %>%
-#     FindNeighbors(dims = 1:20) %>%
-#     FindClusters(resolution =  0.5) %>%
-#     RunUMAP(dims = 1:20)
-# 
-# 
-# saveRDS(tenx_obj, paste0(prep_path, "/tenx_obj.RDS"))
-#
-# tenx_obj <- readRDS(paste0(prep_path, "/tenx_obj.RDS"))
+# Calculate QC metrics for each cell:
+#    - sum: total number of UMIs per cell (nCount_RNA)
+#    - detected: number of unique genes expressed per cell (nFeature_RNA)
+#    - subsets_mt_percent: percentage of counts from mitochondrial genes (percent.mt)
+qc <- perCellQCMetrics(mcscrb_counts, subsets = list(mt = mt_genes))
+qc$barcode_group <- barcode_group
+
+# Take a look
+summary(as.data.frame(qc)[, c("sum", "detected", "subsets_mt_percent")])
+plotColData(SingleCellExperiment(colData = qc), y = "detected", x = "barcode_group")
+plotColData(SingleCellExperiment(colData = qc), y = "sum", x = "barcode_group")
+plotColData(SingleCellExperiment(colData = qc), y = "subsets_mt_percent", x = "barcode_group")
+
+# Identify cells as "outliers" if median absolute deviation for these metrics >= 3
+qc.nCount_RNA <- isOutlier(qc$sum, log = TRUE, type = "both")
+qc.nFeature_RNA <- isOutlier(qc$detected, log = TRUE, type = "both")
+qc.percent.mt <- isOutlier(qc$subsets_mt_percent, log = FALSE, type = "higher")
+
+# Indicator for whether a cell is an outlier by at least one of these metrics
+outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
+
+# How many cells do we have before filtering?
+print(paste0("cells before filtering: ", ncol(mcscrb_counts))) # 249
+
+# Remove outliers
+mcscrb_counts <- mcscrb_counts[, !outlier_status]
+qc <- qc[!outlier_status, ]
+
+# How many cells do we have after filtering?
+print(paste0("cells after filtering: ", ncol(mcscrb_counts))) # 224 (with the default 3-MAD thresholds)
+
+# Check plots again
+plotColData(SingleCellExperiment(colData = qc), y = "detected", x = "barcode_group")
+plotColData(SingleCellExperiment(colData = qc), y = "sum", x = "barcode_group")
+plotColData(SingleCellExperiment(colData = qc), y = "subsets_mt_percent", x = "barcode_group")
+
+# Remove genes with no counts in the remaining cells
+mcscrb_counts <- mcscrb_counts[rowSums(mcscrb_counts) > 0, ]
+dim(mcscrb_counts)
 ```
 
-We annotate the 10x cells.
+One gene, ENSMUSG00000098178, accounts for about 11% of all UMIs in the file. This ID is likely *Gm42418*, which overlaps a ribosomal RNA repeat and is often treated as a technical artifact in mouse data.
+
+**TODO (manual):** decide whether to keep or remove this gene (and check the ID on Ensembl). It will dominate the true proportions if kept. To remove it, uncomment the line below.
 
 ```{r}
-# tenx_markers <- FindAllMarkers(tenx_obj)
-# 
-# # 0: CD14+ monocytes
-# tenx_markers %>% filter(cluster == 0) %>% head(20)
-# FeaturePlot(tenx_obj, c("CD14"), label = T)
-# 
-# # 1: CD14+ monocytes
-# tenx_markers %>% filter(cluster == 1) %>% head(20)
-# FeaturePlot(tenx_obj, c("CD14"), label = T)
-# 
-# # 2: CD4+ T cells
-# tenx_markers %>% filter(cluster == 2) %>% head(20)
-# FeaturePlot(tenx_obj, c("CD4", "CD3E", "CD3D"), label = T)
-# 
-# # 3: CD8+ T cells
-# tenx_markers %>% filter(cluster == 3) %>% head(20)
-# FeaturePlot(tenx_obj, c("CD8B", "CD8A", "CD3E", "CD3D"), label = T)
-# 
-# # 4: CD4+ T cells
-# tenx_markers %>% filter(cluster == 4) %>% head(20)
-# FeaturePlot(tenx_obj, c("CD4", "CD3E", "CD3D"), label = T)
-# 
-# # 5: CD8+ T cells
-# tenx_markers %>% filter(cluster == 5) %>% head(20)
-# FeaturePlot(tenx_obj, c("CD8B", "CD8A", "CD3E", "CD3D"), label = T)
-# 
-# # 6: B cells
-# tenx_markers %>% filter(cluster == 6) %>% head(20)
-# FeaturePlot(tenx_obj, c("MS4A1", "CD79A"), label = T)
-# 
-# # 7: Natural killer
-# tenx_markers %>% filter(cluster == 7) %>% head(20)
-# FeaturePlot(tenx_obj, c("KLRD1", "NKG7", "GNLY", "CD3E", "CD3D", "CD8A"), label = T)
-# 
-# # 8: CD16+ monocytes
-# tenx_markers %>% filter(cluster == 8) %>% head(20)
-# FeaturePlot(tenx_obj, c("FCGR3A"), label = T)
-# 
-# # 9: B cells
-# tenx_markers %>% filter(cluster == 9) %>% head(20)
-# FeaturePlot(tenx_obj, c("MS4A1", "CD79A"), label = T)
-# 
-# # 10: Myeloid dendritic cells (mDCs)
-# tenx_markers %>% filter(cluster == 10) %>% head(20)
-# FeaturePlot(tenx_obj, c("CD1C"), label = T)
-# 
-# # 11: CD8+ T cells
-# tenx_markers %>% filter(cluster == 11) %>% head(20)
-# tenx_markers %>% filter(cluster == 11 & gene == "CD8A") 
-# FeaturePlot(tenx_obj, c("KLRD1", "NKG7", "GNLY", "CD3E", "CD3D", "CD8A"), label = T)
-# 
-# # 12: Plasmacytoid dendritic cells (pDCs)
-# tenx_markers %>% filter(cluster == 12) %>% head(20)
-# FeaturePlot(tenx_obj, "LILRA4", label = T)
-# 
-# # 13: B cells
-# tenx_markers %>% filter(cluster == 13) %>% head(20)
-# FeaturePlot(tenx_obj, c("MS4A1", "CD79A"), label = T)
-# 
-# # Now, we add cell types
-# tenx_obj@meta.data <- tenx_obj@meta.data %>% mutate(
-#   cell_type = case_when(
-#     seurat_clusters %in% c(0, 1) ~ "CD14+ monocyte",
-#     seurat_clusters %in% c(2, 4) ~ "CD4+ T cell",
-#     seurat_clusters %in% c(3, 5, 11) ~ "CD8+ T cell",
-#     seurat_clusters %in% c(6, 9, 13) ~ "B cell",
-#     seurat_clusters == 7 ~ "NK cell",
-#     seurat_clusters == 8 ~ "CD16+ monocyte",
-#     seurat_clusters == 10 ~ "Dendritic cell",
-#     seurat_clusters == 12 ~ "Plasmacytoid dendritic cell"
-#   )
-# )
-# 
-# # Save as RDS
-# saveRDS(tenx_obj, paste0(prep_path, "/tenx_obj_1.RDS"))
+# Top genes by share of all UMIs
+head(sort(rowSums(mcscrb_counts), decreasing = TRUE) / sum(mcscrb_counts), 10)
 
-tenx_obj <- readRDS(paste0(prep_path, "/tenx_obj_1.RDS"))
-
-# # We recode ss3 cell types to match, and remove cell types that we don't see in the tenx data.
-# ss3_obj <- subset(ss3_obj, !(original_annotation %in% c("HEK",
-#                                                       "Plasma cells",
-#                                                       "HEK cells")))
-# 
-# ss3_obj@meta.data <- ss3_obj@meta.data %>% mutate(
-#   cell_type=case_when(
-#     original_annotation %in% c("Naive/Memory CD4 T",
-#                                "Effector CD4 T",
-#                                "Senescent CD4 T") ~ "CD4+ T cell",
-#     original_annotation %in% c("Cytotoxic T cells",
-#                                "Naive/Memory CD8 T",
-#                                "Cytotoxic T") ~ "CD8+ T cell",
-#     original_annotation == "CD14 monocytes" ~ "CD14+ monocyte",
-#     original_annotation %in% c("NK cells", "FCGR3A NK cells") ~ "NK cell",
-#     original_annotation == "plasmacytoid DC" ~ "Plasmacytoid dendritic cell",
-#     original_annotation == "Dendritic cells" ~ "Dendritic cell",
-#     original_annotation %in% c("Naive B", "Memory B") ~ "B cell",
-#     original_annotation == "FCGR3A monocytes" ~ "CD16+ monocyte"
-#   )
-# )
-# 
-# saveRDS(ss3_obj, paste0(prep_path, "/ss3_obj.RDS"))
-
-ss3_obj <- readRDS(paste0(prep_path, "/ss3_obj.RDS"))
+# # Remove likely rRNA-overlapping artifact gene
+# mcscrb_counts <- mcscrb_counts[rownames(mcscrb_counts) != "ENSMUSG00000098178", ]
 ```
 
-We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells.
+All cells that pass QC are our high-depth cells (the "true counts"). Before filtering, the median depth was about 59,000 UMIs per cell (5th to 95th percentile: about 21,000 to 110,000).
 
 ```{r}
-# Get deeply sequenced cells from ss3_obj
-ss3_idx <- which(colSums(ss3_obj@assays$RNA$counts) > 15000)
-
-# Extract
-ss3_samp <- ss3_obj[, ss3_idx]
-
-# Get the shallowest 10x cells: exactly as many as there are ss3 cells
-# (order() avoids picking up extra cells when depths are tied)
-tenx_idx <- order(colSums(tenx_obj@assays$RNA$counts))[seq_along(ss3_idx)]
-
-# Now take sample cells from tenx
-tenx_samp <- tenx_obj[, tenx_idx]
+# Depths of the high-depth cells
+mcscrb_depths <- colSums(mcscrb_counts)
+summary(mcscrb_depths)
+hist(log10(mcscrb_depths), breaks = 30, main = "mcSCRB-seq depths (log10 UMIs per cell)", xlab = "log10 depth")
 ```
 
-Now, we downsample.
+Now, we downsample. Because there is no matched shallow dataset, we pick the target depths ourselves.
+
+**TODO (manual):** set `target_depths`, one depth per cell (any order). `downsample_to_depths()` gives the largest target depth to the deepest cell, and so on, and requires every target depth to be at most that cell's depth. Some options:
+
+- A fixed proportion of each cell's depth, e.g. `target_depths <- round(0.05 * mcscrb_depths)`
+- The same depth for every cell, e.g. `target_depths <- rep(2000, ncol(mcscrb_counts))`
+- Depths borrowed from another dataset's shallow cells (as in notebooks A, D, and E), e.g. sampled from a 10x mouse ESC dataset
 
 ```{r}
-# 10x library depths (the depths to match)
-tenx_depths <- colSums(tenx_samp@assays$RNA$counts)
+# TODO (manual): choose target depths (see options above)
+target_depths <- NULL
 
-# Down-sample by rank matching: the deepest ss3 cell gets the deepest 10x depth,
+if (is.null(target_depths)) stop("Choose target_depths before running this chunk (see TODO above).")
+
+# Down-sample by rank matching: the deepest cell gets the largest target depth,
 # and so on (see downsample_to_depths())
-ss3_downsampled <- downsample_to_depths(ss3_samp@assays$RNA$counts, tenx_depths)
+mcscrb_downsampled <- downsample_to_depths(mcscrb_counts, target_depths)
+
+# Check that downsampled depths match the target depths
+stopifnot(all(sort(colSums(mcscrb_downsampled)) == sort(target_depths)))
 ```
 
-Finally, we save the observed and true counts for analysis. `save_prepared()` keeps only the observed genes, converts the true counts to proportions, and saves both to `results/hj_ss3/prepared.RDS`.
+Finally, we save the observed and true counts for analysis. `save_prepared()` keeps only the observed genes, converts the true counts to proportions, and saves both to `results/mcscrb/prepared.RDS`.
 
 ```{r}
-save_prepared("hj_ss3",
-              obs = ss3_downsampled,
-              truth = ss3_samp@assays$RNA$counts)
+save_prepared("mcscrb",
+              obs = mcscrb_downsampled,
+              truth = mcscrb_counts)
 ```
 
-To run the analysis, use `render_dataset("hj_ss3")` (or `run_all.R`).
+To run the analysis, use `render_dataset("mcscrb")` (or `run_all.R`).
