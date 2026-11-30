@@ -65,12 +65,12 @@ or, from R, `render_dataset("zeisel")`. Estimates already saved for a dataset ar
 
 Experiments in `experiments/` ask follow-up questions about the main results. Each is a script that reuses the prepared datasets (`results/<id>/prepared.RDS`), so the datasets' preparation notebooks and main analysis must be run first. Each saves its results to `results/experiments/<name>/` and its plots to `plots/experiments/<name>/`, and is summarized in the write-up.
 
-- `n_cells.R`: reruns SAVER and bayNorm on random subsets of 15, 30, and 60 cells (20 subsets per size) from each dataset with at least 97 cells, to test whether the number of cells decides which of the two is better.
+- `n_cells.R`: reruns bayNorm, SAVER, and Laplace on one random sample each of 15, 30, and 60 cells from each dataset with at least 97 cells, to see whether the number of cells decides whether SAVER or bayNorm is better.
 
 ```
 Rscript experiments/n_cells.R                 # all datasets
 Rscript experiments/n_cells.R zeisel mcscrb   # only these datasets
-Rscript experiments/n_cells.R --rerun         # recompute all subsets
+Rscript experiments/n_cells.R --rerun         # recompute all samples
 ```
 
-Subsets already saved are reused unless `--rerun` is given.
+Samples already saved are reused unless `--rerun` is given.
