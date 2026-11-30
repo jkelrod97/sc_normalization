@@ -12,9 +12,7 @@ and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 In this sixth notebook, we prepare mcSCRB-seq data from mouse JM8 embryonic stem cells (Bagnoli et al. 2018, GEO: GSE103568). The cells were cultured in serum + LIF + 2i, with ERCC spike-ins added (ERCCs are not in the count file).
 mcSCRB-seq is a plate-based, 3'-tagged method with UMIs. The dataset id is `mcscrb` (see `datasets.R`).
 
-Unlike notebooks A, D, and E, there is no matched shallow dataset to guide downsampling, so we choose the downsampling depths ourselves.
-
-**Things to do manually are marked with "TODO (manual)" below.**
+There is no 10x dataset of JM8 cells, so, as in notebook D, we use a 10x dataset of similar cells to guide downsampling: E14 mouse embryonic stem cells (GEO: GSE264348). We will not use this dataset directly, but the library depths of its shallowest cells are the depths we downsample the mcSCRB-seq cells to.
 
 We begin by loading necessary packages, setting the project path, sourcing custom functions,
 and increasing the allowed memory.
@@ -22,9 +20,14 @@ and increasing the allowed memory.
 ```{r}
 # Load packages
 library(dplyr)
+library(Seurat)
+library(scater)
 
 # Set project path
 project_path <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization"
+
+# Path to intermediate RDS files for this notebook
+prep_path <- paste0(project_path, "/data/mcSCRB-seq/prep_files")
 
 # Source custom functions
 source(paste0(project_path, "/sc_normalization_functions.R"))
@@ -95,26 +98,77 @@ summary(mcscrb_depths)
 hist(log10(mcscrb_depths), breaks = 30, main = "mcSCRB-seq depths (log10 UMIs per cell)", xlab = "log10 depth")
 ```
 
-Now, we downsample. Because there is no matched shallow dataset, we pick the target depths ourselves.
+We also load in the 10x data: E14 mouse embryonic stem cells (129/Ola background) grown in serum + LIF, profiled with 10x Genomics Chromium Single Cell 3' v3 and sequenced on a NextSeq 2000 (GEO: GSE264348, sample GSM8216630). The files were downloaded from GEO into `data/mcSCRB-seq/orig_data/tenx_GSE264348/` and renamed to the names `Read10X()` expects (`barcodes.tsv.gz`, `features.tsv.gz`, `matrix.mtx.gz`).
 
-**TODO (manual):** set `target_depths`, one depth per cell (any order). `downsample_to_depths()` gives the largest target depth to the deepest cell, and so on, and requires every target depth to be at most that cell's depth. Some options:
+The GEO matrix is the raw Cell Ranger matrix (all 6.8 million barcodes, most of them empty droplets), so we first call cells with `emptyDrops()` (FDR <= 0.001, treating barcodes with at most 100 UMIs as empty). This gives 2,851 cells. We then remove low-quality cells as in notebooks C and D (3 MADs on log depth, log number of genes, and percent mitochondrial), which leaves 2,271 cells with a median depth of about 43,000 UMIs per cell.
 
-- A fixed proportion of each cell's depth, e.g. `target_depths <- round(0.05 * mcscrb_depths)`
-- The same depth for every cell, e.g. `target_depths <- rep(2000, ncol(mcscrb_counts))`
-- Depths borrowed from another dataset's shallow cells (as in notebooks A, D, and E), e.g. sampled from a 10x mouse ESC dataset
+Cell calling takes a few minutes, so the 10x depths are saved to `prep_files/tenx_depths.RDS` and reused on later runs. Delete that file to recompute.
 
 ```{r}
-# TODO (manual): choose target depths (see options above)
-target_depths <- NULL
+tenx_depths_file <- paste0(prep_path, "/tenx_depths.RDS")
 
-if (is.null(target_depths)) stop("Choose target_depths before running this chunk (see TODO above).")
+if (!file.exists(tenx_depths_file)) {
+  # Load in 10x data (gene symbols as row names, to find "mt-" genes)
+  tenx <- Read10X(paste0(path_to_mcscrb_dat, "tenx_GSE264348/"), gene.column = 2)
 
-# Down-sample by rank matching: the deepest cell gets the largest target depth,
-# and so on (see downsample_to_depths())
+  # Drop barcodes with no counts
+  tenx <- tenx[, colSums(tenx) > 0]
+
+  # Call cells: barcodes with <= 100 UMIs are used to estimate the ambient profile
+  set.seed(13)
+  empty_drops <- emptyDrops(tenx, lower = 100)
+  tenx <- tenx[, which(empty_drops$FDR <= 0.001)]
+  print(paste0("cells called by emptyDrops: ", ncol(tenx))) # 2851
+
+  # QC metrics (mouse mitochondrial genes use the lowercase "mt-" prefix)
+  tenx_qc <- perCellQCMetrics(tenx, subsets = list(mt = grep("^mt-", rownames(tenx))))
+
+  # Take a look
+  plotColData(SingleCellExperiment(colData = tenx_qc), y = "detected")
+  plotColData(SingleCellExperiment(colData = tenx_qc), y = "sum")
+  plotColData(SingleCellExperiment(colData = tenx_qc), y = "subsets_mt_percent")
+
+  # Identify cells as "outliers" if median absolute deviation for these metrics >= 3
+  qc.nCount_RNA <- isOutlier(tenx_qc$sum, log = TRUE, type = "both")
+  qc.nFeature_RNA <- isOutlier(tenx_qc$detected, log = TRUE, type = "both")
+  qc.percent.mt <- isOutlier(tenx_qc$subsets_mt_percent, log = FALSE, type = "higher")
+
+  # Indicator for whether a cell is an outlier by at least one of these metrics
+  outlier_status <- (qc.nCount_RNA | qc.nFeature_RNA | qc.percent.mt)
+
+  # Depths of the cells that pass QC
+  tenx_depths <- tenx_qc$sum[!outlier_status]
+  names(tenx_depths) <- colnames(tenx)[!outlier_status]
+  print(paste0("cells after filtering: ", length(tenx_depths))) # 2271
+
+  # Save
+  dir.create(prep_path, recursive = TRUE, showWarnings = FALSE)
+  saveRDS(tenx_depths, tenx_depths_file)
+}
+
+tenx_depths <- readRDS(tenx_depths_file)
+summary(tenx_depths)
+```
+
+Now, we downsample. We take the shallowest 10x cells, exactly as many as there are mcSCRB-seq cells (130), and downsample the mcSCRB-seq cells to their depths by rank matching.
+
+This 10x dataset is fairly deeply sequenced, so its shallowest 130 cells have about 7,000 to 23,000 UMIs (median about 19,000). The mcSCRB-seq cells are downsampled to between 7% and 50% of their depth (median about 28%), which is milder downsampling than in the other datasets.
+
+```{r}
+# Depths of the shallowest 10x cells: exactly as many as there are mcSCRB-seq cells
+# (order() avoids picking up extra cells when depths are tied)
+target_depths <- tenx_depths[order(tenx_depths)[seq_len(ncol(mcscrb_counts))]]
+summary(target_depths)
+
+# Down-sample by rank matching: the deepest mcSCRB-seq cell gets the deepest
+# of these 10x depths, and so on (see downsample_to_depths())
 mcscrb_downsampled <- downsample_to_depths(mcscrb_counts, target_depths)
 
-# Check that downsampled depths match the target depths
+# Check that downsampled depths match the 10x depths
 stopifnot(all(sort(colSums(mcscrb_downsampled)) == sort(target_depths)))
+
+# Proportion of each mcSCRB-seq cell's depth that is kept
+summary(colSums(mcscrb_downsampled) / colSums(mcscrb_counts))
 ```
 
 Finally, we save the observed and true counts for analysis. `save_prepared()` keeps only the observed genes, converts the true counts to proportions, and saves both to `results/mcscrb/prepared.RDS`.
