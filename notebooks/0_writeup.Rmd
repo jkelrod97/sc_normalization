@@ -20,9 +20,21 @@ show_plots <- function(dataset){
   knitr::include_graphics(file.path(fig_dir, dataset, plot_files))
 }
 
+# Show the nine plots for one dataset in the number-of-cells experiment:
+# rows are samples of 15, 30, and 60 cells, columns are the three distances.
+# The PNGs are square, so three fit across the page.
+show_n_cells_plots <- function(dataset, sizes = c(15, 30, 60)){
+  knitr::include_graphics(file.path(fig_dir, "experiments", "n_cells",
+                                    rep(paste0(dataset, "_n", sizes), each = length(plot_files)),
+                                    plot_files))
+}
+
 # Shared chunk options for the figure chunks
 knitr::opts_template$set(dist_plots = list(
   out.width = "6in", fig.align = "center", fig.show = "hold"
+))
+knitr::opts_template$set(n_cells_plots = list(
+  out.width = "32%", fig.align = "center", fig.show = "hold"
 ))
 ```
 
@@ -140,124 +152,44 @@ show_plots("mcscrb")
 
 ### Experiment: number of cells
 
-On the full datasets, bayNorm is better than SAVER on the datasets with fewer cells (CTA-seq, 18 cells; Smart-seq3, 97 cells), and SAVER is better on the datasets with more cells (130 to 247). To see whether the number of cells is what decides this, we take one random sample each of 15, 30, and 60 cells from each dataset with at least 97 cells (B--F), and rerun bayNorm, SAVER, and Laplace on each sample (`experiments/n_cells.R`). Each size is a separate random sample. The observed counts and ground truth of each cell are the same as in the main analysis; genes with no observed counts in a sample are dropped, and the ground truth is renormalized over the remaining genes. With one sample per size, the results depend on which cells were drawn.
+On the full datasets, bayNorm is better than SAVER on the datasets with fewer cells (CTA-seq, 18 cells; Smart-seq3, 97 cells), and SAVER is better on the datasets with more cells (130 to 247). To see whether the number of cells is what decides this, we take one random sample each of 15, 30, and 60 cells from each dataset with at least 97 cells (B--F), and rerun bayNorm and SAVER on each sample (`experiments/n_cells.R`). Each size is a separate random sample. The observed counts and ground truth of each cell are the same as in the main analysis; genes with no observed counts in a sample are dropped, and the ground truth is renormalized over the remaining genes. With one sample per size, the results depend on which cells were drawn.
 
-\newpage
+For each dataset, the rows are samples of 15, 30, and 60 cells, and the columns are TV distance, squared Hellinger distance, and KL divergence.
 
-#### B. SymSim: 15 cells
+#### B. SymSim
 
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/symsim_n15")
+```{r, opts.label="n_cells_plots"}
+show_n_cells_plots("symsim")
 ```
 
 \newpage
 
-#### B. SymSim: 30 cells
+#### C. Zeisel et al. mouse cortex and hippocampus cells
 
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/symsim_n30")
+```{r, opts.label="n_cells_plots"}
+show_n_cells_plots("zeisel")
 ```
 
 \newpage
 
-#### B. SymSim: 60 cells
+#### D. Hagemann-Jensen Smart-seq3 PBMCs
 
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/symsim_n60")
+```{r, opts.label="n_cells_plots"}
+show_n_cells_plots("hj_ss3")
 ```
 
 \newpage
 
-#### C. Zeisel et al. mouse cortex and hippocampus cells: 15 cells
+#### E. Hahaut FLASH-seq retinal organoid cells
 
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/zeisel_n15")
+```{r, opts.label="n_cells_plots"}
+show_n_cells_plots("flash_seq")
 ```
 
 \newpage
 
-#### C. Zeisel et al. mouse cortex and hippocampus cells: 30 cells
+#### F. Bagnoli mcSCRB-seq mouse embryonic stem cells
 
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/zeisel_n30")
-```
-
-\newpage
-
-#### C. Zeisel et al. mouse cortex and hippocampus cells: 60 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/zeisel_n60")
-```
-
-\newpage
-
-#### D. Hagemann-Jensen Smart-seq3 PBMCs: 15 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/hj_ss3_n15")
-```
-
-\newpage
-
-#### D. Hagemann-Jensen Smart-seq3 PBMCs: 30 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/hj_ss3_n30")
-```
-
-\newpage
-
-#### D. Hagemann-Jensen Smart-seq3 PBMCs: 60 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/hj_ss3_n60")
-```
-
-\newpage
-
-#### E. Hahaut FLASH-seq retinal organoid cells: 15 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/flash_seq_n15")
-```
-
-\newpage
-
-#### E. Hahaut FLASH-seq retinal organoid cells: 30 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/flash_seq_n30")
-```
-
-\newpage
-
-#### E. Hahaut FLASH-seq retinal organoid cells: 60 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/flash_seq_n60")
-```
-
-\newpage
-
-#### F. Bagnoli mcSCRB-seq mouse embryonic stem cells: 15 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/mcscrb_n15")
-```
-
-\newpage
-
-#### F. Bagnoli mcSCRB-seq mouse embryonic stem cells: 30 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/mcscrb_n30")
-```
-
-\newpage
-
-#### F. Bagnoli mcSCRB-seq mouse embryonic stem cells: 60 cells
-
-```{r, opts.label="dist_plots"}
-show_plots("experiments/n_cells/mcscrb_n60")
+```{r, opts.label="n_cells_plots"}
+show_n_cells_plots("mcscrb")
 ```
