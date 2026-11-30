@@ -183,7 +183,11 @@ get_estimates <- function(mat,
     add_est("NewWave_6",    estimate_newWave(mat, K = 6)) %>%
     add_est("NewWave_12",    estimate_newWave(mat, K = 12)) %>%
     add_est("NewWave_20",    estimate_newWave(mat, K = 20),  when = ncol(mat) > 20) %>%
-    add_est("bayNorm_NW",    estimate_bayNorm_NW(mat)) %>%
+    # 11. bayNorm with a NewWave (K = 1) prior
+    #   bayNorm_NW:          one dispersion shared by all genes (NewWave default)
+    #   bayNorm_NW_genedisp: a separate dispersion for each gene
+    add_est("bayNorm_NW",          estimate_bayNorm_NW(mat, commondispersion = TRUE)) %>%
+    add_est("bayNorm_NW_genedisp", estimate_bayNorm_NW(mat, commondispersion = FALSE)) %>%
     # Drop stale and excluded estimators
     prune_est()
   
@@ -577,16 +581,27 @@ estimate_newWave <- function(mat, K = 2) {
 # with capture efficiencies from bayNorm::BetaFun (mean 0.06). Each gene's
 # estimate is the posterior mean of its true count given the observed count.
 #
+# Two versions are run in get_estimates():
+#   - bayNorm_NW (commondispersion = TRUE, NewWave's default): one dispersion
+#       (theta) shared by all genes
+#   - bayNorm_NW_genedisp (commondispersion = FALSE): a separate dispersion
+#       for each gene. The NewWave means are refit too, so they can also differ
+#       slightly from bayNorm_NW.
+#
 # Arguments:
 #   - mat: genes x cells matrix (or sparse Matrix) of observed counts
+#   - commondispersion: TRUE for one dispersion shared by all genes, FALSE for
+#       a separate dispersion for each gene
 #
 # Returns: genes x cells matrix of estimated proportions (each column sums to 1)
 # ---------------------------------------------------------------------
-estimate_bayNorm_NW <- function(mat) {
+estimate_bayNorm_NW <- function(mat, commondispersion = TRUE) {
   # Fit NewWave model
-  message("Fitting NewWave prior")
+  message("Fitting NewWave prior (",
+          if (commondispersion) "one dispersion shared by all genes"
+          else "a separate dispersion for each gene", ")")
   tic()
-  NW_1_fit <- newFit(mat, K = 1, children = 1)
+  NW_1_fit <- newFit(mat, K = 1, children = 1, commondispersion = commondispersion)
   toc()
   # Get fitted means
   NW_1_mu <- t(newMu(NW_1_fit))
@@ -606,8 +621,9 @@ estimate_bayNorm_NW <- function(mat) {
   # Beta by cell
   BETA_mat <- matrix(BETA_vec, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = T)
 
-  # Size by gene (NewWave's default commondispersion = TRUE fits a single
-  # theta shared across genes, so every row is the same value)
+  # Size by gene: row g holds gene g's theta. With commondispersion = TRUE,
+  # NewWave fits a single theta shared across genes, so every row is the same
+  # value; with commondispersion = FALSE, each gene has its own theta.
   SIZE_mat <- matrix(theta, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat), byrow = F)
 
   r         <- SIZE_mat / MU_input + BETA_mat
@@ -891,7 +907,8 @@ estimator_colors <- c(
   NewWave_6 = "cyan3",
   NewWave_12 = "cyan",
   NewWave_20 = "slategray2",
-  bayNorm_NW = "black"
+  bayNorm_NW = "black",
+  bayNorm_NW_genedisp = "gray45"
 )
 
 # ---------------------------------------------------------------------

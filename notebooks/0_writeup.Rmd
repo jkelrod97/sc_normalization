@@ -55,7 +55,8 @@ Note that we only consider methods that do NOT return exact zeros, as this prese
 9. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
 10. fastglmpca: We try several values of k (rank).
 11. NewWave: A model designed for dimensionality reduction and batch effect removal for scRNA-seq data. Assumes a negative binomial distribution for the data.
-12. bayNorm_NW: bayNorm mean, but uses estimated mean and dispersion from NewWave with K = 1 as the prior parameters.
+12. bayNorm_NW: bayNorm mean, but uses estimated mean and dispersion from NewWave with K = 1 as the prior parameters. NewWave is fit with its default, a single dispersion shared by all genes.
+13. bayNorm_NW_genedisp: Same as #12, but NewWave is fit with a separate dispersion for each gene (`commondispersion = FALSE`).
 
 
 **Distance measures:**
