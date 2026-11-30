@@ -1193,13 +1193,24 @@ emp_count <- function(obs) {
 # Fits a negative binomial to each cell's counts and returns the size parameter r.
 # Under the Gamma-Poisson model, this is the prior Gamma shape alpha0 for that cell.
 #
+# If the default fit fails for a cell, it is refitted with both parameters bounded
+# above zero. This happens for cells with extreme overdispersion (e.g. a few
+# mcSCRB-seq cells where one gene has ~25% of the UMIs), where the unbounded
+# optimizer steps to a negative size. The fallback only runs when the default fit
+# errors, so cells that fit normally are unaffected.
+#
 # Arguments:
 #   - mat: genes x cells matrix (or sparse Matrix) of observed counts
 #
 # Returns: numeric vector of alpha0 values, one per cell
 # ---------------------------------------------------------------------
 fit_nb_alpha0 <- function(mat) {
-  pbapply(as.matrix(mat), 2, function(x) MASS::fitdistr(x, "negative binomial")$estimate[["size"]])
+  pbapply(as.matrix(mat), 2, function(x) {
+    fit <- tryCatch(MASS::fitdistr(x, "negative binomial"),
+                    error = function(e) MASS::fitdistr(x, "negative binomial",
+                                                       lower = c(1e-8, 1e-8)))
+    fit$estimate[["size"]]
+  })
 }
 
 # ----- Distance helpers -----------------------------------------------

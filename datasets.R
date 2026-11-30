@@ -63,7 +63,8 @@ datasets <- list(
 
   # F. Bagnoli et al. (2018) mcSCRB-seq, mouse JM8 embryonic stem cells
   mcscrb = list(
-    title = "mcSCRB-seq data, \nBagnoli et al. 2018, mouse embryonic stem cells (downsampled)",
-    prep  = "F_mcSCRB.Rmd"
+    title    = "mcSCRB-seq data, \nBagnoli et al. 2018, mouse embryonic stem cells (downsampled)",
+    prep     = "F_mcSCRB.Rmd",
+    excluded = "glmpca_50"   # returns exact zeros
   )
 )
