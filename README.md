@@ -7,7 +7,8 @@ sc_normalization/
 ├── sc_normalization_functions.R   Custom R functions: estimators, distances, plotting, and the dataset pipeline
 ├── datasets.R                     List of datasets and their settings (one entry per dataset id)
 ├── run_all.R                      Runs the analysis for every dataset (or just some)
-├── experiments/                   Follow-up experiments that reuse the prepared datasets
+├── experiments/                   Simulated data, and follow-up experiments that reuse the prepared datasets
+│   ├── symsim_grid.R              Simulated (SymSim) datasets over a grid of heterogeneity and capture efficiency
 │   └── n_cells.R                  Does the number of cells decide whether SAVER or bayNorm wins?
 └── notebooks/
     ├── 0_writeup.Rmd              Summary of the whole analysis
@@ -17,9 +18,7 @@ sc_normalization/
         ├── B_zeisel.Rmd           Zeisel et al. (2015) mouse cortex and hippocampus: id zeisel
         ├── C_hj_ss3.Rmd           Hagemann-Jensen et al. (2020) Smart-seq3 PBMCs: id hj_ss3
         ├── D_flash_seq.Rmd        Hahaut et al. (2022) FLASH-seq retinal organoids: id flash_seq
-        ├── E_mcSCRB.Rmd           Bagnoli et al. (2018) mcSCRB-seq mouse embryonic stem cells: id mcscrb
-        ├── F_symsim.Rmd           SymSim simulated data, one homogeneous population: id symsim
-        └── G_symsim.Rmd           SymSim simulated data, five cell types: id symsim_2
+        └── E_mcSCRB.Rmd           Bagnoli et al. (2018) mcSCRB-seq mouse embryonic stem cells: id mcscrb
 ```
 
 These folders are created locally when the analysis runs, and are not tracked in this repository:
@@ -64,9 +63,16 @@ or, from R, `render_dataset("zeisel")`. Estimates already saved for a dataset ar
 
 ## Experiments
 
-Experiments in `experiments/` ask follow-up questions about the main results. Each is a script that reuses the prepared datasets (`results/<id>/prepared.RDS`), so the datasets' preparation notebooks and main analysis must be run first. Each saves its results to `results/experiments/<name>/` and its plots to `plots/experiments/<name>/`, and is summarized in the write-up.
+Each experiment in `experiments/` is a script that saves its results to `results/experiments/<name>/` and its plots to `plots/experiments/<name>/`.
 
-- `n_cells.R`: reruns bayNorm and SAVER on one random sample each of 15, 30, and 60 cells from each dataset with at least 97 cells, to see whether the number of cells decides whether SAVER or bayNorm is better.
+- `symsim_grid.R`: simulates nine datasets with SymSim, covering three levels of cell population heterogeneity and three capture efficiencies (1%, 3%, and 10%), and runs every estimator that does not rely on GLM-PCA or NewWave. It simulates its own data, so nothing needs to be run first. Summarized in the write-up.
+
+```
+Rscript experiments/symsim_grid.R           # run missing datasets, then plot
+Rscript experiments/symsim_grid.R --rerun   # simulate and recompute everything
+```
+
+- `n_cells.R`: reruns bayNorm and SAVER on one random sample each of 15, 30, and 60 cells from each dataset with at least 97 cells, to see whether the number of cells decides whether SAVER or bayNorm is better. It reuses the prepared datasets (`results/<id>/prepared.RDS`), so the preparation notebooks and `symsim_grid.R` must be run first. Not included in the current write-up.
 
 ```
 Rscript experiments/n_cells.R                 # all datasets

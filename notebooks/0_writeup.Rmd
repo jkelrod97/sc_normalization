@@ -8,10 +8,12 @@ geometry: margin=0.6in
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = FALSE)
+library(magrittr)
 fig_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/plots"
 
-# Plot files for each dataset, in display order (TV, squared Hellinger, KL)
-plot_files <- c("tv_plot.png", "sq_hellinger_plot.png", "KL_plot.png")
+# Plot files for each dataset, in display order (TV, squared Hellinger, KL).
+# These show the reduced set of estimators (see pare_estimators()).
+plot_files <- c("tv_plot_pared.png", "sq_hellinger_plot_pared.png", "KL_plot_pared.png")
 
 # Show the three distance plots for one dataset, stacked vertically.
 # The PNGs are 2:1 (saved at 20 x 10 in), so 6 in wide -> 3 in tall each,
@@ -20,21 +22,21 @@ show_plots <- function(dataset){
   knitr::include_graphics(file.path(fig_dir, dataset, plot_files))
 }
 
-# Show the nine plots for one dataset in the number-of-cells experiment:
-# rows are samples of 15, 30, and 60 cells, columns are the three distances.
-# The PNGs are square, so three fit across the page.
-show_n_cells_plots <- function(dataset, sizes = c(15, 30, 60)){
-  knitr::include_graphics(file.path(fig_dir, "experiments", "n_cells",
-                                    rep(paste0(dataset, "_n", sizes), each = length(plot_files)),
-                                    plot_files))
+# Show one figure for the simulated datasets (one panel per dataset)
+show_grid_plot <- function(plot_file){
+  knitr::include_graphics(file.path(fig_dir, "experiments", "symsim_grid", plot_file))
 }
+
+# Summary of the simulated datasets
+results_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/results"
+grid_summary <- readRDS(file.path(results_dir, "experiments", "symsim_grid", "summary.RDS"))
 
 # Shared chunk options for the figure chunks
 knitr::opts_template$set(dist_plots = list(
   out.width = "6in", fig.align = "center", fig.show = "hold"
 ))
-knitr::opts_template$set(n_cells_plots = list(
-  out.width = "32%", fig.align = "center", fig.show = "hold"
+knitr::opts_template$set(grid_plot = list(
+  out.width = "7in", fig.align = "center"
 ))
 ```
 
@@ -51,8 +53,9 @@ B.  Mouse cortex and hippocampus cells (Zeisel et al. 2015). After basic QC (2,8
 C.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells. We then down-sample these cells to match the shallowest depths from an example 10x PBMC dataset (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
 D.  FLASH-seq retinal organoid cells (Hahaut et al. 2022). There is an accompanying 10x dataset that we use to guide downsampling proportions.
 E.  mcSCRB-seq mouse JM8 embryonic stem cells (Bagnoli et al. 2018). We use the 130 mcSCRB-seq cells that passed the authors' QC (no additional QC) as ground truth; they have a median depth of about 65,000 UMIs per cell. There is no 10x dataset of JM8 cells, so we use a 10x dataset of E14 mouse embryonic stem cells (GEO: GSE264348) to guide downsampling: we down-sample the mcSCRB-seq cells to the depths of the 130 shallowest 10x cells (about 7,000 to 23,000 UMIs), matching by rank.
-F.  Simulated scRNA-seq data generated with the SymSim package (https://github.com/yoseflab/symsim). We simulate counts for 8000 genes and 200 cells. SymSim separately generates true and observed counts, so we do not need to perform our own downsampling.
-G.  A second simulated dataset from SymSim, with a heterogeneous cell population. The settings are the same as in F (8000 genes, 200 cells), except that the cells come from five cell types (one with 20 cells and four with 45 cells each) instead of a single homogeneous population. The types are related by SymSim's built-in five-type tree (`Phyla5()`), so some types are more similar to each other than others.
+F.  Nine simulated datasets generated with the SymSim package (https://github.com/yoseflab/symsim), each with 8000 genes and 200 cells. SymSim separately generates true and observed counts, so we do not need to perform our own downsampling. The datasets cover every combination of:
+    1) Cell population heterogeneity: a single homogeneous population, or five cell types (one with 20 cells and four with 45 cells each) that differ moderately or strongly. The types are related by SymSim's built-in five-type tree (`Phyla5()`), so some types are more similar to each other than others. Of SymSim's 10 factors driving expression, the number whose mean differs between types is 4 (moderate) or 9 (strong).
+    2) Capture efficiency: on average, 1%, 3%, or 10% of each cell's transcripts are captured. The standard deviation between cells is half the mean.
 
 **Normalization methods:**
 
@@ -67,11 +70,16 @@ Note that we only consider methods that do NOT return exact zeros, as this prese
 7.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
 8. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns modes of posterior estimates.
 9. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
-10. fastglmpca: We try several values of k (rank).
-11. NewWave: A model designed for dimensionality reduction and batch effect removal for scRNA-seq data. Assumes a negative binomial distribution for the data.
+10. fastglmpca (GLM-PCA): We try several values of L (rank).
+11. NewWave: A model designed for dimensionality reduction and batch effect removal for scRNA-seq data. Assumes a negative binomial distribution for the data. We try several values of L (number of latent dimensions).
 12. bayNorm_NW: bayNorm mean, but uses estimated mean and dispersion from NewWave with K = 1 as the prior parameters. NewWave is fit with its default, a single dispersion shared by all genes.
 13. bayNorm_NW_genedisp: Same as #12, but NewWave is fit with a separate dispersion for each gene (`commondispersion = FALSE`).
 
+**Which methods are shown:**
+
+For the real datasets (A--E), the plots show a reduced set of methods: #7 and #13 are left out, and GLM-PCA and NewWave are shown only at their best and worst values of L. Best and worst mean the lowest and highest median distance, chosen separately for each dataset and each distance, so the values of L can differ between plots. Choosing the best L this way requires the ground truth, which is not known in practice, so it is an optimistic view of these methods.
+
+For the simulated datasets (F), we run every method that does not rely on GLM-PCA or NewWave (that is, all but #10--13). These methods are slow, and the best L is hard to choose: it varies across the real datasets and between distances. We leave them out for these practical reasons, so the simulations do not tell us how well they would perform. SymSim generates expression from a small number of underlying factors, which may favor them.
 
 **Distance measures:**
 
@@ -143,62 +151,40 @@ show_plots("mcscrb")
 
 \newpage
 
-### F. Simulated data with SymSim (homogeneous population)
+### F. Simulated data with SymSim
 
-```{r, opts.label="dist_plots"}
-show_plots("symsim")
+Each figure shows one distance, with one panel per simulated dataset. Columns are cell population heterogeneity and rows are capture efficiency. Within each panel, methods are sorted by median distance, with the best on the left. The y-axis range differs by row, so panels should be compared by the ordering and separation of the methods, not by height. There is one simulated dataset per setting, so small differences between methods may not hold up in a new simulation.
+
+The table describes the observed counts. Sequencing depth is the same for every setting, which is why the percentage of transcripts observed falls short of the capture efficiency at 10%.
+
+Higher capture efficiency does not always mean lower error: for the best methods, the distances are larger at 10% than at 1% or 3%. SymSim's amplification step favors shorter genes. At 1% capture, nearly every captured transcript is sequenced, so this has little effect. At 10%, about half of the captured transcripts are missed, and these come disproportionately from longer genes. The observed proportions are therefore biased by gene length, which none of these methods correct for.
+
+```{r}
+grid_summary %>%
+  dplyr::transmute(
+    Heterogeneity = c(one_population = "One population", moderate = "Five types, moderate",
+                      strong = "Five types, strong")[heterogeneity],
+    `Capture efficiency` = paste0(100 * capture, "%"),
+    `Transcripts observed` = sprintf("%.1f%%", 100 * observed),
+    `UMIs per cell` = format(round(median_depth), big.mark = ","),
+    `Zeros` = sprintf("%.0f%%", 100 * zeros)) %>%
+  knitr::kable(align = "lrrrr", caption = "Simulated datasets (medians over cells; zeros are among observed genes)")
 ```
 
 \newpage
 
-### G. Simulated data with SymSim (heterogeneous population)
-
-```{r, opts.label="dist_plots"}
-show_plots("symsim_2")
+```{r, opts.label="grid_plot"}
+show_grid_plot("tv_plot.png")
 ```
 
 \newpage
 
-### Experiment: number of cells
-
-On the full datasets, bayNorm is better than SAVER on the datasets with fewer cells (CTA-seq, 18 cells; Smart-seq3, 97 cells), and SAVER is better on the datasets with more cells (130 to 247). To see whether the number of cells is what decides this, we take one random sample each of 15, 30, and 60 cells from each dataset with at least 97 cells (B--F; G has not been included yet), and rerun bayNorm and SAVER on each sample (`experiments/n_cells.R`). Each size is a separate random sample. The observed counts and ground truth of each cell are the same as in the main analysis; genes with no observed counts in a sample are dropped, and the ground truth is renormalized over the remaining genes. With one sample per size, the results depend on which cells were drawn.
-
-For each dataset, the rows are samples of 15, 30, and 60 cells, and the columns are TV distance, squared Hellinger distance, and KL divergence.
-
-#### B. Zeisel et al. mouse cortex and hippocampus cells
-
-```{r, opts.label="n_cells_plots"}
-show_n_cells_plots("zeisel")
+```{r, opts.label="grid_plot"}
+show_grid_plot("sq_hellinger_plot.png")
 ```
 
 \newpage
 
-#### C. Hagemann-Jensen Smart-seq3 PBMCs
-
-```{r, opts.label="n_cells_plots"}
-show_n_cells_plots("hj_ss3")
-```
-
-\newpage
-
-#### D. Hahaut FLASH-seq retinal organoid cells
-
-```{r, opts.label="n_cells_plots"}
-show_n_cells_plots("flash_seq")
-```
-
-\newpage
-
-#### E. Bagnoli mcSCRB-seq mouse embryonic stem cells
-
-```{r, opts.label="n_cells_plots"}
-show_n_cells_plots("mcscrb")
-```
-
-\newpage
-
-#### F. SymSim
-
-```{r, opts.label="n_cells_plots"}
-show_n_cells_plots("symsim")
+```{r, opts.label="grid_plot"}
+show_grid_plot("KL_plot.png")
 ```

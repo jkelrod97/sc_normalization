@@ -31,7 +31,9 @@
 #   Rscript experiments/n_cells.R zeisel mcscrb   # only these datasets
 #   Rscript experiments/n_cells.R --rerun         # recompute all samples
 #
-# Each dataset's preparation notebook must be run first.
+# Each dataset's preparation notebook must be run first. The SymSim dataset
+# (one population, 10% capture efficiency) comes from experiments/symsim_grid.R,
+# which must also be run first.
 # =====================================================================
 
 # Set project path
@@ -53,6 +55,9 @@ n_cells_datasets <- c(zeisel    = "Zeisel",
                       flash_seq = "FLASH-seq",
                       mcscrb    = "mcSCRB-seq",
                       symsim    = "SymSim")
+
+# Prepared data that is not in results/<id>/
+prepared_ids <- c(symsim = "experiments/symsim_grid/one_population_capture_10_seed0")
 
 # Number of cells in each sample
 sample_sizes <- c(15, 30, 60)
@@ -80,7 +85,8 @@ unknown <- setdiff(ids, names(n_cells_datasets))
 if (length(unknown)) stop("Not in n_cells_datasets: ", paste(unknown, collapse = ", "))
 
 for (id in ids) {
-  prepared <- readRDS(dataset_paths(id, project_path)$prepared)
+  prepared_id <- if (id %in% names(prepared_ids)) prepared_ids[[id]] else id
+  prepared <- readRDS(dataset_paths(prepared_id, project_path)$prepared)
 
   for (n in sample_sizes) {
     name <- paste0(id, "_n", n)

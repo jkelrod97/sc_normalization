@@ -13,6 +13,9 @@
 #       exact zeros on this dataset (get_estimates drops them anyway, but they
 #       would be refitted on every run)
 #
+# The simulated datasets are not listed here. They are created and analyzed by
+# experiments/symsim_grid.R.
+#
 # To add a dataset:
 #   1. Write its preparation notebook in notebooks/prep/, ending with
 #      save_prepared("<id>", obs = <observed counts>, truth = <true counts>)
@@ -60,17 +63,5 @@ datasets <- list(
     title    = "mcSCRB-seq data, \nBagnoli et al. 2018, mouse embryonic stem cells (downsampled)",
     prep     = "E_mcSCRB.Rmd",
     excluded = "glmpca_50"   # returns exact zeros
-  ),
-
-  # F. SymSim simulated data (Zhang et al. 2019)
-  symsim = list(
-    title = "SymSim data",
-    prep  = "F_symsim.Rmd"
-  ),
-  
-  # G. SymSim simulated data (Zhang et al. 2019)
-  symsim_2 = list(
-    title = "SymSim data 2",
-    prep  = "G_symsim.Rmd"
   )
 )

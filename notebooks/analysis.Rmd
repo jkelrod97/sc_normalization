@@ -5,7 +5,7 @@ output:
     toc: true
     toc_float: true
 params:
-  id: "symsim"
+  id: "zeisel"
   rerun: FALSE
 ---
 
@@ -116,14 +116,11 @@ invisible(mapply(save_plot, PLOT = distance_plots, NAME = names(distance_plots),
 
 ## Plots: reduced set of estimators
 
-We also generate plots with a reduced set of estimators for visual simplicity. The reduced set is the same for every dataset (see `pare_estimators()`).
+We also generate plots with a reduced set of estimators for visual simplicity; these are the plots shown in the write-up. GLM-PCA and NewWave are shown at their best and worst dimensions L, meaning the lowest and highest median distance, chosen separately for each dataset and distance (see `pare_estimators()`). "Best" is chosen using the ground truth, which would not be known in practice.
 
 ```{r pared-plots}
-# Pare down estimators and rename
-pared <- pare_estimators(df)
-
 # Get pared down plots
-pared_plots <- plot_distances(pared$df, add_to_title = ds$title, COLORS = pared$colors)
+pared_plots <- plot_distances_pared(df, add_to_title = ds$title)
 
 # Take a look
 pared_plots

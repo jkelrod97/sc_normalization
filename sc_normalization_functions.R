@@ -24,9 +24,11 @@ library(NewWave)
 #                                  order get_estimates runs them
 #   2. Distances and divergences   get_distances, TV, squared Hellinger, KL
 #   3. Plotting                    plot_distances, plot_helper, save_plot,
-#                                  estimator_colors, pare_estimators
+#                                  estimator_colors, estimator_labels,
+#                                  pare_estimators, plot_distances_pared
 #   4. Dataset pipeline            dataset_paths, get_dataset, save_prepared,
-#                                  downsample_to_depths, render_dataset
+#                                  downsample_to_depths, simulate_symsim_truth,
+#                                  simulate_symsim_obs, render_dataset
 #   5. Helper functions            general, estimator, distance, and NPMLE helpers
 
 # =====================================================================
@@ -895,62 +897,81 @@ save_plot <- function(PLOT, NAME, path, suffix = NULL, height = 10, width = 20){
 #
 # A named character vector (not a function), used as the default COLORS in
 # plot_distances and plot_helper.
+#
+# SAVER, bayNorm, Sanity, NPMLE, Good-Turing, and the two empirical Bayes
+# versions use the Okabe-Ito colorblind-friendly palette. The other colors were
+# chosen to stay distinct from these (including under simulated red-green color
+# blindness) and light enough for the black median line to show. All dimensions
+# of GLM-PCA share one color, as do all dimensions of NewWave.
 # ---------------------------------------------------------------------
 estimator_colors <- c(
-  npmle       = "#1b9e77",
-  laplace     = "#d95f02",
-  gt_modified = "#7570b3",
-  sanity      = "#66a61e",
-  eb = "gold",
-  eb_global_alpha = "gold3",
-  bayNorm_mean = "lavender",
-  SAVER = "sienna",
-  glmpca_1 = "magenta",
-  glmpca_2 = "magenta4",
-  glmpca_5 = "plum",
-  glmpca_25=  "rosybrown2",
-  glmpca_50 = "plum4",
-  glmpca_75 = "thistle4",
-  glmpca_100 = "thistle2",
-  glmpca_150 = "rosybrown",
-  NewWave_1 = "cadetblue1",
-  NewWave_2 = "cadetblue3",
-  NewWave_3 = "cadetblue4",
-  NewWave_6 = "cyan3",
-  NewWave_12 = "cyan",
-  NewWave_20 = "slategray2",
-  bayNorm_NW = "black",
-  bayNorm_NW_genedisp = "gray45"
+  SAVER           = "#D55E00",
+  bayNorm_mean    = "#0072B2",
+  sanity          = "#009E73",
+  npmle           = "#CC79A7",
+  gt_modified     = "#56B4E9",
+  eb              = "#F0E442",
+  eb_global_alpha = "#E69F00",
+  laplace         = "#994466",
+  bayNorm_NW          = "#8877FF",
+  bayNorm_NW_genedisp = "#8877FF",
+  setNames(rep("#E3CFA4", 8), paste0("glmpca_", c(1, 2, 5, 25, 50, 75, 100, 150))),
+  setNames(rep("#E0D4F5", 6), paste0("NewWave_", c(1, 2, 3, 6, 12, 20)))
+)
+
+# ---------------------------------------------------------------------
+# estimator_labels: Readable name for each estimator, for plots
+#
+# A named character vector (not a function). GLM-PCA and NewWave are not listed,
+# because their names depend on the dimension (see pare_estimators).
+# ---------------------------------------------------------------------
+estimator_labels <- c(
+  SAVER           = "SAVER",
+  bayNorm_mean    = "bayNorm",
+  sanity          = "Sanity",
+  npmle           = "NPMLE",
+  gt_modified     = "Good-Turing",
+  eb              = "Empirical Bayes",
+  eb_global_alpha = "Empirical Bayes (global alpha)",
+  laplace         = "Laplace",
+  bayNorm_NW      = "bayNorm_NW"
 )
 
 # ---------------------------------------------------------------------
 # pare_estimators: Keep only the reduced set of estimators, with readable names
 #
-# The reduced set is the same for every dataset: Good-Turing, NPMLE, Sanity,
-# Empirical Bayes, bayNorm, SAVER, and Laplace, plus GLM-PCA and NewWave at
-# L = 1 and at the largest L that ran for this dataset. Labels show the actual L.
+# The reduced set is Good-Turing, NPMLE, Sanity, Empirical Bayes, bayNorm,
+# bayNorm_NW, SAVER, and Laplace, plus GLM-PCA and NewWave at their best and
+# worst dimensions L. Best and worst are the lowest and highest median of
+# `distance` in this dataset, so the dimensions kept can differ between datasets
+# and between distances. Labels show the actual L.
 #
 # Arguments:
 #   - df: data frame of distances (output of get_distances)
+#   - distance: name of the distance column used to choose the best and worst
+#       dimensions ("tv_dist", "sq_hellinger_dist", or "KL_div")
 #
 # Returns: list with
 #   - df: df with only the reduced estimators, renamed (estimator is a factor)
 #   - colors: named vector of fill colors for the renamed estimators
 # ---------------------------------------------------------------------
-pare_estimators <- function(df) {
-  # GLM-PCA / NewWave versions at L = 1 and the largest L present in df
-  low_high <- function(prefix, label) {
-    present <- unique(grep(paste0("^", prefix, "_[0-9]+$"), df$estimator, value = TRUE))
-    if (!length(present)) return(character(0))
-    L <- sort(as.numeric(sub(paste0(prefix, "_"), "", present)))
-    keep <- unique(c(L[L == 1], max(L)))
-    setNames(paste0(label, " (L = ", keep, ")"), paste0(prefix, "_", keep))
+pare_estimators <- function(df, distance) {
+  df <- df %>% mutate(estimator = as.character(estimator))
+
+  # GLM-PCA / NewWave at the dimensions with the lowest and highest median distance
+  best_worst <- function(prefix, label) {
+    medians <- df %>%
+      filter(grepl(paste0("^", prefix, "_[0-9]+$"), estimator)) %>%
+      group_by(estimator) %>%
+      summarise(med = median(.data[[distance]])) %>%
+      arrange(med)
+    if (!nrow(medians)) return(character(0))
+    keep <- unique(medians$estimator[c(1, nrow(medians))])
+    setNames(paste0(label, " (L = ", sub(paste0(prefix, "_"), "", keep), ")"), keep)
   }
   # Map names of estimators to better names for plotting
-  name_map <- c(gt_modified = "Good-Turing", npmle = "NPMLE", sanity = "Sanity",
-                eb = "Empirical Bayes", bayNorm_mean = "bayNorm", SAVER = "SAVER",
-                low_high("glmpca", "GLM-PCA"), low_high("NewWave", "NewWave"),
-                laplace = "Laplace")
+  name_map <- c(estimator_labels[setdiff(names(estimator_labels), "eb_global_alpha")],
+                best_worst("glmpca", "GLM-PCA"), best_worst("NewWave", "NewWave"))
   # Only keep estimators that are actually in df
   name_map <- name_map[names(name_map) %in% df$estimator]
 
@@ -964,6 +985,26 @@ pare_estimators <- function(df) {
   names(colors) <- name_map
 
   list(df = df_pared, colors = colors)
+}
+
+# ---------------------------------------------------------------------
+# plot_distances_pared: plot_distances() with the reduced set of estimators
+#
+# The reduced set is chosen separately for each distance (see pare_estimators).
+#
+# Arguments:
+#   - df: data frame of distances (output of get_distances)
+#   - add_to_title: optional text added to the second line of each plot title
+#
+# Returns: list of three ggplots: tv_plot, sq_hellinger_plot, and KL_plot
+# ---------------------------------------------------------------------
+plot_distances_pared <- function(df, add_to_title = NULL) {
+  distances <- c(tv_plot = "tv_dist", sq_hellinger_plot = "sq_hellinger_dist", KL_plot = "KL_div")
+  plots <- lapply(names(distances), function(plot_name) {
+    pared <- pare_estimators(df, distances[[plot_name]])
+    plot_distances(pared$df, add_to_title = add_to_title, COLORS = pared$colors)[[plot_name]]
+  })
+  setNames(plots, names(distances))
 }
 
 # =====================================================================
@@ -1100,6 +1141,73 @@ downsample_to_depths <- function(counts, target_depths, seed = 13) {
   # Down-sample
   set.seed(seed)
   downsampleMatrix(counts, prop_vec, bycol = TRUE)
+}
+
+# ---------------------------------------------------------------------
+# simulate_symsim_truth: Simulate true counts with SymSim (Zhang et al. 2019)
+#
+# SymSim must be attached with library(SymSim) first, because it loads its own
+# datasets with data().
+#
+# Arguments:
+#   - n_de_evf: how different the cell types are. 0 simulates one homogeneous
+#       population. Otherwise, cells come from five types related by SymSim's
+#       built-in tree Phyla5() (one type with 20 cells, the rest split equally),
+#       and n_de_evf is the number of "extrinsic variability factors" (EVFs, out
+#       of 10) whose mean differs between types. Below 5, SymSim warns that the
+#       types may not closely follow the tree.
+#   - ngenes, ncells: number of genes and cells
+#   - seed: random seed used internally by SymSim
+#
+# Sigma = 0.4 (the SymSim default) is the standard deviation of the EVFs that
+# drive cell-to-cell variation within a population.
+#
+# Returns: list from SimulateTrueCounts: counts (genes x cells), gene_effects,
+#   cell_meta, kinetic_params, and in_module
+# ---------------------------------------------------------------------
+simulate_symsim_truth <- function(n_de_evf, ngenes = 8000, ncells = 200, seed = 0) {
+  if (n_de_evf == 0) {
+    res <- SimulateTrueCounts(ncells_total = ncells, ngenes = ngenes,
+                              evf_type = "one.population", Sigma = 0.4, randseed = seed)
+  } else {
+    res <- SimulateTrueCounts(ncells_total = ncells, ngenes = ngenes,
+                              evf_type = "discrete", Sigma = 0.4, randseed = seed,
+                              n_de_evf = n_de_evf, phyla = Phyla5(), min_popsize = 20)
+  }
+  dimnames(res$counts) <- list(paste0("gene_", 1:ngenes), paste0("cell_", 1:ncells))
+  res
+}
+
+# ---------------------------------------------------------------------
+# simulate_symsim_obs: Simulate observed counts from SymSim true counts
+#
+# Applies the technical steps of a UMI-based experiment (mRNA capture,
+# amplification, and sequencing) to the true counts.
+#
+# Arguments:
+#   - truth: output of simulate_symsim_truth
+#   - alpha_mean: mean capture efficiency (proportion of transcripts captured)
+#   - alpha_sd: standard deviation of capture efficiency between cells. The
+#       default keeps it proportional to the mean.
+#   - depth_mean, depth_sd: mean and standard deviation of sequencing depth
+#       (reads per cell)
+#   - seed: random seed for the gene lengths and the technical steps
+#
+# Returns: genes x cells matrix of observed UMI counts
+# ---------------------------------------------------------------------
+simulate_symsim_obs <- function(truth, alpha_mean, alpha_sd = alpha_mean / 2,
+                                depth_mean = 1e5, depth_sd = 3e3, seed = 13) {
+  # SymSim's pool of real gene lengths (for gene-length bias)
+  pool <- new.env()
+  data("gene_len_pool", package = "SymSim", envir = pool)
+  set.seed(seed)
+  gene_len <- sample(pool$gene_len_pool, nrow(truth$counts), replace = FALSE)
+
+  obs <- True2ObservedCounts(true_counts = truth$counts, meta_cell = truth$cell_meta,
+                             protocol = "UMI", alpha_mean = alpha_mean, alpha_sd = alpha_sd,
+                             gene_len = gene_len, depth_mean = depth_mean, depth_sd = depth_sd)$counts
+  dimnames(obs) <- dimnames(truth$counts)
+  obs
 }
 
 # ---------------------------------------------------------------------
