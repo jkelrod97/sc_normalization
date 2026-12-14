@@ -66,5 +66,11 @@ datasets <- list(
   symsim = list(
     title = "SymSim data",
     prep  = "F_symsim.Rmd"
+  ),
+  
+  # G. SymSim simulated data (Zhang et al. 2019)
+  symsim_2 = list(
+    title = "SymSim data 2",
+    prep  = "G_symsim.Rmd"
   )
 )
