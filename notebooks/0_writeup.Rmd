@@ -52,6 +52,7 @@ C.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020)
 D.  FLASH-seq retinal organoid cells (Hahaut et al. 2022). There is an accompanying 10x dataset that we use to guide downsampling proportions.
 E.  mcSCRB-seq mouse JM8 embryonic stem cells (Bagnoli et al. 2018). We use the 130 mcSCRB-seq cells that passed the authors' QC (no additional QC) as ground truth; they have a median depth of about 65,000 UMIs per cell. There is no 10x dataset of JM8 cells, so we use a 10x dataset of E14 mouse embryonic stem cells (GEO: GSE264348) to guide downsampling: we down-sample the mcSCRB-seq cells to the depths of the 130 shallowest 10x cells (about 7,000 to 23,000 UMIs), matching by rank.
 F.  Simulated scRNA-seq data generated with the SymSim package (https://github.com/yoseflab/symsim). We simulate counts for 8000 genes and 200 cells. SymSim separately generates true and observed counts, so we do not need to perform our own downsampling.
+G.  A second simulated dataset from SymSim, with a heterogeneous cell population. The settings are the same as in F (8000 genes, 200 cells), except that the cells come from five cell types (one with 20 cells and four with 45 cells each) instead of a single homogeneous population. The types are related by SymSim's built-in five-type tree (`Phyla5()`), so some types are more similar to each other than others.
 
 **Normalization methods:**
 
@@ -142,7 +143,7 @@ show_plots("mcscrb")
 
 \newpage
 
-### F. Simulated data with SymSim
+### F. Simulated data with SymSim (homogeneous population)
 
 ```{r, opts.label="dist_plots"}
 show_plots("symsim")
@@ -150,9 +151,17 @@ show_plots("symsim")
 
 \newpage
 
+### G. Simulated data with SymSim (heterogeneous population)
+
+```{r, opts.label="dist_plots"}
+show_plots("symsim_2")
+```
+
+\newpage
+
 ### Experiment: number of cells
 
-On the full datasets, bayNorm is better than SAVER on the datasets with fewer cells (CTA-seq, 18 cells; Smart-seq3, 97 cells), and SAVER is better on the datasets with more cells (130 to 247). To see whether the number of cells is what decides this, we take one random sample each of 15, 30, and 60 cells from each dataset with at least 97 cells (B--F), and rerun bayNorm and SAVER on each sample (`experiments/n_cells.R`). Each size is a separate random sample. The observed counts and ground truth of each cell are the same as in the main analysis; genes with no observed counts in a sample are dropped, and the ground truth is renormalized over the remaining genes. With one sample per size, the results depend on which cells were drawn.
+On the full datasets, bayNorm is better than SAVER on the datasets with fewer cells (CTA-seq, 18 cells; Smart-seq3, 97 cells), and SAVER is better on the datasets with more cells (130 to 247). To see whether the number of cells is what decides this, we take one random sample each of 15, 30, and 60 cells from each dataset with at least 97 cells (B--F; G has not been included yet), and rerun bayNorm and SAVER on each sample (`experiments/n_cells.R`). Each size is a separate random sample. The observed counts and ground truth of each cell are the same as in the main analysis; genes with no observed counts in a sample are dropped, and the ground truth is renormalized over the remaining genes. With one sample per size, the results depend on which cells were drawn.
 
 For each dataset, the rows are samples of 15, 30, and 60 cells, and the columns are TV distance, squared Hellinger distance, and KL divergence.
 

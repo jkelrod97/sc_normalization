@@ -9,7 +9,7 @@ Each dataset has a preparation notebook like this one, which builds the dataset'
 "true" and "observed" counts and saves them. The analysis itself (estimates, distances,
 and plots) is the same for every dataset, and is in `notebooks/analysis.Rmd`.
 
-In this seventh notebook (and second symsim dataset), we prepare simulated data generated with SymSim (Zhang et al. 2019). The dataset id is `symsim_2` (see `datasets.R`). The first SymSim dataset represented a homogeneous cell population; here, we generate a hetergeneous cell population.
+In this seventh notebook (and second symsim dataset), we prepare simulated data generated with SymSim (Zhang et al. 2019). The dataset id is `symsim_2` (see `datasets.R`). The first SymSim dataset represented a homogeneous cell population; here, we generate a heterogeneous cell population.
 
 SymSim is an R package developed by the Yosef lab at UC Berkeley. It simulates scRNA-seq data
 in two steps. First, it generates "true" transcript counts for each cell using a kinetic model of gene expression.
@@ -46,15 +46,21 @@ ngenes <- 8000
 ncells <- 200
 
 # Simulate true counts
-#    - evf_type = "one.population": all cells come from a single homogeneous
-#      population (no distinct cell types or trajectories)
+#    - evf_type = "discrete": cells come from several distinct cell types
+#    - phyla = Phyla5(): tree relating the 5 cell types (types that share more
+#      of the tree have more similar expression)
+#    - n_de_evf = 9: number of EVFs (out of nevf = 10, the default) whose mean
+#      differs between cell types. The default is 0, which gives no real
+#      differences between types
+#    - min_popsize = 20: number of cells in the smallest cell type (the other
+#      4 types have 45 cells each)
 #    - Sigma = 0.4: standard deviation of the cell-level "extrinsic variability
 #      factors" (EVFs) that drive cell-to-cell variation in expression
 #      (0.4 is the SymSim default)
 #    - randseed = 0: random seed used internally by SymSim
 # Returns a list: [[1]] true counts (genes x cells), [[2]] gene-level metadata,
 # [[3]] cell-level metadata, [[4]] the kinetic parameters used for each gene
-true_counts_res <- SimulateTrueCounts(ncells_total=ncells, ngenes=ngenes, evf_type="discrete", Sigma=0.4, randseed=0, nevf = 9, phyla = Phyla5(), min_popsize = 20)
+true_counts_res <- SimulateTrueCounts(ncells_total=ncells, ngenes=ngenes, evf_type="discrete", Sigma=0.4, randseed=0, n_de_evf = 9, phyla = Phyla5(), min_popsize = 20)
 
 # Load SymSim's built-in pool of real gene lengths (needed to model gene-length
 # bias during amplification and sequencing)
@@ -87,7 +93,7 @@ rownames(true_counts_res$counts) <- gene_names
 colnames(true_counts_res$counts) <- cell_names
 ```
 
-Finally, we save the observed and true counts for analysis. `save_prepared()` keeps only the observed genes, converts the true counts to proportions, and saves both to `results/symsim/prepared.RDS`.
+Finally, we save the observed and true counts for analysis. `save_prepared()` keeps only the observed genes, converts the true counts to proportions, and saves both to `results/symsim_2/prepared.RDS`.
 
 ```{r}
 save_prepared("symsim_2",
@@ -95,4 +101,4 @@ save_prepared("symsim_2",
               truth = true_counts_res$counts)
 ```
 
-To run the analysis, use `render_dataset("symsim")` (or `run_all.R`).
+To run the analysis, use `render_dataset("symsim_2")` (or `run_all.R`).

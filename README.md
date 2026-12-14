@@ -18,7 +18,8 @@ sc_normalization/
         ├── C_hj_ss3.Rmd           Hagemann-Jensen et al. (2020) Smart-seq3 PBMCs: id hj_ss3
         ├── D_flash_seq.Rmd        Hahaut et al. (2022) FLASH-seq retinal organoids: id flash_seq
         ├── E_mcSCRB.Rmd           Bagnoli et al. (2018) mcSCRB-seq mouse embryonic stem cells: id mcscrb
-        └── F_symsim.Rmd           SymSim simulated data: id symsim
+        ├── F_symsim.Rmd           SymSim simulated data, one homogeneous population: id symsim
+        └── G_symsim.Rmd           SymSim simulated data, five cell types: id symsim_2
 ```
 
 These folders are created locally when the analysis runs, and are not tracked in this repository:
