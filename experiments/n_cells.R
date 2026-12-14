@@ -32,7 +32,7 @@
 #   Rscript experiments/n_cells.R --rerun         # recompute all samples
 #
 # Each dataset's preparation notebook must be run first. The SymSim dataset
-# (one population, 10% capture efficiency) comes from experiments/symsim_grid.R,
+# (medium variation, 200 cells, 3% capture efficiency) comes from experiments/symsim_grid.R,
 # which must also be run first.
 # =====================================================================
 
@@ -57,7 +57,7 @@ n_cells_datasets <- c(zeisel    = "Zeisel",
                       symsim    = "SymSim")
 
 # Prepared data that is not in results/<id>/
-prepared_ids <- c(symsim = "experiments/symsim_grid/one_population_capture_10_seed0")
+prepared_ids <- c(symsim = "experiments/symsim_grid/sigma_0.4_capture_0.03_cells_200")
 
 # Number of cells in each sample
 sample_sizes <- c(15, 30, 60)

@@ -8,7 +8,7 @@ sc_normalization/
 ├── datasets.R                     List of datasets and their settings (one entry per dataset id)
 ├── run_all.R                      Runs the analysis for every dataset (or just some)
 ├── experiments/                   Simulated data, and follow-up experiments that reuse the prepared datasets
-│   ├── symsim_grid.R              Simulated (SymSim) datasets over a grid of heterogeneity and capture efficiency
+│   ├── symsim_grid.R              Simulated (SymSim) datasets over a grid of simulation settings
 │   └── n_cells.R                  Does the number of cells decide whether SAVER or bayNorm wins?
 └── notebooks/
     ├── 0_writeup.Rmd              Summary of the whole analysis
@@ -65,7 +65,7 @@ or, from R, `render_dataset("zeisel")`. Estimates already saved for a dataset ar
 
 Each experiment in `experiments/` is a script that saves its results to `results/experiments/<name>/` and its plots to `plots/experiments/<name>/`.
 
-- `symsim_grid.R`: simulates nine datasets with SymSim, covering three levels of cell population heterogeneity and three capture efficiencies (1%, 3%, and 10%), and runs every estimator that does not rely on GLM-PCA or NewWave. It simulates its own data, so nothing needs to be run first. Summarized in the write-up.
+- `symsim_grid.R`: simulates 12 datasets with SymSim, covering three levels of cell-to-cell variation, two numbers of cells (20 and 200), and two capture efficiencies (0.3% and 3%), and runs every estimator that does not rely on GLM-PCA or NewWave. It simulates its own data, so nothing needs to be run first. Summarized in the write-up.
 
 ```
 Rscript experiments/symsim_grid.R           # run missing datasets, then plot

@@ -1150,30 +1150,18 @@ downsample_to_depths <- function(counts, target_depths, seed = 13) {
 # datasets with data().
 #
 # Arguments:
-#   - n_de_evf: how different the cell types are. 0 simulates one homogeneous
-#       population. Otherwise, cells come from five types related by SymSim's
-#       built-in tree Phyla5() (one type with 20 cells, the rest split equally),
-#       and n_de_evf is the number of "extrinsic variability factors" (EVFs, out
-#       of 10) whose mean differs between types. Below 5, SymSim warns that the
-#       types may not closely follow the tree.
+#   - sigma: how much expression varies between cells. This is the standard
+#       deviation of SymSim's cell-level "extrinsic variability factors" (EVFs);
+#       the SymSim default is 0.4. All cells come from one population.
 #   - ngenes, ncells: number of genes and cells
 #   - seed: random seed used internally by SymSim
-#
-# Sigma = 0.4 (the SymSim default) is the standard deviation of the EVFs that
-# drive cell-to-cell variation within a population.
 #
 # Returns: list from SimulateTrueCounts: counts (genes x cells), gene_effects,
 #   cell_meta, kinetic_params, and in_module
 # ---------------------------------------------------------------------
-simulate_symsim_truth <- function(n_de_evf, ngenes = 8000, ncells = 200, seed = 0) {
-  if (n_de_evf == 0) {
-    res <- SimulateTrueCounts(ncells_total = ncells, ngenes = ngenes,
-                              evf_type = "one.population", Sigma = 0.4, randseed = seed)
-  } else {
-    res <- SimulateTrueCounts(ncells_total = ncells, ngenes = ngenes,
-                              evf_type = "discrete", Sigma = 0.4, randseed = seed,
-                              n_de_evf = n_de_evf, phyla = Phyla5(), min_popsize = 20)
-  }
+simulate_symsim_truth <- function(sigma = 0.4, ngenes = 8000, ncells = 200, seed = 0) {
+  res <- SimulateTrueCounts(ncells_total = ncells, ngenes = ngenes,
+                            evf_type = "one.population", Sigma = sigma, randseed = seed)
   dimnames(res$counts) <- list(paste0("gene_", 1:ngenes), paste0("cell_", 1:ncells))
   res
 }
@@ -1195,7 +1183,7 @@ simulate_symsim_truth <- function(n_de_evf, ngenes = 8000, ncells = 200, seed = 
 #
 # Returns: genes x cells matrix of observed UMI counts
 # ---------------------------------------------------------------------
-simulate_symsim_obs <- function(truth, alpha_mean, alpha_sd = alpha_mean / 2,
+simulate_symsim_obs <- function(truth, alpha_mean, alpha_sd = 0.2 * alpha_mean,
                                 depth_mean = 1e5, depth_sd = 3e3, seed = 13) {
   # SymSim's pool of real gene lengths (for gene-length bias)
   pool <- new.env()
