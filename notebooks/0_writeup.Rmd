@@ -75,7 +75,7 @@ Note that we only consider methods that do NOT return exact zeros, as this prese
 5.	sanity: Algorithm by Breda et al. (2021), which borrows information across cells. Always estimates 0 for genes that are unobserved across all cells.
 6.	eb: “Empirical Bayes” estimate, calculated separately for each cell. This is essentially a well-chosen pseudocount that is allowed to differ between cells.
 7.	eb_global_alpha: Same as #6, but instead of a separate alpha parameter calculated for each cell, we use the average alpha across cells.
-8. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns posterior means.
+8. bayNorm_mean: "Bayesian gene expression recovery, imputation and normalization for single-cell RNA-sequencing data" (Tang et al. 2020). Returns posterior means. bayNorm needs a capture efficiency for each cell; we use bayNorm's default mean of 6%, scaled by each cell's depth relative to the mean depth.
 9. SAVER (Nancy Zhang lab): Single-cell Analysis Via Expression Recovery
 10. fastglmpca (GLM-PCA): We try several values of L (rank).
 11. NewWave: A model designed for dimensionality reduction and batch effect removal for scRNA-seq data. Assumes a negative binomial distribution for the data. We try several values of L (number of latent dimensions).
