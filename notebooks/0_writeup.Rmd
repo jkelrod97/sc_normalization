@@ -27,6 +27,10 @@ show_grid_plot <- function(plot_file){
   knitr::include_graphics(file.path(fig_dir, "experiments", "symsim_grid", plot_file))
 }
 
+# Distances and numbers of cells in the simulated-data figures, in display order
+grid_distances <- c("tv", "sq_hellinger", "KL")
+grid_cells <- c(20, 85, 200)
+
 # Summary of the simulated datasets
 results_dir <- "/Users/juliaelrod/Desktop/cmu/research/methods/sc_normalization/results"
 grid_summary <- readRDS(file.path(results_dir, "experiments", "symsim_grid", "summary.RDS"))
@@ -40,7 +44,7 @@ knitr::opts_template$set(grid_plot = list(
 ))
 ```
 
-In this write-up for our single-cell normalization project, we get estimates for observed genes only, then compute the total variation distance and squared Hellinger distance between the estimated and ground truth counts distribution for each cell. 
+In this write-up for our single-cell normalization project, we get estimates for observed genes only, then compute the total variation distance, squared Hellinger distance, and KL divergence between the estimated and ground truth counts distribution for each cell. 
 
 Last updated: `r format(Sys.Date(), format = "%B %d, %Y")`
 
@@ -48,17 +52,17 @@ Last updated: `r format(Sys.Date(), format = "%B %d, %Y")`
 
 A.  CTA-seq data from Fahrenberger et al. (2025). This sample is from human cerebral organoids, and contains 18 cells. The dataset includes counts from an ultra-deep sequencing run (cta-seq) with cell-wise depths ranging from 16,049 to 94,440, as well as a typical sequencing run. We consider two settings
     1) Treat CTA-seq proportions as ground truth and 10x proportions for the same cells as observed data.
-    2) Treat CTA-seq proportions as ground truth. To get "observed data," down-sample from CTA-seq data to mimic cellwise sparsity from 10x data.
+    2) Treat CTA-seq proportions as ground truth. To get "observed data," down-sample each CTA-seq cell to that cell's depth in the 10x run.
 B.  Mouse cortex and hippocampus cells (Zeisel et al. 2015). After basic QC (2,874 of 3,005 cells kept), we treat the 200 deepest cells as ground truth, and down-sample them to match the depths of the 200 shallowest cells in the same dataset (the deepest cell is matched to the deepest of the shallow cells, and so on).
-C.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. We take a sample of all smartseq-3 cells with counts > 15,000. This leaves 97 cells. We then down-sample these cells to match the shallowest depths from an example 10x PBMC dataset (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
-D.  FLASH-seq retinal organoid cells (Hahaut et al. 2022). There is an accompanying 10x dataset that we use to guide downsampling proportions.
+C.  Smart-seq3 PBMCs (Original Smart-seq3 paper by Hagemann-Jensen et al., 2020). Proportions from the SS3 counts are our ground truth. After removing HEK and plasma cells, we keep all Smart-seq3 cells with more than 15,000 counts, which leaves 97 cells. We then down-sample these cells to the depths of the 97 shallowest cells in an example 10x PBMC dataset, matching by rank (the deepest SS3 cell is matched to the deepest of the shallow 10x cells, and so on) (https://www.10xgenomics.com/datasets/10-k-peripheral-blood-mononuclear-cells-pbm-cs-from-a-healthy-donor-single-indexed-3-1-standard-4-0-0).
+D.  FLASH-seq Müller cells from retinal organoids (Hahaut et al. 2022). After basic QC (247 of 250 Müller cells kept), we treat the FLASH-seq cells (about 15,000 to 93,000 UMIs per cell) as ground truth. We down-sample them to the depths of a random sample of 247 Müller cells from the accompanying 10x dataset (about 1,200 to 3,000 UMIs per cell), matching by rank.
 E.  mcSCRB-seq mouse JM8 embryonic stem cells (Bagnoli et al. 2018). We use the 130 mcSCRB-seq cells that passed the authors' QC (no additional QC) as ground truth; they have a median depth of about 65,000 UMIs per cell. There is no 10x dataset of JM8 cells, so we use a 10x dataset of E14 mouse embryonic stem cells (GEO: GSE264348) to guide downsampling: we down-sample the mcSCRB-seq cells to the depths of the 130 shallowest 10x cells (about 7,000 to 23,000 UMIs), matching by rank.
-F.  Twelve simulated datasets generated with the SymSim package (https://github.com/yoseflab/symsim), each with 8000 genes and one population of cells. SymSim separately generates true and observed counts, so we do not need to perform our own downsampling. Each dataset is a separate simulation with its own random seed. The datasets cover every combination of:
+F.  Thirty-six simulated datasets generated with the SymSim package (https://github.com/yoseflab/symsim), each with 8000 genes and one population of cells. SymSim separately generates true and observed counts, so we do not need to perform our own downsampling. Each dataset is a separate simulation with its own random seed. Sequencing depth is the same in every dataset (on average 100,000 reads per cell). The datasets cover every combination of:
     1) Cell-to-cell variation: low, medium, or high. This is the standard deviation (`Sigma` = 0.1, 0.4, or 1) of the factors that drive differences in expression between cells in SymSim. The SymSim default is 0.4.
-    2) Number of cells: 20 or 200.
-    3) Capture efficiency: on average, 0.3% or 3% of each cell's transcripts are captured.
+    2) Number of cells: 20, 85, or 200.
+    3) Capture efficiency: on average, 0.3%, 3%, 6%, or 10% of each cell's transcripts are captured.
 
-    We chose these settings to be similar to the real datasets in cell-to-cell variation, number of cells, and depth, before running any methods on them.
+    We chose the first settings (20 or 200 cells; 0.3% or 3% capture) to be similar to the real datasets in cell-to-cell variation, number of cells, and depth, before running any methods on them. We later added 85 cells and 6% and 10% capture, after seeing the results for the first settings.
 
 **Normalization methods:**
 
@@ -156,7 +160,9 @@ show_plots("mcscrb")
 
 ### F. Simulated data with SymSim
 
-Each figure shows one distance, with one panel per simulated dataset. Columns are cell-to-cell variation, and rows are number of cells and capture efficiency. Within each panel, methods are sorted by median distance, with the best on the left. The y-axis range differs by row, so panels should be compared by the ordering and separation of the methods, not by height. There is one simulated dataset per setting, so small differences between methods may not hold up in a new simulation, especially with 20 cells.
+The first three figures give an overview: for each distance, the rank of each method by its median distance in every simulated dataset (1 is best). Rows are number of cells, columns are cell-to-cell variation, and capture efficiency runs along each panel. Ranks show only the ordering, not how far apart the methods are, so two methods with nearly the same distance can have different ranks.
+
+The boxplot figures that follow show the distances themselves, with one figure per distance and number of cells, and one panel per dataset. Columns are cell-to-cell variation, and rows are capture efficiency. Within each panel, methods are sorted by median distance, with the best on the left. The y-axis range differs by row, so panels should be compared by the ordering and separation of the methods, not by height. There is one simulated dataset per setting, so small differences between methods may not hold up in a new simulation, especially with 20 cells.
 
 The table describes the datasets. Variation is the median total variation distance between each cell's true proportions and the average over all cells. The simulated ground truth is much more complete than in the real datasets, where the ground truth is itself a limited sample of each cell's transcripts.
 
@@ -176,17 +182,10 @@ grid_summary %>%
 \newpage
 
 ```{r, opts.label="grid_plot"}
-show_grid_plot("tv_plot.png")
-```
-
-\newpage
-
-```{r, opts.label="grid_plot"}
-show_grid_plot("sq_hellinger_plot.png")
-```
-
-\newpage
-
-```{r, opts.label="grid_plot"}
-show_grid_plot("KL_plot.png")
+# Rank overviews, then boxplots for each distance and number of cells. Each
+# figure is tall enough to take its own page.
+grid_files <- c(paste0(grid_distances, "_rank_plot.png"),
+                as.vector(outer(grid_cells, grid_distances,
+                                function(n, d) paste0(d, "_plot_cells_", n, ".png"))))
+show_grid_plot(grid_files)
 ```
