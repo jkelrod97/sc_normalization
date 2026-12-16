@@ -65,7 +65,7 @@ or, from R, `render_dataset("zeisel")`. Estimates already saved for a dataset ar
 
 Each experiment in `experiments/` is a script that saves its results to `results/experiments/<name>/` and its plots to `plots/experiments/<name>/`.
 
-- `symsim_grid.R`: simulates 12 datasets with SymSim, covering three levels of cell-to-cell variation, two numbers of cells (20 and 200), and two capture efficiencies (0.3% and 3%), and runs every estimator that does not rely on GLM-PCA or NewWave. It simulates its own data, so nothing needs to be run first. Summarized in the write-up.
+- `symsim_grid.R`: simulates 36 datasets with SymSim, covering three levels of cell-to-cell variation, three numbers of cells (20, 85, and 200), and four capture efficiencies (0.3%, 3%, 6%, and 10%), and runs every estimator that does not rely on GLM-PCA or NewWave. It simulates its own data, so nothing needs to be run first. Summarized in the write-up.
 
 ```
 Rscript experiments/symsim_grid.R           # run missing datasets, then plot
