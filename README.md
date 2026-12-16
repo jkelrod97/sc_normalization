@@ -72,6 +72,13 @@ Rscript experiments/symsim_grid.R           # run missing datasets, then plot
 Rscript experiments/symsim_grid.R --rerun   # simulate and recompute everything
 ```
 
+- `baynorm_capture.R`: reruns bayNorm on every SymSim grid dataset with the true capture efficiency (the setting, and each cell's observed proportion of its true transcripts) instead of the default 6%, to see whether the assumed capture efficiency matters. It reuses the grid's data and distances, so `symsim_grid.R` must be run first. Not included in the current write-up.
+
+```
+Rscript experiments/baynorm_capture.R           # run missing datasets, then plot
+Rscript experiments/baynorm_capture.R --rerun   # recompute everything
+```
+
 - `n_cells.R`: reruns bayNorm and SAVER on one random sample each of 15, 30, and 60 cells from each dataset with at least 97 cells, to see whether the number of cells decides whether SAVER or bayNorm is better. It reuses the prepared datasets (`results/<id>/prepared.RDS`), so the preparation notebooks and `symsim_grid.R` must be run first. Not included in the current write-up.
 
 ```

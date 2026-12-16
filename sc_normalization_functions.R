@@ -430,12 +430,18 @@ estimate_eb_global_alpha <- function(mat, alpha0 = fit_nb_alpha0(mat)) {
 #   - sqCapture: if TRUE, scale capture by the squared relative depth instead
 #   - flatCapture: if TRUE, use the same capture efficiency for every cell
 #       (takes precedence over sqCapture)
+#   - beta: optional vector of capture efficiencies, one per cell. If given, it
+#       is used as is, and capture, sqCapture, and flatCapture are ignored
 #
 # Returns: genes x cells matrix of estimated proportions (each column sums to 1)
 # ---------------------------------------------------------------------
-estimate_bayNorm <- function(mat, Conditions = NULL, capture = 0.06, sqCapture = F, flatCapture = F) {
+estimate_bayNorm <- function(mat, Conditions = NULL, capture = 0.06, sqCapture = F, flatCapture = F,
+                             beta = NULL) {
   # First calculate vector of B_js
-  if (!sqCapture & !flatCapture) {
+  if (!is.null(beta)) {
+    stopifnot(length(beta) == ncol(mat), all(beta > 0 & beta <= 1))
+    beta_V <- beta
+  } else if (!sqCapture & !flatCapture) {
     beta_V <- colSums(mat) / mean(colSums(mat)) * capture 
   } else if (flatCapture) {
     beta_V <- rep(capture, ncol(mat))
