@@ -84,7 +84,7 @@ Note that we only consider methods that do NOT return exact zeros, as this prese
 
 **Which methods are shown:**
 
-For the real datasets (A--E), the plots show a reduced set of methods: #7 and #13 are left out, and GLM-PCA and NewWave are shown only at their best and worst values of L. Best and worst mean the lowest and highest median distance, chosen separately for each dataset and each distance, so the values of L can differ between plots. Choosing the best L this way requires the ground truth, which is not known in practice, so it is an optimistic view of these methods.
+For the real datasets (A--E), the plots show a reduced set of methods: #13 is left out, and GLM-PCA and NewWave are shown only at their best and worst values of L. Best and worst mean the lowest and highest median distance, chosen separately for each dataset and each distance, so the values of L can differ between plots. Choosing the best L this way requires the ground truth, which is not known in practice, so it is an optimistic view of these methods.
 
 For the simulated datasets (F), we run every method that does not rely on GLM-PCA or NewWave (that is, all but #10--13). These methods are slow, and the best L is hard to choose: it varies across the real datasets and between distances. We leave them out for these practical reasons, so the simulations do not tell us how well they would perform. SymSim generates expression from a small number of underlying factors, which may favor them.
 

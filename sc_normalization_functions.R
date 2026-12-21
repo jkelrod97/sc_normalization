@@ -938,7 +938,7 @@ estimator_labels <- c(
   npmle           = "NPMLE",
   gt_modified     = "Good-Turing",
   eb              = "Empirical Bayes",
-  eb_global_alpha = "Empirical Bayes (global alpha)",
+  eb_global_alpha = "Empirical Bayes (global)",
   laplace         = "Laplace",
   bayNorm_NW      = "bayNorm_NW"
 )
@@ -946,8 +946,8 @@ estimator_labels <- c(
 # ---------------------------------------------------------------------
 # pare_estimators: Keep only the reduced set of estimators, with readable names
 #
-# The reduced set is Good-Turing, NPMLE, Sanity, Empirical Bayes, bayNorm,
-# bayNorm_NW, SAVER, and Laplace, plus GLM-PCA and NewWave at their best and
+# The reduced set is Good-Turing, NPMLE, Sanity, both Empirical Bayes versions,
+# bayNorm, bayNorm_NW, SAVER, and Laplace, plus GLM-PCA and NewWave at their best and
 # worst dimensions L. Best and worst are the lowest and highest median of
 # `distance` in this dataset, so the dimensions kept can differ between datasets
 # and between distances. Labels show the actual L.
@@ -976,7 +976,7 @@ pare_estimators <- function(df, distance) {
     setNames(paste0(label, " (L = ", sub(paste0(prefix, "_"), "", keep), ")"), keep)
   }
   # Map names of estimators to better names for plotting
-  name_map <- c(estimator_labels[setdiff(names(estimator_labels), "eb_global_alpha")],
+  name_map <- c(estimator_labels,
                 best_worst("glmpca", "GLM-PCA"), best_worst("NewWave", "NewWave"))
   # Only keep estimators that are actually in df
   name_map <- name_map[names(name_map) %in% df$estimator]
